@@ -19,7 +19,7 @@ export function study(i) {
     if (!e) { out.none++; continue; }
     const f = seasonOfFolder(rel);
     if (e.own && f && f !== e.s && e.s < 100) out.wrong++;
-    const k = e.s + '/' + e.e[0];
+    const k = e.s + '/' + e.e[0] + e.l;
     if (first.has(k)) out.twice++; else first.set(k, 1);
     const set = S.get(e.s) || S.set(e.s, new Set()).get(e.s);
     e.e.forEach(x => set.add(x));

@@ -55,9 +55,11 @@ export async function buildCatalog(source, old, on, stop) {
     if (++n % 50 === 0) on({ t: 'Vendo tamanhos', n, of: videos.length });
   }, stop);
 
-  const pre = catOf(root) ? root + '/' : '', cats = {}, extra = [], map = new Map(), prev = new Map((old?.items || []).map(i => [i.id, i]));
+  const pre = catOf(root) ? root + '/' : '', cats = {}, extra = [], held = [], map = new Map(), prev = new Map((old?.items || []).map(i => [i.id, i]));
   for (const f of files) {
     const full = nfc(pre + f.p), a = full.split('/'), c = catOf(a[0]);
+    // o que já foi separado pelo site não volta para a análise
+    if (/^(duplicatas|para revisar)\//i.test(f.p)) { const p = nfc(f.p); f.full = p; if (f.v) held.push([p, Math.round(f.size / 1e6), 0, 0, 0]); continue; }
     if (!f.v) extra.push(full);
     if (c && a.length > 1) cats[c] ??= a[0];
     const deep = c && a.length > 1, id = deep ? a[0] + '/' + a[1] : a[0], loose = a.length === (deep ? 2 : 1);
@@ -86,7 +88,7 @@ export async function buildCatalog(source, old, on, stop) {
   }
   const order = { F: 0, S: 1, D: 2 };
   items.sort((a, b) => order[a.c] - order[b.c] || a.n.localeCompare(b.n, 'pt', { numeric: true }));
-  const cat = { v: 1, root, at: new Date().toISOString(), cats, items, extra, empty: empty.map(p => nfc(pre + p)), same: old?.same || [], gaps: old?.gaps || [] };
+  const cat = { v: 1, root, at: new Date().toISOString(), cats, items, extra, held, empty: empty.map(p => nfc(pre + p)), same: old?.same || [], gaps: old?.gaps || [] };
   return { cat, videos, work };
 }
 

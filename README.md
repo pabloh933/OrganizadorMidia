@@ -11,6 +11,7 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Mostra episódios e temporadas que faltam, repetidos, nomes fora do padrão e sobras de download.
 - Sugere nome e pasta de destino. Você decide: aplicar, manter ou revisar.
 - Mostra a árvore de pastas como está e como vai ficar. Dá para arrastar títulos, criar pastas e baixar a lista de mudanças.
+- Reúne as duplicatas por título, com escolha automática só quando título e duração batem, e pode separá-las em uma pasta `Duplicatas` em vez de apagar.
 - Aponta cópias repetidas, episódios cortados, programas e sobras de download, e deixa você escolher qual cópia fica.
 - Toca os vídeos e compara cópias lado a lado, em sincronia, para você decidir qual fica.
 - Abre o lugar do arquivo no Finder e cria pasta para vídeos soltos.

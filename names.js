@@ -44,17 +44,17 @@ export function seasonOfFolder(path) {
 // Devolve {s, e:[números], own} ou null. own=true quando a temporada está no próprio nome do arquivo.
 export function episodeOf(path) {
   const file = path.split('/').pop();
-  let m = file.match(/(?:^|[^a-z])[ST](\d{1,4})[\s._-]*EP?\.?(\d{1,4})(.*)$/i);
-  if (!m) m = file.match(/(?:^|[^\d])(\d{1,2})x(\d{1,3})(?!\d)(.*)$/i);
+  let m = file.match(/(?:^|[^a-z])[ST](\d{1,4})[\s._-]*EP?\.?(\d{1,4})([a-d](?![a-z]))?(.*)$/i);
+  if (!m) m = file.match(/(?:^|[^\d])(\d{1,2})x(\d{1,3})(?!\d)([a-d](?![a-z]))?(.*)$/i);
   if (m) {
-    const e = [+m[2]], r = m[3].match(/^\s*(?:[-_+&]\s*E?|E)(\d{2,3})(?!\d|p)/i);
+    const e = [+m[2]], r = m[4].match(/^\s*(?:[-_+&]\s*E?|E)(\d{2,3})(?!\d|p)/i);
     if (r && +r[1] > e[0] && +r[1] <= e[0] + 4) for (let k = e[0] + 1; k <= +r[1]; k++) e.push(k);
-    return { s: +m[1], e, own: true, t: m[3] };
+    return { s: +m[1], e, own: true, l: (m[3] || '').toLowerCase(), t: m[4] };
   }
   m = file.match(/^S(\d{1,2})[\s._-]+(\d{1,3})(?=[\s._-])(.*)$/i);
-  if (m) return { s: +m[1], e: [+m[2]], own: true, t: m[3] };
+  if (m) return { s: +m[1], e: [+m[2]], own: true, l: '', t: m[3] };
   const s = seasonOfFolder(path), k = file.match(/^(\d{1,3})(?=[\s._-])/);
-  return s && k ? { s, e: [+k[1]], own: false, t: file.slice(k[1].length) } : null;
+  return s && k ? { s, e: [+k[1]], own: false, l: '', t: file.slice(k[1].length) } : null;
 }
 
 // Título do episódio, sem etiquetas de qualidade: "S01E05 - O Resgate 1080p.mkv" vira "O Resgate".

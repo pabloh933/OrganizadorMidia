@@ -2,7 +2,8 @@
 import { VIDEO, cleanName, episodeOf, epTitle, safe, seasonOfFolder } from './names.js';
 import { CODEC } from './media.js';
 
-export const REVIEW = 'Para revisar';
+export const REVIEW = 'Para revisar', DUPS = 'Duplicatas';
+const AWAY = { rev: REVIEW, dup: DUPS };
 const SUB = /\.(srt|ass|ssa|sub|idx|vtt)$/i;
 const two = n => String(n).padStart(2, '0');
 const base = p => p.split('/').pop();
@@ -31,12 +32,12 @@ function wanted(i, p, e, dest, opt, big) {
   }
   const ep = episodeOf(e[0]), s = ep ? ep.s : seasonOfFolder(e[0]), sub = branch(i, e[0]), in_ = sub ? sub + '/' : '';
   if (!ep) return to(s ? `${in_}${opt.season} ${two(s)}/${file}` : i.loose ? file : sub ? sub + e[0].slice(e[0].indexOf('/')) : e[0]);
-  const t = epTitle(ep.t), num = `S${two(ep.s)}E${two(ep.e[0])}` + (ep.e.length > 1 ? `-E${two(ep.e.at(-1))}` : '');
+  const t = epTitle(ep.t), num = `S${two(ep.s)}E${two(ep.e[0])}${ep.l}` + (ep.e.length > 1 ? `-E${two(ep.e.at(-1))}` : '');
   return to(`${in_}${opt.season} ${two(s)}/${opt.ren ? `${sub || name} - ${num}${t ? ' - ' + t : ''}${ext}` : file}`);
 }
 
 // Lista [origem, destino, arquivo, título, repetido, pasta do título]. Dois arquivos nunca recebem o mesmo destino.
-// ov guarda decisões por arquivo ('rev' ou 'keep'). extra são os arquivos que não são vídeo.
+// ov guarda decisões por arquivo: 'rev' (para revisar), 'dup' (duplicata) ou 'keep' (fica). extra são os arquivos que não são vídeo.
 export function moves(items, cur, label, opt, all, ov = {}, extra = []) {
   const used = new Map(), out = [], state = new Map(), near = new Map();
   for (const i of items) {
@@ -45,8 +46,8 @@ export function moves(items, cur, label, opt, all, ov = {}, extra = []) {
     const big = i.files.reduce((a, b) => b[1] > a[1] ? b : a, i.files[0]), dest = label(p.d);
     state.set(i.id, [i, p, dest]);
     for (const e of i.files) {
-      const src = from(i, e), gone = ov[src] === 'rev' && p.s !== 'rev';
-      let [to, home] = gone ? [REVIEW + '/' + src, i.loose ? '' : REVIEW + '/' + i.id] : wanted(i, p, e, dest, opt, big), twin = false;
+      const src = from(i, e), gone = p.s !== 'rev' && AWAY[ov[src]];
+      let [to, home] = gone ? [gone + '/' + src, i.loose ? '' : gone + '/' + i.id] : wanted(i, p, e, dest, opt, big), twin = false;
       const first = used.get(to.toLowerCase());
       if (first !== undefined) {
         twin = true;

@@ -1,5 +1,5 @@
 // Limpeza: cópias repetidas e arquivos que não combinam com a pasta.
-import { nm, episodeOf, seasonOfFolder } from './names.js';
+import { nm, episodeOf, epTitle, seasonOfFolder } from './names.js';
 import { branch, from } from './tree.js';
 
 const base = p => p.split('/').pop();
@@ -16,8 +16,26 @@ const KIND = [
 export const kindOf = p => { for (const [r, k, t] of KIND) if (r.test(p)) return [k, t]; return ['out', 'Outro tipo de arquivo']; };
 
 
+const words = t => new Set(nm(t).split(' ').filter(w => w.length > 2));
+const alike = (a, b) => { if (nm(a) === nm(b)) return true; const x = words(a), y = words(b); if (!x.size || !y.size) return false; let n = 0; for (const w of x) if (y.has(w)) n++; return n / Math.min(x.size, y.size) >= .6; };
+const digits = t => (nm(t).match(/\d+/g) || []).join();
+const cutOf = p => (nm(p.replace(/[()[\]]/g, ' ')).match(/\b(com|sem) cortes?\b/) || [''])[0];
+
+// Mesmo número não prova que é o mesmo episódio. 'yes': título e duração batem. 'unsure': falta algo para confirmar. 'no': títulos diferentes.
+export function trust(L) {
+  const T = L.map(x => { const t = epTitle(episodeOf(x.e[0]).t); return /^(epis[oó]dio|episode|cap[ií]tulo)?\s*\d*$/i.test(t) ? '' : t; }), stem = L.map(x => nm(base(x.p).replace(/\.\w+$/, '')));
+  let r = 'yes';
+  for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
+    if (T[a] && T[b]) { if (!alike(T[a], T[b])) return 'no'; if (digits(T[a]) !== digits(T[b]) || cutOf(L[a].p) !== cutOf(L[b].p)) r = 'unsure'; }
+    else if (T[a] || T[b] || stem[a] !== stem[b]) r = 'unsure';
+  }
+  const D = L.map(x => x.e[4]), top = Math.max(...D);
+  if (L.some(x => !x.e[2] || !x.e[4]) || top - Math.min(...D) > Math.max(1, top * .1)) r = 'unsure';
+  return r;
+}
+
 export function inspect(cat, items) {
-  const at = new Map(), out = { same: [], twin: [], odd: [], junk: [], twice: [], lost: [], clash: [] };
+  const at = new Map(), out = { same: [], twin: [], diff: [], odd: [], junk: [], twice: [], lost: [], clash: [] };
   for (const i of items) for (const e of i.files) at.set(from(i, e), { p: from(i, e), e, i });
 
   // 1. mesmo conteúdo
@@ -40,10 +58,10 @@ export function inspect(cat, items) {
     if (x.i.c === 'F') continue;
     const ep = episodeOf(x.e[0]); if (!ep) continue;
     const sub = branch(x.i, x.e[0]), own = sub && !nm(sub).startsWith(nm(x.i.n)) ? sub : '';
-    const k = [x.i.id, own, ep.s, ep.e[0]].join('|');
+    const k = [x.i.id, own, ep.s, ep.e[0] + ep.l].join('|');
     (keys.get(k) || keys.set(k, []).get(k)).push(x);
   }
-  for (const L of keys.values()) if (L.length > 1 && !seen.has(L.map(x => x.p).sort().join('|'))) out.twin.push(L);
+  for (const L of keys.values()) if (L.length > 1 && !seen.has(L.map(x => x.p).sort().join('|'))) { L.sure = trust(L); (L.sure === 'no' ? out.diff : out.twin).push(L); }
 
   // 3. a mesma série ou o mesmo filme em mais de uma pasta
   const names = new Map();
@@ -77,12 +95,12 @@ export function inspect(cat, items) {
   return out;
 }
 
-// Qual cópia sugerir: pasta certa primeiro, depois o critério escolhido.
+// Qual cópia sugerir: pasta certa primeiro, depois o critério escolhido. H.265 nunca ganha de uma resolução maior.
 export function best(L, rule) {
   const score = x => {
     const ep = episodeOf(x.e[0]), f = seasonOfFolder(x.e[0]), right = !ep || !f || f === ep.s ? 1e9 : 0, conv = /convert/i.test(x.p) ? 0 : 1;
     const [, mb, c, res] = x.e, hevc = c === 5 || c === 6 ? 1 : 0;
-    return right + (rule === 'h265' ? hevc * 1e8 + res * 1e4 : rule === 'res' ? res * 1e4 + hevc * 1e3 : rule === 'small' ? 1e7 - mb : mb) + conv * .5;
+    return right + (rule === 'small' ? 1e7 - mb : rule === 'big' ? mb : res * 1e5 + (rule === 'h265' ? hevc * 5e4 : Math.min(mb, 4e4))) + conv * .5;
   };
   return L.reduce((a, b) => score(b) > score(a) ? b : a);
 }

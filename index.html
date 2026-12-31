@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=6","./media.js":"./media.js?v=6","./scan.js":"./scan.js?v=6","./online.js":"./online.js?v=6","./gaps.js":"./gaps.js?v=6","./tree.js":"./tree.js?v=6","./clean.js":"./clean.js?v=6","./disk.js":"./disk.js?v=6","./player.js":"./player.js?v=6","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=7","./media.js":"./media.js?v=7","./scan.js":"./scan.js?v=7","./online.js":"./online.js?v=7","./gaps.js":"./gaps.js?v=7","./tree.js":"./tree.js?v=7","./clean.js":"./clean.js?v=7","./disk.js":"./disk.js?v=7","./player.js":"./player.js?v=7","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -20,7 +20,8 @@
   <nav id="tabs" aria-label="Seções">
     <button data-v="org" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Organizar</button>
     <button data-v="pas" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 4v14a2 2 0 0 0 2 2h4M4 9h6M13 5h7v5h-7zM13 15h7v5h-7z"/></svg>Pastas</button>
-    <button data-v="lim" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 8h11v11H8zM5 15V5h10"/></svg>Limpeza</button>
+    <button data-v="dup" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 8h11v11H8zM5 15V5h10"/></svg>Duplicatas</button>
+    <button data-v="lim" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></svg>Limpeza</button>
     <button data-v="gap" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>O que falta</button>
     <button data-v="fmt" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Formatos</button>
     <button data-v="fim" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 7 2 2 3-4M4 17l2 2 3-4M13 7h7M13 17h7"/></svg>Meu plano</button>
@@ -78,11 +79,22 @@
   <form id="ndf" hidden><input id="ndn" placeholder="Ex.: Animes ou Filmes/Disney" aria-label="Nome da pasta nova" autocomplete="off"><button class="pri">Criar pasta</button><button type="button" id="ndx">Cancelar</button></form>
   <div id="tree"></div>
 </section>
+<section id="dup" class="gls" hidden>
+  <h2 class="h1">Duplicatas</h2>
+  <div class="dn" id="dn3"></div>
+  <div class="act da" id="dact" hidden><p id="dmk"></p><button class="pri" id="dmove">Mover para a pasta Duplicatas</button><button class="del" data-deldup>Excluir da pasta</button><button id="dclr">Desmarcar</button></div>
+  <div class="bar"><input type="search" id="dq" placeholder="Buscar título" aria-label="Buscar título nas duplicatas"><select id="dk" aria-label="Tipo de duplicata"><option value="">Todos os tipos</option><option value="same">Arquivos iguais</option><option value="twin">Outra versão do episódio</option></select><select id="ds" aria-label="Situação da duplicata"><option value="">Qualquer situação</option><option value="p">Sem decisão</option><option value="ok">Decididas</option></select></div>
+  <div class="opts"><label>Na escolha automática, ficar com <select id="rule"><option value="h265">H.265, na mesma resolução</option><option value="res">maior qualidade</option><option value="big">arquivo maior</option><option value="small">arquivo menor</option></select></label><button class="pri" id="dauto"></button><button id="undo4" disabled>Desfazer</button></div>
+  <div id="dal"></div>
+  <div id="dls"></div>
+  <div id="dtw"></div>
+  <div id="dhe"></div>
+</section>
 <section id="lim" class="gls" hidden>
-  <h2 class="h1">Repetidos e fora do lugar</h2>
+  <h2 class="h1">Fora do lugar</h2>
   <p class="sub" id="lsum"></p>
   <p id="lkill" hidden><button class="del" data-delm></button></p>
-  <div class="opts"><label>Ao escolher qual cópia fica, preferir <select id="rule"><option value="h265">H.265</option><option value="res">maior resolução</option><option value="big">arquivo maior</option><option value="small">arquivo menor</option></select></label><button id="undo3" disabled>Desfazer</button></div>
+  <p><button id="undo3" disabled>Desfazer</button></p>
   <div id="ll"></div>
 </section>
 <section id="gap" class="gls" hidden><div id="gl"></div></section>
@@ -122,6 +134,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

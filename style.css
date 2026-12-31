@@ -136,3 +136,16 @@ dialog .go{justify-content:flex-end;margin:12px 0 0}dialog .go button{border-rad
 #ml{max-height:230px;overflow:auto;border:1px solid var(--ln);border-radius:14px;padding:4px 14px;font-size:13px;color:var(--mut);margin:8px 0}#ml div{padding:7px 0;border-top:1px solid var(--ln);overflow-wrap:anywhere}#ml div:first-child{border:0}#ml b{color:var(--ink);font-weight:550}#mnl{display:grid;gap:4px}
 .yn{flex-wrap:wrap}.gh .pri{padding:0 16px}
 #lim .gh .pri{margin:0}.gh button.pri{border-color:transparent}
+
+/* duplicatas */
+#dup h2{font-size:clamp(20px,2.2vw,26px);margin:32px 0 6px}#dup h2.h1{margin-top:0;font-size:clamp(24px,2.8vw,32px)}#dup h2 small{font-size:15px;font-weight:550;color:var(--mut);letter-spacing:0;margin-left:4px}
+.dn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0 20px}.dn div{font-size:15px;color:var(--mut)}.dn b{display:block;color:var(--ink);font-size:clamp(24px,3vw,36px);font-weight:650;letter-spacing:-.03em;line-height:1.15}
+.da{padding:12px 16px;border-radius:18px;background:light-dark(#fff3e2,#33240f);margin-bottom:16px}.da p{color:var(--ink);font-weight:600}.da button{border-radius:99px}.da .del{min-height:44px;padding:0 18px}
+#undo4,#undo3{border-radius:99px}
+.dc{border-top:1px solid var(--ln);padding:14px 0}.dh{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}.dh .cv{width:46px;border-radius:9px;font-size:20px}.dh button:not(.cv){border-radius:99px;font-size:15px}
+.di{flex:1 1 260px}.di b{font-weight:600;font-size:17px;overflow-wrap:anywhere}.di span{display:block;color:var(--mut);font-size:14px}.di i{display:block;height:5px;border-radius:9px;background:var(--ln);margin-top:6px;max-width:420px;overflow:hidden}.di u{display:block;height:100%;background:#2ba86c}
+.ds{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0 60px;font-size:14px}.ds span{color:var(--mut)}.ds button{min-height:36px;border-radius:99px;font-size:14px}.ds small{color:var(--mut)}
+#dup .gh .pri{margin:0}#dup .cp [aria-pressed=true],#dup .gh [aria-pressed=true]{background:light-dark(#1f62d6,#7fb0ff);color:light-dark(#fff,#0a0f1a)}
+@media(max-width:600px){.dn{grid-template-columns:minmax(0,1fr);gap:8px}.dn div{display:flex;align-items:baseline;gap:10px}.ds{margin-left:0}}
+.di em{font-style:normal;font-weight:600;color:var(--F)}
+#dup .gh em{flex:0 1 auto}

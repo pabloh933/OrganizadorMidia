@@ -72,7 +72,7 @@ export async function erase(root, jobs, on, stop) {
 // Leva arquivos para outra pasta. jobs: {from, to, mb}. Tenta mover; sem suporte, só copia se copy for true,
 // e apaga o original depois de conferir a cópia.
 export async function relocate(root, jobs, on, stop, copy) {
-  const F = folder(root), out = { ok: [], bad: [], stuck: false };
+  const F = folder(root), out = { ok: [], bad: [], stuck: false }, homes = new Set();
   for (let n = 0; n < jobs.length; n++) {
     if (stop?.()) break;
     const { from, to, mb } = jobs[n], k = to.lastIndexOf('/'), dir = to.slice(0, k), name = to.slice(k + 1);
@@ -102,10 +102,13 @@ export async function relocate(root, jobs, on, stop, copy) {
         await f.up.removeEntry(f.name);
       }
       out.ok.push([from, to]);
+      const q = from.split('/'), min = catOf(q[0]) ? 1 : 0; for (let z = q.length - 1; z > min; z--) homes.add(q.slice(0, z).join('/'));
     } catch (e) {
       if (made) await F.prune(made).catch(() => {});
       if (stopped(e)) { out.denied = true; out.bad.push([from, 'o computador ou o servidor não permitiu']); if (!out.ok.length && n > 2) break; } else out.bad.push([from, 'o servidor devolveu um erro']);
     }
   }
+  // a pasta de origem sai se ficou vazia
+  for (const d of [...homes].sort((a, b) => b.length - a.length)) try { await F.prune(d); } catch { /* a pasta fica */ }
   return out;
 }
