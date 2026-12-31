@@ -11,7 +11,7 @@ export function lang(t) {
   return e > p ? 'en' : p > e ? 'pt' : '?';
 }
 const key = t => nm(t).replace(/ /g, '');
-const tidy = t => t.replace(/web-?dl$/i, '').trim();
+export const tidy = t => t.replace(/web-?dl$/i, '').trim();
 const both = t => { const m = t.match(/^(.+?)\s*\(([^()]{3,})\)$/); return m && lang(m[1]) !== 'pt' && !/^[A-ZÀ-Ú\d\s-]+$/.test(m[2]) && !/^(parte|part|vers[aã]o|som|leg|dub)/i.test(m[2]) ? m : null; };
 
 // Episódios que parecem estar em inglês. pt vem preenchido quando o português já está no próprio nome.
@@ -62,7 +62,8 @@ const near = (a, b) => { // distância de edição, só para nomes quase iguais
 };
 const one = (D, t) => { const k = key(t); if (!k) return null; if (D.has(k)) return D.get(k); if (k.length > 8) for (const [q, v] of D) if (near(k, q)) return v; return null; };
 // Um arquivo pode ter duas ou três histórias, separadas por "+" ou com os nomes grudados.
-export const pieces = t => { const a = t.split(/\s+\+\s+|\s*;\s*|\s+\/\s+/).filter(Boolean); if (a.length > 1) return a; const g = [...t.matchAll(/[a-z!?.](?=[A-Z\d])/g)].map(m => m.index + 1).filter(n => n > 2 && t.length - n > 2); return g.length === 1 ? [t.slice(0, g[0]), t.slice(g[0])] : [t]; };
+// glue = false ignora nomes grudados, que em muitos títulos são só um nome com maiúscula no meio (McMansion).
+export const pieces = (t, glue = true) => { const a = t.split(/\s+\+\s+|\s*;\s*|\s+\/\s+/).filter(Boolean); if (a.length > 1) return a; if (!glue) return [t]; const g = [...t.matchAll(/[a-z!?.](?=[A-Z\d])/g)].map(m => m.index + 1).filter(n => n > 2 && t.length - n > 2); return g.length === 1 ? [t.slice(0, g[0]), t.slice(g[0])] : [t]; };
 export function match(D, t, show = '') {
   const strip = x => { const y = x.replace(/^\d{1,3}\s+(?=\D)/, ''); return show && nm(y).startsWith(nm(show) + ' ') ? y.slice(show.length).replace(/^[\s:–-]+/, '') : y; };
   const note = (t.match(/\s*\((?:CENSURADO|LEG|LEGENDADO|DUB|PARTE \d)\)$/i) || [''])[0], core = strip(t.slice(0, t.length - note.length));

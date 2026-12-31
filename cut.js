@@ -2,7 +2,7 @@
 import { episodeOf, epTitle, safe } from './names.js';
 import { from, branch } from './tree.js';
 import { facts, fill } from './pattern.js';
-import { pieces } from './dub.js';
+import { pieces, tidy } from './dub.js';
 import * as split from './split.js';
 
 const $ = i => document.getElementById(i), base = p => p.split('/').pop(), dirOf = p => p.slice(0, Math.max(0, p.lastIndexOf('/'))), two = n => String(n).padStart(2, '0');
@@ -12,10 +12,10 @@ let c = null, item = null, rows = [], open_ = -1, turn = 0, url = '', way = 'abc
 export const setup = x => { c = x; };
 
 /* ---------- quais arquivos têm mais de um episódio ---------- */
-function parts(e, q, t, mid) {
+function parts(e, q, t, mid, glue) {
   if (q?.e.length > 1) return q.e.length;
   if (/partes?\s*1\s*(?:e|&|-|\/)\s*2/i.test(t)) return e[4] && mid && e[4] < mid * 1.4 ? 1 : 2;
-  const n = pieces(t).length; if (n > 1 && (!e[4] || e[4] >= 13)) return n;
+  const n = q ? pieces(t, glue).length : 1; if (n > 1 && (!e[4] || e[4] >= 13)) return n;
   return mid && e[4] > mid * 1.7 && e[4] < mid * 2.6 ? 2 : 1;
 }
 // N traz o número e a quantidade de partes já combinados: [começo, partes]. Quem ficou com uma parte só não volta para a lista.
@@ -25,7 +25,9 @@ export function doubles(i, R = {}, N = {}) {
   for (const e of i.files) { const q = episodeOf(e[0]), k = q ? q.s : 'x'; (S.get(k) || S.set(k, []).get(k)).push([e, q]); }
   for (const L of S.values()) {
     const D = L.map(x => x[0][4]).filter(Boolean).sort((a, b) => a - b), mid = L.length > 3 ? D[D.length >> 1] : 0;
-    for (const [e, q] of L) { if (!MKV.test(e[0])) continue; const src = from(i, e); if (N[src]?.[1] === 1) continue; const t = R[src]?.t || (q ? epTitle(q.t) : base(e[0]).replace(MKV, '')), n = parts(e, q, t, mid); if (n > 1) out.push({ src, e, q, t, n }); }
+    // nome grudado só conta se for costume da temporada
+    const named_ = L.filter(x => x[1]).map(x => tidy(epTitle(x[1].t))), glued = named_.filter(t => pieces(t).length > pieces(t, false).length).length, glue = glued > 2 && glued > named_.length * .4;
+    for (const [e, q] of L) { if (!MKV.test(e[0])) continue; const src = from(i, e); if (N[src]?.[1] === 1) continue; const t = R[src]?.t || (q ? tidy(epTitle(q.t)) : base(e[0]).replace(MKV, '')), n = parts(e, q, t, mid, glue); if (n > 1) out.push({ src, e, q, t, n }); }
   }
   return out;
 }
