@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=11","./media.js":"./media.js?v=11","./scan.js":"./scan.js?v=11","./online.js":"./online.js?v=11","./gaps.js":"./gaps.js?v=11","./tree.js":"./tree.js?v=11","./clean.js":"./clean.js?v=11","./disk.js":"./disk.js?v=11","./player.js":"./player.js?v=11","./title.js":"./title.js?v=11","./plan.js":"./plan.js?v=11","./pattern.js":"./pattern.js?v=11","./standard.js":"./standard.js?v=11","./dub.js":"./dub.js?v=11","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=12","./media.js":"./media.js?v=12","./scan.js":"./scan.js?v=12","./online.js":"./online.js?v=12","./gaps.js":"./gaps.js?v=12","./tree.js":"./tree.js?v=12","./clean.js":"./clean.js?v=12","./disk.js":"./disk.js?v=12","./player.js":"./player.js?v=12","./title.js":"./title.js?v=12","./plan.js":"./plan.js?v=12","./pattern.js":"./pattern.js?v=12","./standard.js":"./standard.js?v=12","./dub.js":"./dub.js?v=12","./split.js":"./split.js?v=12","./cut.js":"./cut.js?v=12","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -129,6 +129,19 @@
   <div id="bl"></div>
   <div class="go"><button id="bn">Cancelar</button><button id="bok" class="pri"></button></div>
 </dialog>
+<dialog id="cut" aria-labelledby="kt">
+  <h2 id="kt"></h2>
+  <p id="kmsg" role="status"></p>
+  <div class="act"><button id="kgo" class="pri">Achar os pontos sozinho</button><button id="kst" hidden>Parar</button><label>Números <select id="kway"><option value="seq">em sequência: E01, E02, E03</option><option value="abc">com letra: E01a, E01b</option></select></label><label>Original <select id="kor"><option value="rev">vai para "Para revisar"</option><option value="stay">fica onde está</option></select></label></div>
+  <div id="ked" hidden>
+    <video id="kv" controls preload="metadata"></video>
+    <div class="kb"><button data-by="-10">-10 s</button><button data-by="-1">-1 s</button><button data-by="-0.042">-1 quadro</button><b id="know">0:00,0</b><button data-by="0.042">+1 quadro</button><button data-by="1">+1 s</button><button data-by="10">+10 s</button><button id="khere" class="pri">Cortar aqui</button><label>Partes <select id="kn"><option>2</option><option>3</option><option>4</option><option>5</option></select></label></div>
+    <div id="kc" class="kb"></div>
+    <p id="kinfo"></p>
+  </div>
+  <div id="kl"></div>
+  <div class="go"><button id="kn0">Cancelar</button><button id="kok" class="pri"></button></div>
+</dialog>
 <dialog id="mdl" aria-labelledby="mt">
   <h2 id="mt"></h2>
   <p id="mp"></p>
@@ -151,6 +164,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>

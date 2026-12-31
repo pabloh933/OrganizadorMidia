@@ -10,20 +10,22 @@ import { erase, folder, relocate, inOrder, joined } from './disk.js';
 import * as page from './title.js';
 import { describe } from './plan.js';
 import { english } from './dub.js';
+import * as cutter from './cut.js';
+import * as split from './split.js';
 import * as player from './player.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const STD = { F: 'Filmes', S: 'Series', D: 'Desenhos e Animes' }, HUE = { F: '#f59a3c', S: '#34b877', D: '#5b9bff' };
 const RES = { 2160: '4K', 1080: '1080p', 720: '720p', 480: '480p ou menos', 0: '?' }, ST = { ok: 'Aplicar', skip: 'Manter', rev: 'Para revisar' };
-const T = { fal: 'Faltam episódios', col: 'Coleção incompleta', rep: 'Repetido ou duas versões', mis: 'Temporada na pasta errada', ser: 'É série, está em Desenhos', des: 'É desenho, está em Séries', mix: 'Formatos misturados', men: 'Nome diz H.265, mas não é todo', sol: 'Filme solto, sem pasta', ano: 'Falta o ano', num: 'Episódios sem número padrão', sob: 'Sobras de download', exe: 'Contém um programa', d3: 'Versão 3D', ing: 'Episódios com nome em inglês' };
+const T = { fal: 'Faltam episódios', col: 'Coleção incompleta', rep: 'Repetido ou duas versões', mis: 'Temporada na pasta errada', ser: 'É série, está em Desenhos', des: 'É desenho, está em Séries', mix: 'Formatos misturados', men: 'Nome diz H.265, mas não é todo', sol: 'Filme solto, sem pasta', ano: 'Falta o ano', num: 'Episódios sem número padrão', sob: 'Sobras de download', exe: 'Contém um programa', d3: 'Versão 3D', ing: 'Episódios com nome em inglês', dob: 'Mais de um episódio por arquivo' };
 const cls = c => [5, 4].includes(c) ? c : c ? 3 : 0;
 const gb = m => m >= 1e6 ? (m / 1e6).toFixed(2).replace('.', ',') + ' TB' : (m / 1e3).toFixed(1).replace('.', ',') + ' GB';
 const mb = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' GB' : m + ' MB';
 
 /* ---------- memória do navegador ---------- */
 const KEY = 'organizador-midia';
-let me = { P: {}, W: {}, V: {}, U: {}, F: {}, R: {}, D: [], tv: '', at: '', X: [], opt: { season: 'Temporada', ren: true, dir: true, sea: true, all: true, side: 1, fmt: 'H265', k4: false, tpl: {} } };
+let me = { P: {}, W: {}, V: {}, U: {}, F: {}, R: {}, N: {}, D: [], tv: '', at: '', X: [], opt: { season: 'Temporada', ren: true, dir: true, sea: true, all: true, side: 1, fmt: 'H265', k4: false, tpl: {} } };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); me = { ...me, ...o, opt: { ...me.opt, ...o.opt } }; } catch { /* começa vazio */ }
 me.opt.tpl = { ...BASE, ...me.opt.tpl };
 tvdb.token = me.tv;
@@ -66,6 +68,7 @@ function digest(i) {
   if (i.j) F.add('sob');
   if (i.x) F.add('exe');
   i.en = english(i, me.R).length; if (i.en > 2) F.add('ing'); else F.delete('ing');
+  i.dob = cutter.doubles(i, me.R, me.N).length; if (i.dob > 2) F.add('dob'); else F.delete('dob');
   i.tip = '';
   if (i.tv && i.c === 'D' && !i.tv.a) { F.add('ser'); i.tip = 'S'; }
   if (i.tv && i.c === 'S' && i.tv.a) { F.add('des'); i.tip = 'D'; }
@@ -625,7 +628,7 @@ function drop(paths, dirs) {
   cat.held = (cat.held || []).filter(h => !gone.has(h[0]));
   cat.empty = (cat.empty || []).filter(p => !out.has(p));
   cat.same = (cat.same || []).map(g => g.filter(p => !gone.has(p))).filter(g => g.length > 1);
-  for (const p of paths) { delete me.F[p]; delete me.R[p]; }
+  for (const p of paths) { delete me.F[p]; delete me.R[p]; delete me.N[p]; }
   hist = []; const y = scrollY; use(cat); for (const u of UNDO) $(u).disabled = true; keep(); store(); scrollTo(0, y);
 }
 document.addEventListener('click', e => {
@@ -765,7 +768,7 @@ const solo = on => {
   document.body.classList.toggle('solo', on); $('tit').hidden = !on; if (on) for (const s of VIEWS) $(s).hidden = true;
 };
 page.setup({
-  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.filter(i => by.get(i.id) === i), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, redo: i => { digest(i); store(); page.draw(); },
+  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.filter(i => by.get(i.id) === i), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, cut: (i, only) => cutter.start(i, only), redo: i => { digest(i); store(); page.draw(); },
   opt: () => me.opt, F: () => me.F, R: () => me.R, extra: () => cat.extra || [], kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
   onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
 });
@@ -786,7 +789,7 @@ function settle(i, P, ok) {
     if (now_ !== src && away(now_)) hold_.push([now_, ...e.slice(1)]);
     else if (now_ === src && src !== to) stay.push(e);
     else { home = h; go.push([now_, e]); }
-    if (now_ !== src) { const r = me.R[src]; delete me.R[src]; if (r && !away(now_) && (r.n || r.d != null)) me.R[now_] = { ...(r.n ? { n: r.n } : {}), ...(r.d != null ? { d: r.d } : {}) }; const f = me.F[src]; delete me.F[src]; if (f === 'keep') me.F[now_] = f; }
+    if (now_ !== src) { const r = me.R[src]; delete me.R[src]; if (r && !away(now_) && (r.n || r.d != null)) me.R[now_] = { ...(r.n ? { n: r.n } : {}), ...(r.d != null ? { d: r.d } : {}) }; const f = me.F[src]; delete me.F[src]; if (f === 'keep') me.F[now_] = f; if (me.N[src]) { me.N[now_] = me.N[src]; delete me.N[src]; } }
   }
   cat.held = [...(cat.held || []), ...hold_];
   const there = cat.items.find(o => o !== i && o.id === home), whole = !stay.length;
@@ -810,6 +813,55 @@ function settle(i, P, ok) {
   hist = []; use(cat); for (const u of UNDO) $(u).disabled = true; keep(); store();
 }
 
+/* ---------- dividir vídeos ---------- */
+cutter.setup({ E, cur, live: p => live(p), opt: () => me.opt, R: () => me.R, numbers: () => me.N, run: cutAll });
+// jobs: {src, e, cuts, outs}. O original só sai do lugar depois que todas as partes foram conferidas.
+// done guarda o número novo de cada arquivo da temporada, para um corte feito depois continuar a contagem.
+async function cutAll(i, jobs, orig, done) {
+  if (busy) { tell('Espere a leitura terminar, ou clique em Parar, antes de dividir.'); return; }
+  const h = await reach('readwrite'); if (!h) return;
+  busy = true; stop = false; const F = folder(h), ok = [], bad = [], went = []; let stuck = false, denied = false, fresh = 0;
+  try {
+    for (let n = 0; n < jobs.length && !stop; n++) {
+      const j = jobs[n], made = [], on = p => say(`Dividindo: ${n + 1} de ${jobs.length}, ${Math.round(p * 100)}%. Deixe esta aba aberta.`, (n + p) / jobs.length, true); on(0);
+      let d = null;
+      try {
+        const f = await F.file(j.src); if (!f) throw Error('não foi encontrado na pasta');
+        const file = await f.h.getFile(); if (Math.round(file.size / 1e6) !== j.e[1]) throw Error('mudou desde a última leitura');
+        for (const o of j.outs) if (await F.file(o).catch(() => null)) throw Error('já existe um arquivo com o nome de uma das partes');
+        d = f.up; const P = await split.plan(await split.open(file), j.cuts), all = P.reduce((a, p) => a + p.size, 0); let past = 0;
+        for (let k = 0; k < P.length; k++) {
+          const name = base(j.outs[k]), g = await d.getFileHandle(name, { create: true }); made.push(name);
+          const w = await g.createWritable(); try { await split.save(P[k], w, p => on((past + p * P[k].size) / all), () => stop); await w.close(); } catch (e) { await w.abort().catch(() => {}); throw e; }
+          past += P[k].size; const c = await g.getFile(); if (c.size !== P[k].size) throw Error('a parte gravada ficou incompleta');
+          const q = await split.open(c); if (Math.abs(q.seconds - P[k].seconds) > 1) throw Error('a parte gravada não confere'); P[k].mb = Math.round(c.size / 1e6);
+        }
+        ok.push([j, P]);
+        if (orig === 'rev' && !stuck) { const r = await relocate(h, [{ from: j.src, to: REVIEW + '/' + j.src, mb: j.e[1] }]); if (r.ok.length) went.push(j.src); else if (r.stuck) stuck = true; }
+      } catch (e) {
+        for (const x of made) await d.removeEntry(x).catch(() => {});
+        if (e.message === 'parado') break;
+        if (['NotAllowedError', 'NoModificationAllowedError'].includes(e.name)) { denied = true; bad.push('o computador ou o servidor não permitiu'); if (!ok.length) break; } else if (e.name === 'QuotaExceededError') { bad.push('faltou espaço'); break; } else { if (!e.mkv && e.name !== 'Error') console.error(e); bad.push(e.mkv || e.name === 'Error' ? e.message : 'o servidor devolveu um erro'); }
+      }
+    }
+  } finally { busy = false; }
+  if (ok.length) {
+    cat.held ||= [];
+    for (const [j, P] of ok) {
+      const e = j.e, cut = i.loose ? p => p : p => p.slice(i.id.length + 1); P.forEach((p, k) => { const E_ = [cut(j.outs[k]), p.mb, e[2], e[3], Math.round(p.seconds / 60)]; if (i.loose) { const r = base(j.outs[k]); cat.items.push({ ...i, id: j.outs[k], r, n: cleanName(r), loose: 1, files: [[r, ...E_.slice(1)]] }); } else i.files.push(E_); });
+      if (went.includes(j.src)) { i.files = i.files.filter(x => x !== e); cat.held.push([REVIEW + '/' + j.src, ...e.slice(1)]); delete me.R[j.src]; delete me.F[j.src]; } else if (orig === 'rev') me.F[j.src] = 'rev';
+      LIVE.delete(j.src);
+    }
+    const cutNow = new Set(ok.map(x => x[0].src)); for (const [p, n] of done) if (cutNow.has(p)) delete me.N[p]; else me.N[p] = [n[0], n.length];
+    // quando não falta cortar mais nada, os episódios inteiros recebem o número novo no plano
+    const wait_ = new Set(cutter.doubles(i, me.R, me.N).map(x => x.src).filter(p => !cutNow.has(p)));
+    if (!wait_.size) for (const e of i.files) { const p = from(i, e), n = me.N[p]?.[0]; if (n && !cutNow.has(p) && n !== episodeOf(p)?.e[0]) { me.R[p] = { ...me.R[p], e: n }; fresh++; } }
+    i.files.sort((a, b) => a[0].localeCompare(b[0], 'pt', { numeric: true })); cat.items = cat.items.filter(x => x.files.length);
+    hist = []; const y = scrollY; use(cat); for (const u of UNDO) $(u).disabled = true; keep(); store(); scrollTo(0, y);
+  }
+  const why = [...new Set(bad)].join('; ');
+  tell((ok.length ? `${ok.length} ${ok.length === 1 ? 'vídeo dividido' : 'vídeos divididos'} em ${ok.reduce((a, x) => a + x[1].length, 0)} partes. ` : 'Nada foi dividido. ') + (ok.length && orig === 'rev' ? went.length === ok.length ? `${ok.length === 1 ? 'O original está' : 'Os originais estão'} em "${REVIEW}". ` : 'Os originais ficaram no lugar, marcados para revisar. ' : '') + (fresh ? `${fresh} ${fresh === 1 ? 'episódio inteiro ganhou' : 'episódios inteiros ganharam'} o número novo no plano. ` : '') + (bad.length ? `${bad.length} não ${bad.length === 1 ? 'deu' : 'deram'} certo: ${why}.` : '') + (denied ? ' Confira se o seu usuário pode gravar nessa pasta de rede.' : ''));
+}
 standard.setup({ items: () => I, cur, label, E, me, opt, moves: L => moves(L, i => { const p = cur(i); return { ...p, s: p.s || 'ok' }; }, label, me.opt, true, me.F, [], me.R), decide, easy, tell, tab, dub: i => { page.open(i); page.dub(); }, hidden: () => !cat || $('pad').hidden });
 
 /* ---------- começo ---------- */

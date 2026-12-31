@@ -1,5 +1,6 @@
 // Página de um título só: a pasta dele, com temporadas, episódios, cópias e sobras.
 import { episodeOf, epTitle, seasonOfFolder } from './names.js';
+import { doubles } from './cut.js';
 import { canTranslate, english, find, translate } from './dub.js';
 import { study } from './gaps.js';
 import { describe } from './plan.js';
@@ -7,6 +8,7 @@ import { moves, from, folderName, REVIEW, DUPS } from './tree.js';
 
 const $ = i => document.getElementById(i);
 const base = p => p.split('/').pop(), dirOf = p => p.slice(0, Math.max(0, p.lastIndexOf('/')));
+const CUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5 8.5 15.500M20 19 8.500 8.500M8.500 17.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0M8.500 6.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0"/></svg>';
 const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>';
 let c = null, id = '', side = 1, sort = 'n', pick = new Set(), pen = '', more = new Set(), back = null, dragged = null, dirs = [], dir = null, topY = 0, shown = new Map(), full = false;
 const FOLD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
@@ -49,7 +51,7 @@ const code = ep => ep ? `T${ep.s} E${ep.e.join('-')}${ep.l || ''}` : '';
 function file(i, m, h) {
   const { E, mb, info, tools } = c, [src, to, e, , twin] = m, now_ = side ? to : src, sub = e[2] < 0, mark = c.F()[src], r = c.R()[src] || {}, ep = !sub && i.c !== 'F' ? episodeOf(cut(now_, h)) || episodeOf(e[0]) : null, on = pick.has(src);
   const tag = mark === 'dup' ? '<em class="z-rev">Duplicata</em>' : mark === 'rev' ? '<em class="z-rev">Para revisar</em>' : twin && side ? '<em>Outra versão</em>' : c.R()[src] ? '<em class="z-ok">Ajustado</em>' : '';
-  const row = `<div class="fi${on ? ' on' : ''}${mark && mark !== 'keep' ? ' out' : ''}" data-p="${E(src)}" draggable="true">${sub ? '<span class="ckp"></span>' : `<input type="checkbox" class="ckp" ${on ? 'checked' : ''} aria-label="Selecionar ${E(base(src))}">`}<span class="num">${code(ep)}</span><div><span>${E(base(now_))}</span>${side && base(src) !== base(to) ? `<small>hoje: ${E(base(src))}</small>` : ''}<small>${sub ? c.kind(src) : info(e)}</small></div>${tag}${sub ? '' : `<span class="tl"><button data-pen title="Ajustar" aria-label="Ajustar" aria-expanded="${pen === src}">${PEN}</button></span>`}${tools(src)}</div>`;
+  const row = `<div class="fi${on ? ' on' : ''}${mark && mark !== 'keep' ? ' out' : ''}" data-p="${E(src)}" draggable="true">${sub ? '<span class="ckp"></span>' : `<input type="checkbox" class="ckp" ${on ? 'checked' : ''} aria-label="Selecionar ${E(base(src))}">`}<span class="num">${code(ep)}</span><div><span>${E(base(now_))}</span>${side && base(src) !== base(to) ? `<small>hoje: ${E(base(src))}</small>` : ''}<small>${sub ? c.kind(src) : info(e)}</small></div>${tag}${sub ? '' : `<span class="tl"><button data-pen title="Ajustar" aria-label="Ajustar" aria-expanded="${pen === src}">${PEN}</button>${/\.mkv$/i.test(src) ? `<button data-scis title="Dividir este vídeo" aria-label="Dividir este vídeo">${CUT}</button>` : ''}</span>`}${tools(src)}</div>`;
   if (pen !== src) return row;
   const q = episodeOf(e[0]), S = r.s ?? q?.s ?? (seasonOfFolder(e[0]) || ''), N = r.e ?? q?.e[0] ?? '';
   return row + `<div class="fe" data-p="${E(src)}">${i.c === 'F' ? '' : `<label>Temporada <input type="number" min="0" max="999" id="pes" value="${S}"></label><label>Episódio <input type="number" min="0" max="9999" id="pee" value="${N}"></label>${q ? `<label class="wide">Título do episódio <input id="pet" value="${E(r.t || epTitle(q.t))}"></label>` : ''}`}<label class="wide">Nome do arquivo <input id="pen" value="${E(bare(to))}"></label><label class="wide">Pasta dentro do título <input id="ped" value="${E(away(to) ? '' : dirOf(cut(to, home(i))))}" placeholder="na própria pasta do título"></label><button data-orig>Voltar ao automático</button></div>`;
@@ -86,6 +88,7 @@ export function draw() {
   const bulk = `<div class="us" ${pick.size ? '' : 'hidden'}><b>${pick.size} ${pick.size === 1 ? 'selecionado' : 'selecionados'}</b>${i.c === 'F' ? '' : `<label>Temporada <input type="number" id="bs" min="0" max="999"></label><button data-b="s">Mudar</button><label>Numerar a partir de <input type="number" id="be" min="0" max="9999" value="1"></label><button data-b="e">Numerar</button>`}<label>Pasta <input id="bd" placeholder="Ex.: Extras"></label><button data-b="d">Colocar</button><button data-b="dup">Marcar como duplicata</button><button data-b="rev">Para revisar</button><button data-b="orig">Voltar ao automático</button><button class="kil" data-b="del">Excluir</button></div>`;
   const all_ = `<button data-u="all">${pick.size ? 'Limpar seleção' : 'Selecionar tudo'}</button>`;
   const src_ = dir === null ? null : new Set(cards.get(dir).map(m => m[0])), foreign = english(i, c.R()).filter(x => !src_ || src_.has(x.src)).length;
+  const many_ = doubles(i, c.R(), c.me.N).filter(x => !src_ || src_.has(x.src)).map(x => x.src), cut_ = many_.length ? `<button data-u="cut">Dividir episódios <small>${many_.length}</small></button>` : '';
   const pt_ = foreign ? `<button data-u="dub">Nomes em português <small>${foreign}</small></button>` : '';
   const dupl = L => L.length ? `<h2>Duplicatas ${dir === null ? 'deste título' : 'nesta pasta'} <small>${L.length}</small></h2>${L.map(c.group).join('')}` : '';
   // o que será feito, em frases, e a lista completa se pedirem
@@ -97,7 +100,7 @@ export function draw() {
     const src = new Set(cards.get(dir).map(m => m[0]));
     A.innerHTML = `${bar(at2, S.length, 'Pasta')}
 <h2 class="cr"><button class="nt" data-u="up">${E(p.n)}</button><i>/</i>${E(dir)}</h2>
-<div class="uf">${view}${pt_}${all_}${side ? '' : c.spot((i.loose ? dirOf(i.id) : i.id) + '/' + dir + '/')}</div>
+<div class="uf">${view}${pt_}${cut_}${all_}${side ? '' : c.spot((i.loose ? dirOf(i.id) : i.id) + '/' + dir + '/')}</div>
 ${bulk}${told(cards.get(dir), false)}${box(dir)}${dupl(same.filter(g => g.some(x => src.has(x.p))))}`;
   } else A.innerHTML = `${bar(at, all.length, 'Título')}
 <div class="uh"><div class="uc"><div class="cv" data-cv="${i.ix}">${c.pic(i)}</div><button data-c="${i.ix}">Trocar capa</button></div>
@@ -110,7 +113,7 @@ ${[i.o, ...i.auto].filter(Boolean).map(n => `<p class="note">${E(n)}</p>`).join(
 <div class="ug"><button class="pri" data-u="apply" ${ch ? '' : 'disabled'}>Organizar esta pasta agora</button>${i.v === 1 ? c.see(from(i, i.files[0])) : ''}${c.spot(i.loose ? i.id : i.id + '/')}<button class="del" data-delt="${i.ix}">Excluir título</button></div></div></div>
 <div class="duo">${told(M, true)}
 ${st.gaps.length || i.m?.length ? `<div class="mis um"><b>Falta</b><ul>${[...st.gaps, ...(i.m || []).map(x => x.replace(/^Falta: /, ''))].map(g => `<li>${E(g)}</li>`).join('')}</ul></div>` : ''}</div>
-<div class="uf">${view}${i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>'}${pt_}${all_}</div>
+<div class="uf">${view}${i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>'}${pt_}${cut_}${all_}</div>
 ${bulk}
 ${grid.length ? `<div class="fds">${grid.map(x => x[2]).join('')}</div>` : ''}
 ${st.lost.length > lostT.length ? `<p class="gx fo">Temporadas que não estão na pasta: ${st.lost.slice(lostT.length).map(n => `<i>${n}ª</i>`).join(' ')}</p>` : ''}
@@ -143,13 +146,14 @@ $('u1').addEventListener('click', e => {
     const S = dirs.filter(x => x), n = S.indexOf(dir);
     if (d.u === 'up' || d.u === 'back' && dir !== null) rise(); else if (dir !== null && (d.u === 'prev' || d.u === 'next')) beside(S[n + (d.u === 'prev' ? -1 : 1)]);
     else if (d.u === 'back') { if (history.state?.in) history.back(); else leave(); } else if (d.u === 'prev') open(L[at - 1], 'swap'); else if (d.u === 'next') open(L[at + 1], 'swap');
-    else if (d.u === 'pad') c.tab('pad'); else if (d.u === 'dub') dub(); else if (d.u === 'undo') c.undo(); else if (d.u === 'full') { full = !full; draw(); } else if (d.u === 'apply') c.apply(i, plan(i));
+    else if (d.u === 'pad') c.tab('pad'); else if (d.u === 'dub') dub(); else if (d.u === 'cut') { const only = dir === null ? null : doubles(i, c.R(), c.me.N).map(x => x.src).filter(p => inside(dir).includes(p)); c.cut(i, only); } else if (d.u === 'undo') c.undo(); else if (d.u === 'full') { full = !full; draw(); } else if (d.u === 'apply') c.apply(i, plan(i));
     else if (d.u === 'all') { pick = pick.size ? new Set() : new Set(dir === null ? order(i) : inside(dir)); draw(); }
     else if (d.u === 'season') { const have = [...dirs, ...more].map(seasonNo); side = 1; more.add(`${c.opt().season} ${String(Math.max(0, ...have) + 1).padStart(2, '0')}`); draw(); c.tell('Temporada criada. Arraste os episódios para ela, ou marque os episódios e mude a temporada.'); }
   } else if (d.sub) enter(d.sub);
   else if (d.side1) { side = +d.side1; draw(); }
   else if (d.s && t.closest('.ur')) c.decide([[i, { s: c.cur(i).s === d.s ? '' : d.s }]]);
   else if ('pen' in d) { pen = pen === row.dataset.p ? '' : row.dataset.p; draw(); }
+  else if ('scis' in d) c.cut(i, [row.dataset.p]);
   else if ('orig' in d) adjust([row.dataset.p], () => null);
   else if (d.b) {
     const P = order(i).filter(p => pick.has(p));
