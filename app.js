@@ -87,6 +87,7 @@ function tell(t) { say(t); hold = Date.now() + 6000; }
 // aviso que fica até ser resolvido
 function warn(t) { $('warn').hidden = !t; $('warnt').textContent = t || ''; }
 function say(t, p, canStop) {
+  if ($('cfg').open && p === undefined) { $('cfm').hidden = !t; $('cfm').textContent = t || ''; }
   $('msg').hidden = !t; $('msgt').textContent = t || '';
   $('bar').hidden = !(p >= 0); if (p >= 0) $('bar').value = p;
   $('stop').hidden = !canStop; $('usb').hidden = !canStop || me.op !== 'converter';
@@ -395,15 +396,15 @@ async function online(force) {
   await Promise.all([go(need.filter(i => i.c === 'F'), 250), go(need.filter(i => i.c !== 'F'), 1100)]);
   if (me2 !== netRun) return;
   await store(); refresh();
-  if (had && !tvdb.token) { srcT(); keep(); tell('O TheTVDB pediu para conectar de novo. Abra os Ajustes, na engrenagem, e depois "Capas e episódios: fontes".'); return; }
+  if (had && !tvdb.token) { srcT(); keep(); tell('O TheTVDB pediu para conectar de novo. Abra os Ajustes, na engrenagem, e depois Capas.'); return; }
   const no = I.filter(i => !me.V[i.id]).length;
-  if (!busy && Date.now() > hold) say(bad ? `${bad} títulos não responderam. Para buscar de novo, abra "Capas e episódios: fontes", nos Ajustes.` : no ? `Capas prontas. ${no} títulos ficaram sem capa: clique no quadrado para buscar com outro nome.` : '');
+  if (!busy && Date.now() > hold) say(bad ? `${bad} títulos não responderam. Para buscar de novo, abra Capas, nos Ajustes.` : no ? `Capas prontas. ${no} títulos ficaram sem capa: clique no quadrado para buscar com outro nome.` : '');
 }
-const srcT = () => { $('srct').textContent = tvdb.token ? 'Capas: TheTVDB conectado' : 'Capas e episódios: fontes'; };
+const srcT = () => { $('srct').textContent = tvdb.token ? 'TheTVDB conectado.' : 'As capas vêm do TVMaze e da Wikipédia. Conecte o TheTVDB para achar mais.'; };
 $('tvf').onsubmit = async e => {
   e.preventDefault(); const k = $('tvk').value.trim(), p = $('tvp').value.trim(); if (!k) return;
   say('Conectando ao TheTVDB…');
-  try { tvdb.token = await login(k, p); $('tvk').value = $('tvp').value = ''; $('src').open = false; srcT(); keep(); say(''); online(true); }
+  try { tvdb.token = await login(k, p); $('tvk').value = $('tvp').value = ''; srcT(); keep(); say(''); online(true); }
   catch (x) { say(x.status === 401 ? 'O TheTVDB não aceitou essa chave. Confira a chave e o PIN.' : x.status ? `O TheTVDB respondeu com erro ${x.status}. Tente mais tarde.` : 'O navegador não conseguiu falar com o TheTVDB. As capas continuam vindo das outras fontes.'); }
 };
 $('tvx').onclick = () => { tvdb.token = ''; srcT(); keep(); say('TheTVDB desconectado neste navegador.'); };
@@ -418,13 +419,23 @@ document.addEventListener('click', async e => {
 
 /* ---------- controles ---------- */
 let at_ = 'org'; const now = () => at_;
-const VIEWS = ['org', 'aju', 'pad', 'pas', 'dup', 'lim', 'bak', 'gap', 'fmt', 'fim'];
-const tab = v => { at_ = v; page.leave(true); document.body.classList.toggle('noshelf', v !== 'org'); document.querySelectorAll('aside [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); backup.draw(); if (v === 'fim') todo(0); if (v === 'pad') standard.draw(); };
+const VIEWS = ['org', 'pas', 'dup', 'lim', 'bak', 'gap', 'fmt', 'fim'];
+const tab = v => { at_ = v; page.leave(true); document.body.classList.toggle('noshelf', v !== 'org'); document.querySelectorAll('aside [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); backup.draw(); if (v === 'fim') todo(0); };
 // Abre uma aba sempre do começo: Organizar mostra a estante, e as outras já mostram o conteúdo delas. No celular o menu fica em cima, então a página desce até ele acabar.
-const visit = v => { page.leave(true); outside(true); tab(v); if (cat) document.querySelector('.col').scrollIntoView(); };
-document.querySelector('aside').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) visit(b.dataset.v); });
-$('ver').onclick = () => { if (!cat) return; visit('aju'); $('vers').scrollIntoView(); };
-$('aju').addEventListener('click', e => { const d = e.target.dataset; if (d.v) visit(d.v); else if ('usb' in d) monitor.open(); });
+// janela de ajustes. pane: con, pad, cap, end, pc ou ver
+function config(pane) {
+  if (!cat) return; $('cfm').hidden = true;
+  for (const p of document.querySelectorAll('#cfg [data-pane]')) p.hidden = p.dataset.pane !== pane;
+  for (const b of document.querySelectorAll('#cfg nav button')) b.setAttribute('aria-pressed', b.dataset.cfg === pane);
+  if (!$('cfg').open) $('cfg').showModal(); document.querySelector('.cfp').scrollTop = 0; if (pane === 'pad') standard.draw();
+}
+$('cfx').onclick = () => $('cfg').close();
+$('cfg').onclick = e => {
+  const t = e.target.closest('button'), d = t?.dataset; if (e.target === $('cfg')) { const r = $('cfg').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('cfg').close(); return; }
+  if (!d) return; if (d.cfg) config(d.cfg); else if ('usb' in d) { $('cfg').close(); monitor.open(); } else if (d.ti || d.dub) $('cfg').close();
+};
+const visit = v => { if (v === 'pad') { config('pad'); return; } page.leave(true); outside(true); tab(v); if (cat) document.querySelector('.col').scrollIntoView(); };
+document.querySelector('aside').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) visit(b.dataset.v); const g = e.target.closest('[data-cfg]'); if (g) config(g.dataset.cfg); });
 $('st').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; $('q').value = $('fc').value = $('ff').value = ''; $('fs').value = b.dataset.f; lim = 50; tab('org'); list(); };
 $('shelf').onclick = e => { const k = e.target.closest('[data-cat]')?.dataset.cat; if (k) { enter(k); return; } page.open(I[e.target.dataset.k]); };
 for (const x of ['q', 'fc', 'ff', 'fs']) $(x).oninput = () => { lim = 50; list(); };
@@ -793,13 +804,13 @@ async function compare(all, n) {
 /* ---------- abrir na pasta ---------- */
 $('fa').value = me.at;
 if (WIN) { $('fa').placeholder = 'Ex.: \\\\servidor\\midia ou Z:\\midia'; $('fih').textContent = 'Com o endereço preenchido, "Abrir na pasta" copia o caminho do arquivo. No Explorador de Arquivos, tecle Ctrl + L, cole e tecle Enter. Fica salvo só neste navegador.'; }
-$('ff2').onsubmit = e => { e.preventDefault(); me.at = $('fa').value.trim().replace(/[/\\]+$/, ''); keep(); $('fin').open = false; tell(me.at ? 'Endereço salvo.' : 'Endereço removido.'); };
+$('ff2').onsubmit = e => { e.preventDefault(); me.at = $('fa').value.trim().replace(/[/\\]+$/, ''); keep(); tell(me.at ? 'Endereço salvo.' : 'Endereço removido.'); };
 async function reveal(p) {
   const root = cat.root, in_ = catOf(root) && p.startsWith(root + '/') ? p.slice(root.length + 1) : p, d = in_.slice(0, in_.lastIndexOf('/')), at = me.at || '';
   // no Windows nenhum site pode abrir o Explorador, então o caminho vai copiado
   if (WIN) {
     const own = /^smb:\/\//i.test(at) ? '\\\\' + at.slice(6) : at;
-    if (!own) { visit('aju'); $('fin').open = true; $('fin').scrollIntoView({ block: 'center' }); tell('Escreva o endereço da pasta como aparece no Explorador de Arquivos, e "Abrir na pasta" passa a copiar o caminho certo.'); return; }
+    if (!own) { config('end'); tell('Escreva o endereço da pasta como aparece no Explorador de Arquivos, e "Abrir na pasta" passa a copiar o caminho certo.'); return; }
     const path = (own + (d ? '/' + d : '')).replace(/[/\\]+$/, '').replaceAll('/', '\\'); let ok = true; try { await navigator.clipboard.writeText(path); } catch { ok = false; }
     tell(ok ? 'Caminho copiado. No Explorador de Arquivos, tecle Ctrl + L, cole e tecle Enter.' : `No Explorador de Arquivos, tecle Ctrl + L e digite ${path}`); return;
   }
@@ -807,7 +818,7 @@ async function reveal(p) {
   let copied = true; try { await navigator.clipboard.writeText(local); } catch { copied = false; }
   const how = copied ? 'o caminho já está copiado: no Finder, tecle Shift + Command + G e cole.' : `no Finder, tecle Shift + Command + G e digite ${local}`;
   if (/^(smb|afp|nfs):\/\//i.test(at)) { const a = document.createElement('a'); a.href = at + (d ? '/' + d.split('/').map(encodeURIComponent).join('/') : ''); a.click(); tell('Abrindo no Finder. Se não abrir, ' + how); }
-  else { tell(how[0].toUpperCase() + how.slice(1) + ' Para abrir com um clique, preencha o endereço em "Abrir na pasta", nos Ajustes.'); $('fin').open = true; }
+  else { tell(how[0].toUpperCase() + how.slice(1) + ' Para abrir com um clique, preencha o endereço em "Abrir na pasta", nos Ajustes.'); }
 }
 
 /* ---------- criar pasta para vídeo solto ---------- */
@@ -975,7 +986,7 @@ async function cutAll(i, jobs, orig, done) {
   end(doubt); const because = [...new Set(bad)].join('; ');
   tell((ok.length ? `${ok.length} ${ok.length === 1 ? 'vídeo dividido' : 'vídeos divididos'} em ${ok.reduce((a, x) => a + x[1].length, 0)} partes. ` : 'Nada foi dividido. ') + (ok.length && orig === 'rev' ? went.size === ok.length ? `${ok.length === 1 ? 'O original está' : 'Os originais estão'} em "${REVIEW}". ` : 'Os originais ficaram no lugar, marcados para revisar. ' : '') + (fresh_ ? `${fresh_} ${fresh_ === 1 ? 'episódio inteiro ganhou' : 'episódios inteiros ganharam'} o número novo no plano. ` : '') + (bad.length ? `${bad.length} não ${bad.length === 1 ? 'deu' : 'deram'} certo: ${because}.` : '') + (denied ? ' Confira se o seu usuário pode gravar nessa pasta de rede.' : ''));
 }
-standard.setup({ items: () => I, cur, label, E, me, opt, full: O, moves: L => lay(L, i => { const p = cur(i); return { ...p, s: p.s || 'ok' }; }, true, me.F, []), decide, easy, tell, tab, dub: i => { page.open(i); page.dub(); }, hidden: () => !cat || $('pad').hidden });
+standard.setup({ items: () => I, cur, label, E, me, opt, full: O, moves: L => lay(L, i => { const p = cur(i); return { ...p, s: p.s || 'ok' }; }, true, me.F, []), decide, easy, tell, tab, dub: i => { page.open(i); page.dub(); }, hidden: () => !cat || $('pad').hidden || !$('cfg').open });
 
 /* ---------- arquivos que o Chrome esconde, mensagem no início ---------- */
 // trabalho longo que só lê a pasta, com progresso e Parar

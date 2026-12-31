@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=31">
+<link rel="stylesheet" href="style.css?v=32">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=31","./media.js":"./media.js?v=31","./scan.js":"./scan.js?v=31","./online.js":"./online.js?v=31","./gaps.js":"./gaps.js?v=31","./tree.js":"./tree.js?v=31","./clean.js":"./clean.js?v=31","./disk.js":"./disk.js?v=31","./player.js":"./player.js?v=31","./title.js":"./title.js?v=31","./plan.js":"./plan.js?v=31","./pattern.js":"./pattern.js?v=31","./standard.js":"./standard.js?v=31","./dub.js":"./dub.js?v=31","./split.js":"./split.js?v=31","./hevc.js":"./hevc.js?v=31","./convert.js":"./convert.js?v=31","./monitor.js":"./monitor.js?v=31","./cut.js":"./cut.js?v=31","./catalog.js":"./catalog.js?v=31","./hidden.js":"./hidden.js?v=31","./intro.js":"./intro.js?v=31","./notice.js":"./notice.js?v=31","./server.js":"./server.js?v=31","./backup.js":"./backup.js?v=31","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=32","./media.js":"./media.js?v=32","./scan.js":"./scan.js?v=32","./online.js":"./online.js?v=32","./gaps.js":"./gaps.js?v=32","./tree.js":"./tree.js?v=32","./clean.js":"./clean.js?v=32","./disk.js":"./disk.js?v=32","./player.js":"./player.js?v=32","./title.js":"./title.js?v=32","./plan.js":"./plan.js?v=32","./pattern.js":"./pattern.js?v=32","./standard.js":"./standard.js?v=32","./dub.js":"./dub.js?v=32","./split.js":"./split.js?v=32","./hevc.js":"./hevc.js?v=32","./convert.js":"./convert.js?v=32","./monitor.js":"./monitor.js?v=32","./cut.js":"./cut.js?v=32","./catalog.js":"./catalog.js?v=32","./hidden.js":"./hidden.js?v=32","./intro.js":"./intro.js?v=32","./notice.js":"./notice.js?v=32","./server.js":"./server.js?v=32","./backup.js":"./backup.js?v=32","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -29,9 +29,8 @@
   <div id="discs" role="group" aria-label="Discos" hidden></div>
   <div class="todo" id="todo" role="status" hidden></div>
   <div class="foot" role="group" aria-label="Ajustes">
-    <button data-v="aju" aria-pressed="false" title="Ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200"/><path d="M19.400 13.500a7.600 7.600 0 0 0 0-3l2-1.500-2-3.500-2.400 1a7.600 7.600 0 0 0-2.600-1.500L14 2.500h-4L9.600 5A7.600 7.600 0 0 0 7 6.500l-2.400-1-2 3.500 2 1.500a7.600 7.600 0 0 0 0 3l-2 1.500 2 3.500 2.400-1A7.600 7.600 0 0 0 9.600 19l.4 2.500h4l.4-2.500a7.600 7.600 0 0 0 2.600-1.500l2.400 1 2-3.500z"/></svg></button>
-    <button data-v="pad" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg>Padrão</button>
-    <button id="ver" title="Ver o que mudou em cada versão"></button>
+    <button data-cfg="con" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200"/><path d="M19.400 13.500a7.600 7.600 0 0 0 0-3l2-1.500-2-3.500-2.400 1a7.600 7.600 0 0 0-2.600-1.500L14 2.500h-4L9.600 5A7.600 7.600 0 0 0 7 6.500l-2.400-1-2 3.500 2 1.500a7.600 7.600 0 0 0 0 3l-2 1.500 2 3.500 2.400-1A7.600 7.600 0 0 0 9.600 19l.4 2.500h4l.4-2.500a7.600 7.600 0 0 0 2.600-1.500l2.400 1 2-3.500z"/></svg>Ajustes</button>
+    <button id="ver" data-cfg="ver" title="Ver o que mudou em cada versão"></button>
   </div>
 </aside>
 <div class="col">
@@ -64,33 +63,7 @@
   <div class="act"><p id="cnt"></p><button id="view" aria-pressed="false">Ver em grade</button><button id="undo" disabled>Desfazer</button><button id="bulk" class="pri">Aplicar sugestões</button></div>
   <div id="list"></div><button class="more" id="more">Mostrar mais</button>
 </section>
-<section id="aju" class="gls" hidden>
-  <h2 class="h1">Ajustes</h2>
-  <p class="sub">Tudo fica salvo só neste navegador.</p>
-  <h3>Converter para H.265</h3>
-  <div id="ajc"><div class="hvq" role="group" aria-label="Qualidade"><button data-q="alta"><b>Alta</b><span>Quase igual ao original. Economiza menos.</span></button><button data-q="media"><b>Equilibrada</b><span>Diferença difícil de ver. Boa para quase tudo.</span></button><button data-q="menor"><b>Menor arquivo</b><span>Economiza mais. Pode perder detalhe fino.</span></button></div>
-  <div class="hvq" role="group" aria-label="Onde colocar o convertido"><button data-hw="new"><b>Em uma pasta nova</b><span>"Convertidos H265", dentro da pasta do título.</span></button><button data-hw="swap"><b>No lugar do original</b><span>O original vai para "Para revisar".</span></button></div></div>
-  <h3>Nomes e pastas</h3>
-  <p class="act"><button data-v="pad">Abrir o padrão dos nomes</button></p>
-  <h3>Capas, endereço e PC</h3>
-  <details id="src" class="hd"><summary id="srct">Capas e episódios: fontes</summary>
-  <form id="tvf"><input id="tvk" type="password" autocomplete="off" placeholder="Chave de API do TheTVDB" aria-label="Chave de API do TheTVDB"><input id="tvp" type="password" autocomplete="off" placeholder="PIN de assinante, se a chave pedir" aria-label="PIN de assinante"><button class="pri">Conectar</button><button type="button" id="tvx">Desconectar</button></form>
-  <p>O acesso fica salvo só neste navegador, e a chave não é guardada. Peça a sua em <a href="https://www.thetvdb.com/api-information/signup" target="_blank" rel="noopener">thetvdb.com</a>. Sem ela, as capas vêm do <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVMaze</a> e da Wikipédia. As listas de episódios vêm do TVMaze.</p>
-  <p>Com o TheTVDB conectado: metadata provided by <a href="https://thetvdb.com" target="_blank" rel="noopener">TheTVDB</a>. Please consider adding missing information or subscribing.</p>
-  <p><button type="button" id="net">Buscar capas e episódios de novo</button></p>
-</details>
-<details id="fin" class="hd"><summary><span>Abrir na pasta: endereço no <span data-fm>Finder</span></span></summary><form id="ff2"><input id="fa" placeholder="Ex.: smb://servidor/midia" aria-label="Endereço da pasta na rede" autocomplete="off"><button class="pri">Salvar</button></form><p id="fih">Com o endereço preenchido, "Abrir na pasta" chama o Finder direto no lugar do arquivo. No Finder, ele aparece em Ir, Conectar ao Servidor. Fica salvo só neste navegador.</p></details>
-  <p class="act"><button data-usb>Uso do PC</button><a href="uso.html" target="_blank" rel="noopener">Abrir em outra guia</a></p>
-  <h3 id="vers">Versões</h3>
-  <ol class="vers"><li><b>31</b><span>Engrenagem de ajustes, com o Padrão e as versões ao lado.</span></li><li><b>30</b><span>FPS da conversão.</span></li><li><b>29</b><span>Convertidos na página do título, com comparar e escolher qual fica.</span></li><li><b>28</b><span>Uso do PC em uma guia separada.</span></li><li><b>27</b><span>Uso da placa de vídeo, do processador e da memória.</span></li><li><b>26</b><span>Botão de converter ao lado de Assistir.</span></li><li><b>25</b><span>Convertidos em uma pasta dentro do título, e botão em cada vídeo.</span></li><li><b>24</b><span>Converter para H.265 na placa de vídeo.</span></li><li><b>23</b><span>Discos na lateral, com o tamanho de cada um.</span></li><li><b>22</b><span>Contorno verde no título organizado.</span></li><li><b>21</b><span>Comparar com outro disco e copiar o que falta.</span></li><li><b>20</b><span>Nomes e caminhos do Windows.</span></li><li><b>19</b><span>Estante no topo, "1 Temporada", data de adição e conta do que já foi apagado.</span></li><li><b>18</b><span>Tirar a mensagem do início, reler só a pasta aberta e marcador de espaço.</span></li></ol>
-  <p class="sub">Antes da 18: leitura da pasta, capas, duplicatas, limpeza, página de cada título, divisão de episódios e padrão dos nomes.</p>
-</section>
 <section id="tit" class="gls" hidden><div id="u1"></div></section>
-<section id="pad" class="gls" hidden>
-  <h2 class="h1">Padrão dos nomes</h2>
-  <p class="sub">Escolha o que aparece em cada nome. Os exemplos são dos seus títulos, e nada muda na pasta até você mandar.</p>
-  <div id="pdl"></div>
-</section>
 <section id="pas" class="gls" hidden>
   <div class="seg" role="group" aria-label="Qual visão das pastas"><button data-side="0" aria-pressed="false">Como está</button><button data-side="1" aria-pressed="true">Como vai ficar</button></div>
   <p class="sub" id="psub"></p>
@@ -194,6 +167,32 @@
   <p class="sub">No lugar do texto, o VLC mostra o nome do arquivo. Para não mostrar nada, abra Preferências no VLC, clique em Exibir Todos, depois Vídeo, e desmarque "Exibir título da mídia no vídeo".</p>
   <div class="go"><button id="nx">Cancelar</button><button id="nk">Copiar comando</button><button id="ny" class="pri"></button></div>
 </dialog>
+<dialog id="cfg" aria-labelledby="cft">
+  <div class="cfh"><h2 id="cft">Ajustes</h2><button id="cfx" aria-label="Fechar">Fechar</button></div>
+  <p id="cfm" role="status" hidden></p>
+  <div class="cfb"><nav aria-label="Ajustes"><button data-cfg="con" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h11M4 7l3-3M4 7l3 3M20 17H9M20 17l-3-3M20 17l-3 3"/></svg>Conversão</button><button data-cfg="pad" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg>Padrão</button><button data-cfg="cap" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-2 4 4"/></svg>Capas</button><button data-cfg="end" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Endereço</button><button data-cfg="pc" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H4zM9 20h6M12 16v4"/></svg>Uso do PC</button><button data-cfg="ver" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18"/></svg>Versões</button></nav>
+  <div class="cfp">
+  <div data-pane="con"><h3>Converter para H.265</h3><p class="sub">Estas escolhas já vêm marcadas na próxima conversão.</p>
+  <div id="ajc"><div class="hvq" role="group" aria-label="Qualidade"><button data-q="alta"><b>Alta</b><span>Quase igual ao original. Economiza menos.</span></button><button data-q="media"><b>Equilibrada</b><span>Diferença difícil de ver. Boa para quase tudo.</span></button><button data-q="menor"><b>Menor arquivo</b><span>Economiza mais. Pode perder detalhe fino.</span></button></div>
+  <div class="hvq" role="group" aria-label="Onde colocar o convertido"><button data-hw="new"><b>Em uma pasta nova</b><span>"Convertidos H265", dentro da pasta do título.</span></button><button data-hw="swap"><b>No lugar do original</b><span>O original vai para "Para revisar".</span></button></div></div>
+  </div>
+  <div data-pane="pad" id="pad" hidden><h3>Padrão dos nomes</h3>
+  <p class="sub">Escolha o que aparece em cada nome. Os exemplos são dos seus títulos, e nada muda na pasta até você mandar.</p>
+  <div id="pdl"></div>
+  </div>
+  <div data-pane="cap" hidden><h3>Capas e episódios</h3><div id="src"><p id="srct" class="sub"></p>
+  <form id="tvf"><input id="tvk" type="password" autocomplete="off" placeholder="Chave de API do TheTVDB" aria-label="Chave de API do TheTVDB"><input id="tvp" type="password" autocomplete="off" placeholder="PIN de assinante, se a chave pedir" aria-label="PIN de assinante"><button class="pri">Conectar</button><button type="button" id="tvx">Desconectar</button></form>
+  <p>O acesso fica salvo só neste navegador, e a chave não é guardada. Peça a sua em <a href="https://www.thetvdb.com/api-information/signup" target="_blank" rel="noopener">thetvdb.com</a>. Sem ela, as capas vêm do <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVMaze</a> e da Wikipédia. As listas de episódios vêm do TVMaze.</p>
+  <p>Com o TheTVDB conectado: metadata provided by <a href="https://thetvdb.com" target="_blank" rel="noopener">TheTVDB</a>. Please consider adding missing information or subscribing.</p>
+  <p><button type="button" id="net">Buscar capas e episódios de novo</button></p>
+</div></div>
+  <div data-pane="end" hidden><h3>Abrir na pasta</h3><div id="fin"><p class="sub">Endereço da pasta principal, como aparece no <span data-fm>Finder</span>.</p><form id="ff2"><input id="fa" placeholder="Ex.: smb://servidor/midia" aria-label="Endereço da pasta na rede" autocomplete="off"><button class="pri">Salvar</button></form><p id="fih">Com o endereço preenchido, "Abrir na pasta" chama o Finder direto no lugar do arquivo. No Finder, ele aparece em Ir, Conectar ao Servidor. Fica salvo só neste navegador.</p></div></div>
+  <div data-pane="pc" hidden><h3>Uso do PC</h3><p class="sub">Placa de vídeo, processador e memória enquanto o site trabalha.</p><p class="act"><button data-usb class="pri">Mostrar no site</button><a href="uso.html" target="_blank" rel="noopener">Abrir em outra guia</a></p></div>
+  <div data-pane="ver" hidden><h3>Versões</h3><ol class="vers"><li><b>32</b><span>Ajustes em uma janela, com o Padrão dentro.</span></li><li><b>31</b><span>Engrenagem de ajustes, com o Padrão e as versões ao lado.</span></li><li><b>30</b><span>FPS da conversão.</span></li><li><b>29</b><span>Convertidos na página do título, com comparar e escolher qual fica.</span></li><li><b>28</b><span>Uso do PC em uma guia separada.</span></li><li><b>27</b><span>Uso da placa de vídeo, do processador e da memória.</span></li><li><b>26</b><span>Botão de converter ao lado de Assistir.</span></li><li><b>25</b><span>Convertidos em uma pasta dentro do título, e botão em cada vídeo.</span></li><li><b>24</b><span>Converter para H.265 na placa de vídeo.</span></li><li><b>23</b><span>Discos na lateral, com o tamanho de cada um.</span></li><li><b>22</b><span>Contorno verde no título organizado.</span></li><li><b>21</b><span>Comparar com outro disco e copiar o que falta.</span></li><li><b>20</b><span>Nomes e caminhos do Windows.</span></li><li><b>19</b><span>Estante no topo, "1 Temporada", data de adição e conta do que já foi apagado.</span></li><li><b>18</b><span>Tirar a mensagem do início, reler só a pasta aberta e marcador de espaço.</span></li></ol>
+  <p class="sub">Antes da 18: leitura da pasta, capas, duplicatas, limpeza, página de cada título, divisão de episódios e padrão dos nomes.</p>
+</div>
+  </div></div>
+</dialog>
 <dialog id="usd" aria-labelledby="ust">
   <h2 id="ust">Uso do PC no site</h2>
   <p>Mostra placa de vídeo, processador e memória enquanto converte. O Chrome não deixa um site ler isso sozinho, então um medidor do próprio Windows manda os números para cá.</p>
@@ -238,6 +237,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=31"></script>
+<script type="module" src="app.js?v=32"></script>
 </body>
 </html>
