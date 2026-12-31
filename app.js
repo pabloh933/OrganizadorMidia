@@ -913,7 +913,7 @@ $('twy').onclick = async () => {
   try { sessionStorage.setItem(KEY, '1'); } catch { /* segue sem lembrar */ } location.reload();
 };
 srcT();
-$('ver').textContent = `Versão ${new URL(import.meta.url).searchParams.get('v') || 'de teste'}`;
+$('ver').textContent = `· versão ${new URL(import.meta.url).searchParams.get('v') || 'de teste'}`;
 let steal = null; try { steal = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch { /* sem memória da aba */ }
 if (!await lock(steal)) block();
 else {

@@ -9,14 +9,14 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=16","./media.js":"./media.js?v=16","./scan.js":"./scan.js?v=16","./online.js":"./online.js?v=16","./gaps.js":"./gaps.js?v=16","./tree.js":"./tree.js?v=16","./clean.js":"./clean.js?v=16","./disk.js":"./disk.js?v=16","./player.js":"./player.js?v=16","./title.js":"./title.js?v=16","./plan.js":"./plan.js?v=16","./pattern.js":"./pattern.js?v=16","./standard.js":"./standard.js?v=16","./dub.js":"./dub.js?v=16","./split.js":"./split.js?v=16","./cut.js":"./cut.js?v=16","./catalog.js":"./catalog.js?v=16","./hidden.js":"./hidden.js?v=16","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=17","./media.js":"./media.js?v=17","./scan.js":"./scan.js?v=17","./online.js":"./online.js?v=17","./gaps.js":"./gaps.js?v=17","./tree.js":"./tree.js?v=17","./clean.js":"./clean.js?v=17","./disk.js":"./disk.js?v=17","./player.js":"./player.js?v=17","./title.js":"./title.js?v=17","./plan.js":"./plan.js?v=17","./pattern.js":"./pattern.js?v=17","./standard.js":"./standard.js?v=17","./dub.js":"./dub.js?v=17","./split.js":"./split.js?v=17","./cut.js":"./cut.js?v=17","./catalog.js":"./catalog.js?v=17","./hidden.js":"./hidden.js?v=17","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
 <aside class="gls">
-  <div class="br"><img src="icon.svg" width="42" height="42" alt=""><div>Organizador da mídia<small id="where">Filmes, séries e desenhos</small></div></div>
+  <div class="br"><img src="icon.svg" width="42" height="42" alt=""><div>Organizador da mídia<small><span id="where">Filmes, séries e desenhos</span> <span id="ver"></span></small></div></div>
   <nav id="tabs" aria-label="Seções">
     <button data-v="org" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Organizar</button>
     <button data-v="pad" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg>Padrão</button>
@@ -33,7 +33,6 @@
     <button class="pick">Escolher outra pasta</button>
     <button id="savec">Salvar catálogo</button>
     <button class="openc">Abrir catálogo</button>
-    <small id="ver"></small>
   </div>
 </aside>
 <div class="col">
@@ -176,6 +175,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=16"></script>
+<script type="module" src="app.js?v=17"></script>
 </body>
 </html>

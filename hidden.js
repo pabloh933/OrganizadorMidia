@@ -17,17 +17,20 @@ ruim = re.compile('[' + some + r':\\]|^[\s~]|[\s.~]$')
 def certo(n):
     n = re.sub('[' + some + ']', '', re.sub(r'[\t\r\n]', ' ', n))
     return re.sub(r'\s+', ' ', re.sub(r'[\\:]', ' ', n)).strip(' .~')
-def procura(lugar, fundo):
+def serve(p, igual): return (not igual or os.path.basename(p) == PASTA) and all(os.path.isdir(os.path.join(p, d)) for d in DENTRO)
+def procura(lugar, fundo, igual):
     try: L = sorted(e.path for e in os.scandir(lugar) if e.is_dir(follow_symlinks=False) and not e.name.startswith('.'))
     except OSError: return None
     for p in L:
-        if os.path.basename(p) == PASTA and all(os.path.isdir(os.path.join(p, d)) for d in DENTRO): return p
+        if serve(p, igual): return p
     if fundo:
         for p in L:
-            r = procura(p, fundo - 1)
+            r = procura(p, fundo - 1, igual)
             if r: return r
-base = os.getcwd() if all(os.path.isdir(d) for d in DENTRO) else None
-for lugar in ('/mnt', '/volume1', '/share', '/srv'): base = base or procura(lugar, 3)
+base = os.getcwd() if DENTRO and serve(os.getcwd(), False) else None
+# primeiro uma pasta com este nome; se nao houver, qualquer uma que tenha as mesmas subpastas
+for igual in ((True, False) if DENTRO else (True,)):
+    for lugar in ('/mnt', '/volume1', '/share', '/srv'): base = base or procura(lugar, 3, igual)
 if not base: raise SystemExit('Nao achei a pasta ' + PASTA + '. Entre nela com cd e rode de novo.')
 troca, repete = [], 0
 for d, ds, fs in os.walk(base, topdown=False):
@@ -61,13 +64,13 @@ export function draw() {
   $('hdl').innerHTML = H.length ? `<p class="sub"><b>${H.length === 1 ? '1 arquivo existe no servidor, mas o Chrome não mostra' : `${H.length} arquivos existem no servidor, mas o Chrome não mostra`}.</b> Eles não contam como episódio que falta. Para o site poder organizar, corrija os nomes no servidor.</p>
 <ol class="sub"><li>Clique em "Copiar comando".</li><li>No TrueNAS, abra <b>System</b> (ou System Settings), depois <b>Shell</b>. Cole e tecle Enter.</li><li>Ele mostra a lista e só renomeia se você digitar <b>sim</b>. Nada é apagado nem sobrescrito.</li><li>Volte aqui e clique em "Reler a pasta".</li></ol>
 <p class="act"><button class="pri" data-hcopy>Copiar comando</button><button data-hclear>Limpar esta lista</button></p>
-${H.slice(0, 200).map(p => `<div class="cp"><div><b>${E(p.split('/').pop())}</b><small>${E(p.slice(0, p.lastIndexOf('/') + 1))}</small></div></div>`).join('')}${H.length > 200 ? `<p class="sub">E mais ${H.length - 200}.</p>` : ''}` : '';
+${H.slice(0, 200).map(p => `<div class="cp"><div><b>${E(p.split('/').pop())}</b><small>${E(p.slice(0, p.lastIndexOf('/') + 1))}</small></div></div>`).join('')}${H.length > 200 ? `<p class="sub">E mais ${H.length - 200}.</p>` : ''}` : `<p class="sub">Se preferir, vá direto ao servidor: <button class="lk" data-hcopy>copie o comando</button>, abra o Shell do TrueNAS (em System), cole e tecle Enter. Ele mostra a lista e só renomeia se você digitar <b>sim</b>. Depois, clique em "Reler a pasta".</p>`;
 }
 $('hdl').onclick = async e => {
   const d = e.target.dataset, cat = c.cat();
   if ('hclear' in d) { cat.hid = []; c.redo(); }
   if (!('hcopy' in d)) return;
-  const t = command(cat.root, Object.values(cat.cats).slice(0, 3));
+  const t = command(cat.root, catOf(cat.root) ? [] : Object.values(cat.cats).slice(0, 3));
   try { await navigator.clipboard.writeText(t); c.tell('Comando copiado. Cole no Shell do TrueNAS.'); } catch { c.save(new Blob([t], { type: 'text/plain' }), 'renomear-no-servidor.txt'); }
 };
 const z = $('hdz');
