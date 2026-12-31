@@ -5,6 +5,7 @@ import { clock } from './cut.js';
 import * as split from './split.js';
 import { trade } from './convert.js';
 import { folder, stopped, why } from './disk.js';
+import { lamp } from './mend.js';
 
 const $ = i => document.getElementById(i), base = p => p.split('/').pop(), MKV = /\.mkv$/i, vids = n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'vídeo' : 'vídeos'}`;
 let c = null, item = null, rows = [], open_ = -1, turn = 0, url = '', all_ = false;
@@ -166,19 +167,18 @@ export async function make(x, f, h, on, stop) {
 
 async function go(i, L) {
   const root = await c.reach('readwrite'); if (!root) return;
-  c.begin('intro'); const F = folder(root), bad = []; let last = null, n = 0, cut = 0, row = 0, doubt = false, denied = false, wake = null;
+  c.begin('intro'); const F = folder(root), bad = []; let last = null, n = 0, cut = 0, row = 0, doubt = false, denied = false; const dark = lamp();
   try {
-    wake = await navigator.wakeLock?.request('screen').catch(() => null);
     for (let k = 0; k < L.length && !c.stopped() && !doubt; k++) {
       const x = L[k], on = p => c.say(`Tirando a intro: ${k + 1} de ${L.length}, ${base(x.src)}, ${Math.round(p * 100)}%. Deixe esta aba aberta.`, (k + p) / L.length, true); on(0);
       try {
         const r = await trade(root, F, { p: x.src, e: x.e }, ' (sem intro).tmp.mkv', (f, h) => make(x, f, h, on, c.stopped));
         n++; row = 0; cut += x.b - x.a - x.left; c.swap({ i, e: x.e, p: x.src }, r.kept, r.mb, r.min, r.joint || 0); last = [x.src, r.kept];
       } catch (e) {
-        if (e.message === 'parado') break; if (!e.mkv && !e.said) console.error(e); bad.push(e.mkv ? e.message : why(e)); denied ||= stopped(e); doubt ||= !!e.doubt; if (e.name === 'QuotaExceededError' || ++row >= (stopped(e) ? 2 : 4)) break;
+        if (e.message === 'parado') break; if (!e.mkv && !e.said) console.error(e); bad.push(e.mkv ? e.message : why(e)); denied ||= stopped(e); doubt ||= !!e.doubt || c.half(); if (e.name === 'QuotaExceededError' || ++row >= (stopped(e) ? 2 : 4)) break;
       }
     }
-  } finally { wake?.release?.().catch(() => {}); c.end(doubt); }
+  } finally { dark(); c.end(doubt); }
   if (n) c.fresh(); const left = L.length - n - bad.length;
   if (n === 1) c.both(...last);
   c.tell((n ? `Intro tirada de ${vids(n)}${cut > 90 ? `, ${Math.round(cut / 60)} min no total` : ''}. ${n === 1 ? 'O original está' : 'Os originais estão'} em "Para revisar". Compare na página do título, em "Para comparar", e escolha qual fica. ` : 'Nenhum vídeo mudou. ') + (bad.length ? `${vids(bad.length)} não ${bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(bad)].join('; ')}. ` : '') + (left > 0 ? `Faltaram ${left}. ` : '') + (denied ? 'Confira se o seu usuário pode gravar nessa pasta de rede.' : ''));

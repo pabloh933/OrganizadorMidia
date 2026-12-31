@@ -23,6 +23,7 @@ import * as monitor from './monitor.js';
 import * as folders from './folders.js';
 import * as opening from './opening.js';
 import * as episode from './episode.js';
+import { lamp, mend } from './mend.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -44,13 +45,14 @@ const DAY = new Intl.DateTimeFormat('pt-BR'), day = s => DAY.format(s * 1000);
 
 /* ---------- memória do navegador ---------- */
 const KEY = 'organizador-midia';
-let me = { P: {}, W: {}, V: {}, U: {}, F: {}, R: {}, N: {}, G: {}, free: 0, D: [], tv: '', at: '', X: [], opt: { season: '1', ren: true, dir: true, sea: true, all: true, side: 1, fmt: 'H265', k4: false, tpl: {} } };
+let me = { P: {}, W: {}, V: {}, U: {}, F: {}, R: {}, N: {}, G: {}, J: {}, K: {}, Q: {}, free: 0, D: [], tv: '', at: '', X: [], opt: { season: '1', ren: true, dir: true, sea: true, all: true, side: 1, fmt: 'H265', k4: false, tpl: {} } };
 const plain_ = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 try {
   const o = plain_(JSON.parse(localStorage.getItem(KEY) || '{}'));
   me = { ...me, ...o, opt: { ...me.opt, ...plain_(o.opt) } };
   // só entra o que tem a forma certa: um dado estragado não pode impedir o site de abrir
-  for (const k of 'PWVUFRNG') me[k] = plain_(o[k]);
+  for (const k of 'PWVUFRNG') me[k] = plain_(o[k]); for (const k of 'JKQ') me[k] = plain_(o[k]);
+  for (const k in me.J) if (typeof me.J[k]?.to !== 'string') delete me.J[k];
   for (const m of [me.P, me.R]) for (const k in m) if (m[k] !== plain_(m[k])) delete m[k];
   for (const k in me.N) if (!Array.isArray(me.N[k])) delete me.N[k];
   for (const k in me.G) if (!(me.G[k] > 0)) delete me.G[k];
@@ -64,7 +66,8 @@ tvdb.token = me.tv;
 let mine = true;
 const keep = () => { if (!mine) return; try { me.tv = tvdb.token; localStorage.setItem(KEY, JSON.stringify(me)); } catch { say('O navegador não deixou salvar as escolhas. Copie o resumo antes de fechar.'); } };
 const idb = new Promise(ok => { try { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } });
-const kv = async (mode, fn) => { const d = await idb; if (!d) return; return new Promise(ok => { try { const t = d.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => ok(); } catch { ok(); } }); };
+let told = false; const full = () => { if (!told) { told = true; warn('O navegador não conseguiu guardar a última leitura: o espaço dele pode ter acabado. Libere espaço no disco do computador e releia a pasta.'); } };
+const kv = async (mode, fn) => { const d = await idb; if (!d) return; return new Promise(ok => { try { const t = d.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => { ok(); if (mode === 'readwrite') full(); }; } catch { ok(); } }); };
 const put = (k, v) => mine ? kv('readwrite', s => s.put(v, k)) : null, take = k => kv('readonly', s => s.get(k));
 
 /* ---------- estado ---------- */
@@ -88,7 +91,9 @@ let hold = 0;
 // aviso curto que o progresso em segundo plano não apaga na hora
 function tell(t) { say(t); hold = Date.now() + 6000; }
 // aviso que fica até ser resolvido
-function warn(t) { $('warn').hidden = !t; $('warnt').textContent = t || ''; }
+function warn(t) { const q = !t && half(); if (q) t = HALF; $('warn').hidden = !t; $('warnt').textContent = t || ''; $('warna').textContent = half() ? 'Arrumar e reler' : 'Reler a pasta'; }
+// troca de arquivo que parou no meio, nesta pasta
+const half = () => cat && me.Q?.[cat.root], HALF = 'A última troca de arquivo parou no meio, porque a aba fechou ou a rede caiu. O original não foi apagado. Clique em "Arrumar e reler" para deixar tudo no lugar.';
 function say(t, p, canStop) {
   if ($('cfg').open && p === undefined) { $('cfm').hidden = !t; $('cfm').textContent = t || ''; }
   $('msg').hidden = !t; $('msgt').textContent = t || '';
@@ -309,6 +314,7 @@ async function run(source) {
     const diff = old?.root === b.cat.root && changes(old, b.cat);
     // o que saiu direto na pasta também conta como espaço liberado, menos o que já foi contado ao excluir por aqui
     if (diff && alike_(b.cat)) { const seen = new Set(me.D.map(d => d[1])); bank(diff.out.filter(x => !seen.has(x[0]))); if (at && me.G[part.it.id]) { me.G[at.id] = me.G[part.it.id]; delete me.G[part.it.id]; } keep(); }
+    navigator.storage?.persist?.().catch(() => {}); // pede para o navegador não apagar as escolhas quando faltar espaço
     use(b.cat); await store(); if (!part) { delete me.op; keep(); }
     if (!part || lost.length || unread) warn(lost.length ? `${lost.length === 1 ? `A pasta "${lost[0]}" não abriu` : `${lost.length} pastas não abriram, entre elas "${lost[0]}"`}. Nela${lost.length > 1 ? 's' : ''} vale a leitura anterior. Confira o servidor e releia.` : unread ? `${unread} ${unread === 1 ? 'vídeo não respondeu' : 'vídeos não responderam'}. Confira o servidor e releia.` : '');
     online();
@@ -348,7 +354,7 @@ const alike_ = c => { const ids = new Set(c.items.map(i => i.id)); return I.filt
 function forgetMarks(c) {
   if (!alike_(c)) return;
   const here = new Set([...c.items.flatMap(i => i.files.map(e => from(i, e))), ...c.extra, ...c.held.map(h => h[0])]);
-  for (const m of [me.F, me.R, me.N]) for (const p of Object.keys(m)) if (!here.has(p)) delete m[p];
+  for (const m of [me.F, me.R, me.N, me.J, me.K]) for (const p of Object.keys(m)) if (!here.has(p) || m === me.J && !here.has(m[p].to)) delete m[p];
 }
 // Título que já está todo no padrão conta como organizado, mesmo que tenha sido arrumado em outro computador. Volta a pedir decisão quando ganha arquivos novos ou quando o padrão dos nomes muda.
 function news() {
@@ -366,7 +372,8 @@ async function pick() {
 }
 document.querySelectorAll('.pick').forEach(b => { b.onclick = pick; });
 $('dir').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) run({ files }); };
-$('again').onclick = $('warna').onclick = async () => {
+$('warna').onclick = () => half() ? reach('readwrite') : $('again').onclick();
+$('again').onclick = async () => {
   if (busy) { tell('Espere terminar, ou clique em Parar.'); return; } handle ||= await take('dir');
   if (!handle?.requestPermission) return pick();
   try { if (await handle.requestPermission({ mode: 'read' }) === 'granted') run({ handle }); else tell('Sem a permissão do navegador, não dá para reler. Clique de novo e escolha Permitir.'); } catch { pick(); }
@@ -700,6 +707,9 @@ function ask(title, paths, dirs = []) {
   for (const g of all.same) { const left = g.filter(x => !set.has(x.p)), cut = g.filter(x => set.has(x.p)); if (!cut.length) continue; if (!left.length) last.push(g[0]); else for (const x of cut) { safe.add(x.p); add(x, left); } }
   // outra versão do episódio só conta como perdida se nenhuma cópia igual ficar em outro lugar
   for (const g of all.twin) { const left = g.filter(x => !set.has(x.p)); if (!left.length) { if (!g.some(x => safe.has(x.p)) && !last.some(y => g.some(x => x.p === y.p))) last.push(g[0]); } else for (const x of g) if (set.has(x.p) && !safe.has(x.p)) add(x, left); }
+  // o par que fica, original ou convertido, precisa existir de verdade na hora de excluir o outro
+  for (const p of paths) { const k = me.J[p]; if (k && !set.has(k.to) && size.has(k.to)) mates.set(p, [[k.to, size.get(k.to)]]); }
+  for (const i of I) if (i.files.some(e => set.has(from(i, e)))) for (const [a, b] of DUO(i)) for (const [x, y] of [[a, b], [b, a]]) if (set.has(x.p) && !set.has(y.p)) mates.set(x.p, [[y.p, y.e[1]]]);
   doom = { dirs, jobs: paths.map(p => ({ p, mb: size.get(p) ?? -1, keep: mates.get(p) })) };
   const total = paths.reduce((a, p) => a + (size.get(p) || 0), 0), n = paths.length;
   $('dt').textContent = title;
@@ -713,6 +723,12 @@ $('dc').onchange = () => { $('dy').disabled = !$('dc').checked; };
 $('dn').onclick = () => $('dlg').close();
 $('dlg').onclose = () => { doom = null; };
 
+// Antes de qualquer mudança nova, desfaz a que parou no meio e relê a pasta.
+async function fix() {
+  busy = true; let t = ''; say('Arrumando a troca que parou no meio');
+  try { t = await mend(handle, half()); delete me.Q[cat.root]; keep(); } catch (e) { console.error(e); tell(`Ainda não consegui arrumar: ${why(e)}. Tente de novo quando o servidor responder.`); return; } finally { busy = false; }
+  await run({ handle }); tell(t + ' Se você estava fazendo outra mudança, clique de novo.');
+}
 async function reach(mode) {
   const wr = mode === 'readwrite';
   if (!window.showDirectoryPicker) { tell(wr ? 'Mudar a pasta só funciona no Chrome ou no Edge de um computador.' : 'Escolha a pasta de novo para assistir: este navegador não guarda o acesso.'); return null; }
@@ -725,13 +741,16 @@ async function reach(mode) {
     if (await handle.requestPermission({ mode }) !== 'granted') { tell(wr ? 'Sem a permissão do navegador, nada mudou na pasta.' : 'Sem a permissão do navegador, não dá para abrir o vídeo.'); return null; }
     // servidor desligado ou pasta desconectada: melhor dizer isso do que errar arquivo por arquivo
     try { for await (const _ of handle.keys()) break; } catch { tell(`A pasta "${handle.name}" não respondeu. Confira no ${FM} se o servidor está conectado e tente de novo.`); return null; }
+    if (wr && half() && !busy) { await fix(); return null; }
     return handle;
   } catch (e) { tell(e.name === 'AbortError' ? 'Nenhuma pasta escolhida.' : 'O navegador não liberou essa pasta. Nada mudou.'); return null; }
 }
 // Enquanto a pasta muda fica um sinal guardado. Se a aba fechar no meio, o próximo início pede para reler.
 let letGo = null;
+// anotação da troca em andamento, para o caso de a aba fechar no meio
+function note(q) { if (q) me.Q[cat.root] = q; else delete me.Q[cat.root]; keep(); }
 function begin(what) { busy = true; stop = false; me.op = what; keep(); navigator.locks?.request(KEY + ':op', { ifAvailable: true }, () => new Promise(r => { letGo = r; })).catch(() => {}); }
-function end(doubt) { busy = false; letGo?.(); letGo = null; if (doubt) warn('A rede falhou no meio da mudança, e não deu para saber onde um arquivo ficou. Releia a pasta para conferir.'); else delete me.op; keep(); }
+function end(doubt) { busy = false; letGo?.(); letGo = null; if (doubt) warn(half() ? HALF : 'A rede falhou no meio da mudança, e não deu para saber onde um arquivo ficou. Releia a pasta para conferir.'); else { delete me.op; if (half()) warn(HALF); } keep(); }
 // o que dizer sobre o que não deu certo
 function tail(r, one, many) {
   const n = r.bad.length, H = r.hidden || [];
@@ -757,7 +776,7 @@ function forget(paths, dirs) {
   const day = new Date().toLocaleDateString('sv-SE'), size = weigh();
   me.D = [...me.D, ...paths.map(p => [day, p, size.get(p) || 0])].slice(-5000); bank(paths.map(p => [p, size.get(p) || 0]));
   for (const [k, v] of Object.entries(me.J || {})) if (paths.includes(k) || paths.includes(v.to)) delete me.J[k];
-  without(cat, paths, dirs); for (const p of paths) { delete me.F[p]; delete me.R[p]; delete me.N[p]; LIVE.delete(p); }
+  without(cat, paths, dirs); for (const p of paths) { delete me.F[p]; delete me.R[p]; delete me.N[p]; delete me.K[p]; LIVE.delete(p); }
   // o que ficou pode pedir outro lugar, como um convertido que agora está sozinho
   use(cat); news(); fresh();
 }
@@ -768,6 +787,7 @@ function arrive(ok, names, then) {
   if (!ok.length) return;
   const had = ok.map(([p]) => [me.R[p], me.F[p], me.N[p]]), went = remap(cat, ok, me.X, names);
   for (const [p] of ok) { delete me.R[p]; delete me.F[p]; delete me.N[p]; LIVE.delete(p); }
+  for (const [p, q] of ok) if (me.K[p]) { me.K[q] = me.K[p]; delete me.K[p]; }
   // o original guardado continua ligado ao novo, mesmo com outro nome
   { const G = new Map(ok); for (const [k, v] of Object.entries(me.J || {})) { if (G.has(k)) delete me.J[k]; else if (G.has(v.to)) v.to = G.get(v.to); } }
   ok.forEach(([, q], k) => {
@@ -934,7 +954,7 @@ function keepOld(i, a, b) {
 $('swn').onclick = () => $('swd').close();
 $('swy').onclick = async () => {
   const [i, a, b] = swap_; $('swd').close(); player.close(); const h = await reach('readwrite'); if (!h) return;
-  begin('voltar'); let bad = '', doubt = false; try { say('Trazendo o original de volta', .5, true); await convert.undo(h, folder(h), a, b); } catch (e) { if (!e.said) console.error(e); bad = why(e); doubt = !!e.doubt; }
+  begin('voltar'); let bad = '', doubt = false; const dark = lamp(); try { say('Trazendo o original de volta', .5, true); await convert.undo(h, folder(h), a, b); } catch (e) { if (!e.said) console.error(e); bad = why(e); doubt = !!e.doubt; } dark();
   if (!bad) { const e = b.e; [1, 2, 3, 4, 5].forEach(k => { e[k] = a.e[k]; }); cat.held = cat.held.filter(x => x !== a.e && x[0] !== a.p); delete me.J?.[a.p]; LIVE.delete(b.p); LIVE.delete(a.p); }
   end(doubt); if (!bad) fresh(); tell(bad ? `Não deu para trocar: ${bad}.` : 'O original voltou para o lugar, e o novo foi excluído.');
 };
@@ -973,8 +993,8 @@ cutter.setup({ E, cur, live: p => live(p), opt: O, R: () => me.R, numbers: () =>
 async function cutAll(i, jobs, orig, done) {
   if (busy) { tell('Espere a leitura terminar, ou clique em Parar, antes de dividir.'); return; }
   const h = await reach('readwrite'); if (!h) return;
-  begin('dividir'); const F = folder(h), ok = [], bad = [], went = new Map(); let stuck = false, denied = false, doubt = false, fresh_ = 0;
-  for (let n = 0; n < jobs.length && !stop; n++) {
+  begin('dividir'); const dark = lamp(), F = folder(h), ok = [], bad = [], went = new Map(); let stuck = false, denied = false, doubt = false, fresh_ = 0;
+  try { for (let n = 0; n < jobs.length && !stop && !doubt; n++) {
     const j = jobs[n], made = [], on = p => say(`Dividindo: ${n + 1} de ${jobs.length}, ${Math.round(p * 100)}%. Deixe esta aba aberta.`, (n + p) / jobs.length, true); on(0);
     let d = null, P = null;
     try {
@@ -982,16 +1002,16 @@ async function cutAll(i, jobs, orig, done) {
       const file = await f.h.getFile(); if (Math.round(file.size / 1e6) !== j.e[1]) throw oops('mudou desde a última leitura');
       // um arquivo vazio com o nome de uma parte é sobra de um corte que parou no meio
       for (const o of j.outs) { const t = await F.file(o); if (!t) continue; if ((await t.h.getFile()).size) throw oops(`já existe um arquivo chamado "${base(o)}"`); await t.up.removeEntry(t.name); }
-      d = f.up; const m = await split.open(file), L = await split.plan(m, j.cuts), over = await split.last(m), all = L.reduce((a, p) => a + p.size, 0); let past = 0;
+      note({ src: j.src, mb: j.e[1], outs: j.outs }); d = f.up; const m = await split.open(file), L = await split.plan(m, j.cuts), over = await split.last(m), all = L.reduce((a, p) => a + p.size, 0); let past = 0;
       for (let k = 0; k < L.length; k++) {
         const name = base(j.outs[k]), g = await d.getFileHandle(name, { create: true }); made.push(name);
         const w = await g.createWritable(); try { await split.save(L[k], w, p => on((past + p * L[k].size) / all), () => stop); await w.close(); } catch (e) { await w.abort().catch(() => {}); throw e; }
         past += L[k].size; const c = await g.getFile(); if (c.size !== L[k].size) throw oops('a parte gravada ficou incompleta');
         const q = await split.open(c); if (Math.abs(q.seconds - L[k].seconds) > 1 || Math.abs(await split.last(q) - (k < L.length - 1 ? L[k].seconds : over - L[k].from)) > 12) throw oops('a parte gravada não confere'); L[k].mb = Math.round(c.size / 1e6);
       }
-      P = L;
+      P = L; note();
     } catch (e) {
-      for (const x of made) await d.removeEntry(x).catch(() => {});
+      let left = 0; for (const x of made) await d.removeEntry(x).catch(() => { left++; }); if (!left) note(); else doubt = true;
       if (e.message === 'parado') break;
       if (!e.mkv && !e.said) console.error(e); bad.push(e.mkv ? e.message : why(e)); denied ||= stopped(e);
       if (e.name === 'QuotaExceededError' || stopped(e) && !ok.length) break; continue;
@@ -999,7 +1019,7 @@ async function cutAll(i, jobs, orig, done) {
     ok.push([j, P]);
     // as partes já estão gravadas e conferidas: só agora o original sai do lugar
     if (orig === 'rev' && !stuck) { const r = await relocate(h, [{ from: j.src, to: REVIEW + '/' + legal(j.src), mb: j.e[1] }]); if (r.ok.length) went.set(j.src, r.ok[0][1]); else if (r.stuck) stuck = true; doubt ||= r.doubt; }
-  }
+  } } catch (e) { console.error(e); doubt = true; } finally { dark(); }
   if (ok.length) {
     cat.held ||= [];
     for (const [j, P] of ok) {
@@ -1029,7 +1049,7 @@ const copy = async (t, name) => { try { await navigator.clipboard.writeText(t); 
 hidden.setup({ cat: () => cat, E, tell, copy, task, redo: () => { use(cat); store(); } });
 backup.setup({ cat: () => cat, cur, E, vol, tell, task, reach, put, take, busy: () => busy, open: visit });
 const JOB = {
-  me, keep, cat: () => cat, gb: vol, say, tell, reach, begin, end, fresh, busy: () => busy, stopped: () => stop,
+  me, keep, note, half: () => !!half(), cat: () => cat, gb: vol, say, tell, reach, begin, end, fresh, busy: () => busy, stopped: () => stop,
   // o novo entra na lista ao lado do original. O de um vídeo solto ganha a pasta própria.
   add: ({ i, e }, { at, mb: size_, subs }) => {
     const row = r => [r, size_, 5, e[3], e[4], e[5] || '', Math.floor(Date.now() / 1000)], d = at.slice(0, at.lastIndexOf('/'));
@@ -1075,7 +1095,7 @@ else {
   let saved = null; try { saved = sane(await take('cat')); } catch { /* nada guardado, ou guardado com defeito */ }
   if (saved && !cat && !busy) try {
     use(saved); route();
-    if (me.op) warn('A última mudança na pasta não terminou: a aba fechou no meio. Releia a pasta para conferir o que mudou.');
+    if (half()) warn(HALF); else if (me.op) warn('A última mudança na pasta não terminou: a aba fechou no meio. Releia a pasta para conferir o que mudou.');
     online();
   } catch (e) { console.error(e); cat = null; I = []; $('start').hidden = false; $('hero').hidden = $('work').hidden = $('discs').hidden = true; say('A última leitura guardada está com defeito. Escolha a pasta de novo.'); }
 }

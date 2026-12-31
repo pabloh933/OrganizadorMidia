@@ -3,6 +3,7 @@ import { KIND, LEVEL, able, convert, verify } from './hevc.js';
 import { HIDE, folder, oops, relocate, stopped, why } from './disk.js';
 import { VIDEO, barred, cleanName, episodeOf, legal } from './names.js';
 import { duplicate } from './backup.js';
+import { lamp } from './mend.js';
 import { isSub } from './clean.js';
 import { CONV, from, pairs, REVIEW } from './tree.js';
 
@@ -22,23 +23,26 @@ export const count = (i, only) => all([i]).filter(x => (!only || only.has(x.p)) 
 // Pares para comparar: o original e o convertido, também quando o original é um vídeo solto e o convertido ganhou pasta própria.
 // Originais guardados em "Para revisar" que têm um novo no lugar: sem a intro, ou convertido no lugar do original.
 // A ligação fica anotada na hora da troca. Sem anotação, vale o mesmo caminho ou o mesmo episódio do mesmo título.
+const within = (p, id) => p === id || p.startsWith(id + '/');
 function stored(i) {
   const J = c.me.J || {}, name = p => cleanName(p.split('/')[1] || '').toLowerCase(), mine = name(i.id), out = []; let at = null;
   for (const h of c.cat().held || []) {
     if (!h[0].startsWith(REVIEW + '/') || !VIDEO.test(h[0])) continue; const link = J[h[0]], rel = h[0].slice(REVIEW.length + 1);
-    if (link ? !link.to.startsWith(i.id) : !rel.startsWith(i.id) && !(rel.split('/')[0] === i.id.split('/')[0] && name(rel) === mine)) continue;
+    if (link ? !within(link.to, i.id) : !within(rel, legal(i.id)) && !(rel.split('/')[0] === i.id.split('/')[0] && name(rel) === mine)) continue;
     at ||= new Map(i.files.filter(e => !e[0].startsWith(CONV + '/')).map(e => [from(i, e), e])); let p = link ? link.to : [...at.keys()].find(q => legal(q) === rel);
-    if (!link && !p && !i.loose) { const q = episodeOf(rel.split('/').slice(2).join('/')), S = q ? [...at].filter(([, e]) => { const z = episodeOf(e[0]); return z && z.s === q.s && z.e.join() === q.e.join() && (z.l || '') === (q.l || ''); }) : []; if (S.length === 1) p = S[0][0]; }
+    if (!link && !p && !i.loose) { const q = episodeOf(rel.split('/').slice(2).join('/')), S = q ? [...at].filter(([, e]) => { const z = episodeOf(e[0]); return z && (!e[4] || !h[4] || Math.abs(h[4] - e[4]) <= 8) && z.s === q.s && z.e.join() === q.e.join() && (z.l || '') === (q.l || ''); }) : []; if (S.length === 1) p = S[0][0]; }
     const e = at.get(p); if (e) out.push([{ p: h[0], e: h, held: true }, { p, e, k: link?.k || (h[2] === 4 && e[2] === 5 ? 'hevc' : e[4] < h[4] ? 'intro' : 'novo'), start: link?.k === 'intro' ? Math.max(0, (link.j || 0) - 4) : undefined }]);
   }
   return out;
 }
 // Tira o novo do lugar, traz o original de volta e só então apaga o novo.
 export async function undo(root, F, a, b) {
-  const tail = ' (trocando).tmp.mkv', tmp = b.p.replace(VIDEO, '') + tail, x = await relocate(root, [{ from: b.p, to: tmp, mb: b.e[1] }]); if (!x.ok.length) throw Object.assign(oops(x.bad[0]?.[1] || 'o vídeo novo não pôde sair do lugar'), { doubt: x.doubt });
+  const tail = ' (trocando).tmp.mkv', tmp = b.p.replace(VIDEO, '') + tail; c.note({ p: b.p, out: a.p, tmp, mb: a.e[1] });
+  const x = await relocate(root, [{ from: b.p, to: tmp, mb: b.e[1] }]); if (!x.ok.length) { if (!x.doubt) c.note(); throw Object.assign(oops(x.bad[0]?.[1] || 'o vídeo novo não pôde sair do lugar'), { doubt: x.doubt }); }
   const y = await relocate(root, [{ from: a.p, to: b.p, mb: a.e[1] }]);
-  if (!y.ok.length) { const z = await relocate(root, [{ from: tmp, to: b.p, mb: b.e[1] }]); throw Object.assign(oops(y.bad[0]?.[1] || 'o original não pôde voltar, então nada mudou'), { doubt: y.doubt || !z.ok.length }); }
-  const t = await F.file(tmp); if (t) await t.up.removeEntry(t.name);
+  if (!y.ok.length) { const z = await relocate(root, [{ from: tmp, to: b.p, mb: b.e[1] }]); if (z.ok.length && !y.doubt) c.note(); throw Object.assign(oops(y.bad[0]?.[1] || 'o original não pôde voltar, então nada mudou'), { doubt: y.doubt || !z.ok.length }); }
+  // o original já voltou: se o provisório não sair agora, a anotação fica e ele sai depois
+  try { const t = await F.file(tmp); if (t) await t.up.removeEntry(t.name); c.note(); return true; } catch { return false; }
 }
 export function duo(i, items) {
   const row = (t, e) => ({ p: from(t, e), e }), L = pairs(i).map(([a, b]) => [row(i, a), row(i, b)]);
@@ -68,8 +72,9 @@ $('hv1').onclick = () => { $('hvd').close(); go(now.X.slice(0, 1)); };
 $('hvy').onclick = () => { $('hvd').close(); go(now.X); };
 
 async function make(x, file, h, on) {
-  const w = await h.createWritable(); let r;
-  try { r = await convert(file, w, { level: LEVEL[c.me.hq], kind: kind(), limit: KEEP, stop: c.stopped, on: (k, n) => on(k * .97, n) }); await w.close(); } catch (e) { await w.abort().catch(() => {}); throw e; }
+  let r;
+  // a placa pode falhar uma vez, por exemplo quando o driver reinicia: vale tentar de novo do começo
+  for (let k = 0; ; k++) { const w = await h.createWritable(); try { r = await convert(file, w, { level: LEVEL[c.me.hq], kind: kind(), limit: KEEP, stop: c.stopped, on: (k, n) => on(k * .97, n) }); await w.close(); break; } catch (e) { await w.abort().catch(() => {}); if (!e.gpu || k || c.stopped()) throw e; console.warn(e.cause || e); await new Promise(ok => setTimeout(ok, 3000)); } }
   const g = await h.getFile(); await verify(g, r, file, k => on(.97 + k * .03));
   if (g.size > file.size * KEEP) throw Object.assign(oops('não ficaria menor'), { vain: true }); return Math.round(g.size / 1e6);
 }
@@ -82,8 +87,9 @@ async function beside(root, F, x, on) {
   const [, file] = await source(F, x), to = spot(x), t = await F.file(to);
   // um arquivo vazio é sobra de uma conversão que parou no meio
   if (t) { if ((await t.h.getFile()).size) throw oops(`já existe um arquivo com esse nome em "${base(dirOf(to))}"`); await t.up.removeEntry(t.name); }
-  const m = await F.make(dirOf(to)), name = base(to); let mb;
-  try { mb = await make(x, file, await m.dir.getFileHandle(name, { create: true }), on); } catch (e) { await m.dir.removeEntry(name).catch(() => {}); await F.tidy(m.made); throw e; }
+  c.note({ src: x.p, mb: x.e[1], outs: [to] }); const m = await F.make(dirOf(to)), name = base(to); let mb;
+  try { mb = await make(x, file, await m.dir.getFileHandle(name, { create: true }), on); } catch (e) { await m.dir.removeEntry(name).then(() => c.note(), () => {}); await F.tidy(m.made); throw e; }
+  c.note();
   const at = m.at + '/' + name, stem = x.p.replace(VIDEO, ''), S = (c.cat().extra || []).filter(p => isSub(p) && dirOf(p) === dirOf(x.p) && p.startsWith(stem) && !/^[\p{L}\d]/u.test(p.slice(stem.length)));
   const subs = S.length ? (await duplicate(root, root, S.map(p => ({ from: p, to: at.replace(VIDEO, '') + p.slice(stem.length) })))).ok.map(o => o[1]) : [];
   return { kept: x.p, at, mb, subs };
@@ -93,25 +99,24 @@ export async function trade(root, F, x, tail, maker) {
   const { p, e } = x, [f, file] = await source(F, x);
   const name = base(p).replace(/\.mkv$/i, '') + tail, tmp = dirOf(p) ? dirOf(p) + '/' + name : name, d = f.up, out = REVIEW + '/' + legal(p);
   if (await F.file(out)) throw oops(`já existe um arquivo com esse nome em "${REVIEW}"`);
-  const drop = () => d.removeEntry(name).catch(() => {}); await drop();
+  const drop = () => d.removeEntry(name).then(() => c.note(), e => { if (e.name === 'NotFoundError') c.note(); }); await drop(); c.note({ p, out, tmp, mb: e[1] });
   let r = null; try { r = await maker(file, await d.getFileHandle(name, { create: true })); } catch (err) { await drop(); throw err; }
   const mb = r.mb, a = await relocate(root, [{ from: p, to: out, mb: e[1] }]);
-  if (!a.ok.length) { await drop(); throw Object.assign(oops(a.bad[0]?.[1] || 'o original não pôde ser separado, então nada mudou'), { doubt: a.doubt }); }
+  if (!a.ok.length) { if (!a.doubt) await drop(); throw Object.assign(oops(a.bad[0]?.[1] || 'o original não pôde ser separado, então nada mudou'), { doubt: a.doubt }); }
   const b = await relocate(root, [{ from: tmp, to: p, mb }]);
   if (!b.ok.length) {
     // o novo não entrou no lugar: o original volta
     const z = await relocate(root, [{ from: a.ok[0][1], to: p, mb: e[1] }]); if (z.ok.length) await drop();
     throw Object.assign(oops(z.ok.length ? 'o vídeo novo não pôde entrar no lugar, então o original voltou' : `o original ficou em "${REVIEW}"`), { doubt: !z.ok.length || b.doubt });
   }
-  return { ...r, kept: a.ok[0][1], at: p };
+  c.note(); return { ...r, kept: a.ok[0][1], at: p };
 }
 const one = (root, F, x, on) => trade(root, F, x, TMP, async (file, h) => ({ mb: await make(x, file, h, on) }));
 
 async function go(X) {
   const root = await c.reach('readwrite'), swap = c.me.hw === 'swap'; if (!root) return;
-  c.begin('converter'); const F = folder(root), t0 = Date.now(), sum = long(X), bad = [], done = []; let past = 0, row = 0, vain = 0, doubt = false, denied = false, full = false, before = 0, after = 0, wake = null;
-  const lamp = async () => { try { if (!wake || wake.released) wake = await navigator.wakeLock?.request('screen'); } catch { /* o computador pode dormir */ } }, back = () => { if (document.visibilityState === 'visible') lamp(); };
-  await lamp(); document.addEventListener('visibilitychange', back);
+  c.begin('converter'); const F = folder(root), t0 = Date.now(), sum = long(X), bad = [], done = []; let past = 0, row = 0, vain = 0, doubt = false, denied = false, full = false, before = 0, after = 0;
+  const dark = lamp();
   try {
     for (let n = 0; n < X.length && !c.stopped() && !full && !doubt; n++) {
       const x = X[n], w = length(x), R = [], on = (k, f) => { const q = past + k * w, left = q > .3 ? (Date.now() - t0) / q * (sum - q) / 60000 : 0; 
@@ -123,11 +128,11 @@ async function go(X) {
         if (swap) c.swap(x, r.kept, r.mb); else c.add(x, r);
       } catch (e) {
         if (e.message === 'parado') break;
-        if (e.vain) { vain++; c.me.K[x.p] = x.e[1]; c.keep(); } else { if (!e.mkv && !e.said) console.error(e); if (e.cause) console.error(e.cause); bad.push(e.mkv ? e.message : why(e)); denied ||= stopped(e); doubt ||= !!e.doubt; full = e.name === 'QuotaExceededError'; if (!e.skip && ++row >= (stopped(e) ? 2 : 4)) break; }
+        if (e.vain) { vain++; c.me.K[x.p] = x.e[1]; c.keep(); } else { if (!e.mkv && !e.said) console.error(e); if (e.cause) console.error(e.cause); bad.push(e.mkv ? e.message : why(e)); denied ||= stopped(e); doubt ||= !!e.doubt || c.half(); full = e.name === 'QuotaExceededError'; if (!e.skip && ++row >= (stopped(e) ? 2 : 4)) break; }
       }
       past += w;
     }
-  } finally { document.removeEventListener('visibilitychange', back); wake?.release?.().catch(() => {}); c.end(doubt); }
+  } finally { dark(); c.end(doubt); }
   if (done.length) c.fresh(); const n = done.length, left = X.length - n - vain - bad.length;
   c.tell((n ? `${vids(n)} em H.265: de ${c.gb(before)} para ${c.gb(after)}. ${swap ? `${n === 1 ? 'O original está' : 'Os originais estão'} em "${REVIEW}". Compare na página do título, em "Para comparar", e escolha qual fica.` : `${n === 1 ? 'Está' : 'Estão'} na pasta "${base(dirOf(done[0][0]).split('/').includes(CONV) ? CONV : dirOf(done[0][0]))}", e ${n === 1 ? 'o original continua' : 'os originais continuam'} no lugar.`} ` : 'Nenhum vídeo foi convertido. ')
     + (vain ? `${vids(vain)} não ${vain === 1 ? 'ficaria' : 'ficariam'} bem ${vain === 1 ? 'menor, então ficou como estava' : 'menores, então ficaram como estavam'}. ` : '') + (bad.length ? `${num(bad.length)} não ${bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(bad)].join('; ')}. ` : '') + (left > 0 && (n || c.stopped()) ? `Faltaram ${num(left)}: abra de novo para continuar. ` : '') + (denied ? 'Confira se o seu usuário pode gravar nessa pasta de rede.' : ''));

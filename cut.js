@@ -87,6 +87,8 @@ const file = async x => { if (x.f) return x.f; const f = await c.live(x.src); if
 
 /* ---------- nomes e números das partes ---------- */
 function named(x) {
+  // sem título, o nome da parte não repete o nome do arquivo
+  if (x.q && !epTitle(x.q.t || '')) return Array.from({ length: x.n }, (_, k) => `Parte ${k + 1}`);
   const P = pieces(x.t); if (P.length === x.n) return P;
   const m = x.t.match(/^(.*?)[\s–-]*\(?partes?\s*1\s*(?:e|&|-|\/)\s*2\)?(.*)$/i), b = (m ? m[1] + m[2] : x.t).trim();
   return Array.from({ length: x.n }, (_, k) => `${b}${b ? ' - ' : ''}Parte ${k + 1}`);

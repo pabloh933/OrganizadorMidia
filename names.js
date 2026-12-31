@@ -16,7 +16,7 @@ export function catOf(folder) {
 const SIGN = /[?*"<>|:\\\p{Cc}\p{Cf}\p{Noncharacter_Code_Point}]|^\.?[\s~]|^\.\.|[\s.~]$/u, TAKEN = /^(?:con|prn|aux|nul|clock\$|com[1-9]|lpt[1-9])(?:\.|$)|^(?:desktop\.ini|thumbs\.db)$|\.(?:lnk|url|scf)$/i;
 export const barred = p => p.split('/').some(n => SIGN.test(n) || TAKEN.test(n));
 // nome provisório de uma mudança que parou no meio, colchete que ficou aberto depois de cortar as etiquetas, e a origem que o próprio site põe no fim do nome
-const HALF = /\s*\(organizando\)/gi, OPEN = /\s*[[({][^\])}]*$/, MADE = /\s+[-–]\s+(?:AMZN|HMAX|DSNP|NF|GLBO|TV|DVD|BluRay|WEB-DL|WEBRip)\s*$|\s*\[(?:AMZN|HMAX|DSNP|NF|GLBO|TV|DVD|BluRay|WEB-DL|WEBRip)\]\s*$/;
+const HALF = /\s*\((?:organizando|convertendo)\)|\s*\((?:sem intro|trocando)\)\.tmp/gi, OPEN = /\s*[[({][^\])}]*$/, MADE = /\s+[-–]\s+(?:AMZN|HMAX|DSNP|NF|GLBO|TV|DVD|BluRay|WEB-DL|WEBRip)\s*$|\s*\[(?:AMZN|HMAX|DSNP|NF|GLBO|TV|DVD|BluRay|WEB-DL|WEBRip)\]\s*$/;
 
 const CUT = /[\s([{-]+(?:s\d{2}(?:e\d+)?|\d{4}-\d{4}|(?:480|720|1080|2160)|\d{3,4}p|4k|web-?dl|web-?rip|b[rd]-?rip|blu-?ray|hdr\w*|hdtv|x26[45]|h[ .]?26[45]|h256|hevc|avc|mpeg4|dual|dublado|legendado|nacional|fullscreen|imax|repack|remux|finalizado|codificar|vers[aã]o estendida|www|\[?torrent\w*|dvd-?rip|tvrip)(?![a-zà-ú])/i;
 

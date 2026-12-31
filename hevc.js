@@ -79,7 +79,9 @@ function tags(b, d, uid) {
 const TW = 48, TH = 27; let cv = null;
 const thumb = f => { cv ||= new OffscreenCanvas(TW, TH).getContext('2d', { willReadFrequently: true }); cv.drawImage(f, 0, 0, TW, TH); return cv.getImageData(0, 0, TW, TH).data; };
 const apart = (a, b) => { let s = 0; for (let k = 0; k < a.length; k++) if (k % 4 < 3) s += Math.abs(a[k] - b[k]); return s / (TW * TH * 3); };
-const once = (t, ...names) => new Promise(ok => { const go = () => { for (const n of names) t.removeEventListener(n, go); ok(); }; for (const n of names) t.addEventListener(n, go); });
+// espera o aviso, mas no máximo meio segundo: quando a placa trava, o aviso nunca chega
+const once = (t, name) => new Promise(ok => { const go = () => { clearTimeout(z); t.removeEventListener(name, go); ok(); }, z = setTimeout(go, 500); t.addEventListener(name, go); });
+const IDLE = 180;
 
 export async function able(kind = KIND.hevc) {
   if (!self.VideoEncoder || !self.VideoDecoder) return false;
@@ -101,6 +103,9 @@ export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, 
   const pre = [], late = [], queue = [], T = new Map(), marks = [], us = t => Math.round(t * scale / 1000);
   const die = e => { fail ||= e.skip || e.mkv ? e : Object.assign(bad('a placa de vídeo recusou este vídeo'), { cause: e, gpu: true }); };
   let quant = true;
+  // conta as esperas sem nenhum quadro novo. É por esperas, e não por relógio, para o computador que dormiu não contar como travado.
+  let idle = 0, mark = -1; const alive = () => { if (got + made !== mark) { mark = got + made; idle = 0; } else if (++idle > IDLE) die(bad('a placa parou de responder')); };
+  const settle = async p => { let done = false, err = null; p.then(() => { done = true; }, e => { done = true; err = e; }); while (!done) { await new Promise(ok => { const z = setTimeout(ok, 500); p.then(() => { clearTimeout(z); ok(); }, () => { clearTimeout(z); ok(); }); }); if (!done) alive(); if (fail) throw fail; if (stop?.()) throw Error('parado'); } if (fail) throw fail; if (err) { die(err); throw fail; } };
 
   async function begin() {
     for (const p of pre) if (p.id === INFO) for (const k of kids(p.b, p.d)) if (k.id === 0x2AD7B1) scale = uint(p.b, k.d, k.n);
@@ -166,13 +171,13 @@ export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, 
         if (f & 6) throw no('os quadros estão agrupados de um jeito que o site não abre'); if (k.id === 0xA3) key = !!(f & 0x80);
         if (!fed && !key) continue; const s = us(t); if (T.has(s)) throw no('há quadros com o mesmo tempo'); T.set(s, t); fed++;
         const body = c.b.subarray(r + 3, z); dec.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: s, data: v.pre.length ? cat([v.pre, body]) : body }));
-        while (!fail && !stop?.() && (dec.decodeQueueSize > 30 || enc.encodeQueueSize > 12)) await once(dec.decodeQueueSize > 30 ? dec : enc, 'dequeue');
+        while (!fail && !stop?.() && (dec.decodeQueueSize > 30 || enc.encodeQueueSize > 12)) { const t = performance.now(); await once(dec.decodeQueueSize > 30 ? dec : enc, 'dequeue'); if (performance.now() - t > 450) alive(); }
         if (fail) throw fail; if (fed % 48 === 0) { on?.((c.pos + k.at - seg) / (end - seg), fed); if (stop?.()) throw Error('parado'); }
       }
       queue.push(q); await drain();
     }
     if (!v) throw no('não achei o vídeo dentro do arquivo'); if (end - read > 1 && file.size - read > 1) throw no('o arquivo está incompleto');
-    await dec.flush(); if (fail) throw fail; await enc.flush(); if (fail) throw fail;
+    await settle(dec.flush()); await settle(enc.flush());
     // dois ou três quadros quebrados no começo ou no fim são comuns; mais do que isso é imagem perdida
     if (fed - made > Math.max(3, fed * .0002) || got !== made) throw no(`o navegador não conseguiu ler ${fed - made} quadros`);
     await drain(1);

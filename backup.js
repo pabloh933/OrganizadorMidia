@@ -5,6 +5,7 @@ import { listFiles, pool } from './scan.js';
 import { sample } from './media.js';
 import { from } from './tree.js';
 import { isSub } from './clean.js';
+import { lamp } from './mend.js';
 
 const nfc = s => s.normalize('NFC'), low = s => legal(nfc(s)).toLowerCase(), round = b => Math.round(b / 1e6), base = p => p.split('/').pop(), num = n => n.toLocaleString('pt-BR');
 
@@ -168,7 +169,7 @@ $('bkn').onclick = () => $('bkd').close();
 $('bky').onclick = async () => {
   const w = now; $('bkd').close(); if (!w || !await allow(w.d, w.out ? 'readwrite' : 'read')) return;
   const A = await c.reach(w.out ? 'read' : 'readwrite'), H = w.d.h, O = w.d.o; if (!A) return;
-  let r = null, wake = null; try { wake = await navigator.wakeLock?.request('screen'); } catch { /* o computador pode dormir */ }
+  let r = null; const dark = lamp();
   await c.task(async (say, stop) => {
     const t0 = Date.now(); let past = 0, k = -1;
     r = await duplicate(w.out ? A : H, w.out ? H : A, w.jobs, (n, part) => {
@@ -179,7 +180,7 @@ $('bky').onclick = async () => {
     if (!w.out) for (const [p, to] of r.ok) O.links[to] = p;
     memo.delete(w.d.id); await save(); draw();
   });
-  wake?.release?.(); if (!r) return; const left = w.jobs.length - r.ok.length - r.bad.length, vids = r.ok.filter(x => VIDEO.test(x[0]));
+  dark(); if (!r) return; const left = w.jobs.length - r.ok.length - r.bad.length, vids = r.ok.filter(x => VIDEO.test(x[0]));
   c.tell(`${vids.length ? `${num(vids.length)} ${vids.length === 1 ? 'vídeo copiado e conferido' : 'vídeos copiados e conferidos'}. ` : 'Nenhum vídeo copiado. '}${r.bad.length ? `${num(r.bad.length)} não ${r.bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(r.bad.map(b => b[1]))].join('; ')}. ` : ''}${left > 0 ? `Faltaram ${num(left)}: clique de novo para continuar de onde parou. ` : ''}${!w.out && vids.length ? 'Clique em "Reler a pasta" para eles aparecerem.' : ''}`);
 };
 $('bres').onclick = e => {

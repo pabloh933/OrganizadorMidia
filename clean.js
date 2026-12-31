@@ -78,7 +78,8 @@ export function inspect(cat, items) {
     const n = i.files.length, tim = mid(i.files.filter(e => e[4]), 4), med = [...i.files].sort((a, b) => a[1] - b[1])[n >> 1][1], blank = i.files.filter(e => !episodeOf(e[0]));
     for (const e of i.files) {
       const x = at.get(from(i, e)), why = [];
-      if (!e[1]) why.push('Está vazio ou quase: sobra de uma cópia ou de um download que parou no meio');
+      if (/ \(convertendo\)\.mkv$| \((?:sem intro|trocando)\)\.tmp\.mkv$/i.test(e[0])) why.push(at.has(x.p.replace(/ \([a-z ]+\)(\.tmp)?\.mkv$/i, '.mkv')) ? 'Sobra de uma troca que parou no meio. O vídeo de verdade está ao lado' : 'Vídeo novo de uma troca que parou no meio. Antes de excluir, confira se o original está em "Para revisar"');
+      else if (!e[1]) why.push('Está vazio ou quase: sobra de uma cópia ou de um download que parou no meio');
       else if (/1xbet|bet365|\bsample\b|\bamostra\b|\.com[_-]promo/i.test(base(e[0]))) why.push('O nome parece de propaganda ou amostra');
       else if (i.c === 'F' && n > 1 && e[1] < Math.max(...i.files.map(f => f[1])) * .1) why.push('Muito menor que o filme desta pasta');
       else if (i.c !== 'F' && n > 5 && med > 60 && e[1] < med * .12) why.push('Muito menor que os outros episódios: pode estar incompleto');

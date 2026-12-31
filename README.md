@@ -91,6 +91,7 @@ A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe 
 | `media.js` | lê codec, resolução e duração |
 | `intro.js` e `notice.js` | acha e tira a mensagem do início, e as telas dela |
 | `hevc.js`, `convert.js` | conversão para H.265 e troca segura do arquivo |
+| `mend.js` | anota cada troca e desfaz a que parou no meio; mantém a tela ligada |
 | `episode.js` | ficha de um vídeo |
 | `opening.js` | tirar a intro |
 | `folders.js` | visão de pastas em Organizar |
