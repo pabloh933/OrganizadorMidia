@@ -69,13 +69,13 @@ async function beside(root, F, x, on) {
   return { kept: x.p, at, mb, subs };
 }
 // Um vídeo no lugar do original: grava ao lado, confere, separa o original e só então põe o novo no lugar dele.
-async function one(root, F, x, on) {
+export async function trade(root, F, x, tail, maker) {
   const { p, e } = x, [f, file] = await source(F, x);
-  const name = base(p).replace(/\.mkv$/i, '') + TMP, tmp = dirOf(p) ? dirOf(p) + '/' + name : name, d = f.up, out = REVIEW + '/' + legal(p);
+  const name = base(p).replace(/\.mkv$/i, '') + tail, tmp = dirOf(p) ? dirOf(p) + '/' + name : name, d = f.up, out = REVIEW + '/' + legal(p);
   if (await F.file(out)) throw oops(`já existe um arquivo com esse nome em "${REVIEW}"`);
   const drop = () => d.removeEntry(name).catch(() => {}); await drop();
-  let mb = 0; try { mb = await make(x, file, await d.getFileHandle(name, { create: true }), on); } catch (err) { await drop(); throw err; }
-  const a = await relocate(root, [{ from: p, to: out, mb: e[1] }]);
+  let r = null; try { r = await maker(file, await d.getFileHandle(name, { create: true })); } catch (err) { await drop(); throw err; }
+  const mb = r.mb, a = await relocate(root, [{ from: p, to: out, mb: e[1] }]);
   if (!a.ok.length) { await drop(); throw Object.assign(oops(a.bad[0]?.[1] || 'o original não pôde ser separado, então nada mudou'), { doubt: a.doubt }); }
   const b = await relocate(root, [{ from: tmp, to: p, mb }]);
   if (!b.ok.length) {
@@ -83,8 +83,9 @@ async function one(root, F, x, on) {
     const z = await relocate(root, [{ from: a.ok[0][1], to: p, mb: e[1] }]); if (z.ok.length) await drop();
     throw Object.assign(oops(z.ok.length ? 'o vídeo novo não pôde entrar no lugar, então o original voltou' : `o original ficou em "${REVIEW}"`), { doubt: !z.ok.length || b.doubt });
   }
-  return { kept: a.ok[0][1], at: p, mb };
+  return { ...r, kept: a.ok[0][1], at: p };
 }
+const one = (root, F, x, on) => trade(root, F, x, TMP, async (file, h) => ({ mb: await make(x, file, h, on) }));
 
 async function go(X) {
   const root = await c.reach('readwrite'), swap = c.me.hw === 'swap'; if (!root) return;

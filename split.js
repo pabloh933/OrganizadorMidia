@@ -113,10 +113,11 @@ export async function pauses(m, a, b, on) {
 }
 
 // cuts em segundos. Devolve as partes, prontas para gravar.
-export async function plan(m, cuts) {
+// leads: em que tempo cada parte começa no arquivo novo, quando elas vão ser emendadas.
+export async function plan(m, cuts, leads = []) {
   const T = [...cuts].sort((a, b) => a - b).map(m.tick), out = [], cueAt = t => [...m.cues].reverse().find(c => c.t <= t + m.tick(.02)) || m.cues[0], sec1 = m.tick(1);
   for (let j = 0; j <= T.length; j++) {
-    const s = j ? cueAt(T[j - 1]) : null, end = j < T.length ? T[j] : null, base = s ? s.t : 0, headC = [], tailC = [], cues = [];
+    const s = j ? cueAt(T[j - 1]) : null, end = j < T.length ? T[j] : null, base = s ? s.t : 0, zero = base - (leads[j] || 0); let top = 0; const headC = [], tailC = [], cues = [];
     let a = m.first, b = m.end, at = 0;
     if (s) {
       let hit = false; a = s.pos;
@@ -125,7 +126,7 @@ export async function plan(m, cuts) {
         const p = parse(c); if (hit && p.ts >= base + sec1) { a = c.pos; break; }
         const L = p.L.filter(k => { if (k.track === m.video && !hit) { if (!(k.key && k.abs === base)) return false; hit = true; } return k.abs >= base; });
         a = c.pos + c.len; if (!L.length) { if (p.ts > base + sec1 * 20) throw bad('não achei o quadro do corte'); continue; }
-        const x = rebuild(c, L, base); if (L.some(k => k.track === m.video && k.key)) cues.push([L.find(k => k.track === m.video && k.key).abs - base, at]); headC.push(x); at += x.length;
+        const x = rebuild(c, L, zero); if (L.some(k => k.track === m.video && k.key)) cues.push([L.find(k => k.track === m.video && k.key).abs - zero, at]); headC.push(x); at += x.length;
       }
       if (!hit) throw bad('não achei o quadro do corte');
     }
@@ -134,15 +135,26 @@ export async function plan(m, cuts) {
       for await (const c of elements(m.file, e.pos, m.end, 4e6)) { if (c.id !== CLUSTER) continue; const p = parse(c); if (p.ts > end + sec1) break; C.push([c, p.L]); }
       // o vídeo vai até o último quadro exibido antes do corte, na ordem em que é decodificado
       let lastV = -1, n = 0; for (const [, L] of C) for (const k of L) { k.n = n++; if (k.track === m.video && k.abs < end) lastV = k.n; }
-      let z = 0; for (const [c, L] of C) { const K = L.filter(k => k.track === m.video ? k.n <= lastV : k.abs < end); if (!K.length) continue; const x = rebuild(c, K, base), v = K.find(k => k.track === m.video && k.key); if (v) cues.push([v.abs - base, at + (b - a) + z]); tailC.push(x); z += x.length; }
+      for (const [, L] of C) for (const k of L) if (k.track === m.video && k.n <= lastV) top = Math.max(top, k.abs - zero);
+      let z = 0; for (const [c, L] of C) { const K = L.filter(k => k.track === m.video ? k.n <= lastV : k.abs < end); if (!K.length) continue; const x = rebuild(c, K, zero), v = K.find(k => k.track === m.video && k.key); if (v) cues.push([v.abs - zero, at + (b - a) + z]); tailC.push(x); z += x.length; }
     }
-    for (const c of m.cues) if (c.pos >= a && c.pos < b) cues.push([c.t - base, at + c.pos - a]);
+    for (const c of m.cues) if (c.pos >= a && c.pos < b) cues.push([c.t - zero, at + c.pos - a]);
     cues.sort((x, y) => x[0] - y[0]);
     const dur = (end ?? m.dur) - base, body = at + (b - a) + tailC.reduce((q, x) => q + x.length, 0);
-    out.push({ m, base, a, b, headC, tailC, head: header(m, dur, cues), size: 0, from: m.sec(base), to: m.sec(end ?? m.dur), seconds: m.sec(dur), body });
+    out.push({ m, base, zero, top, cues, dur, a, b, headC, tailC, head: header(m, dur, cues), size: 0, from: m.sec(base), to: m.sec(end ?? m.dur), seconds: m.sec(dur), body });
     const p = out.at(-1); p.size = p.head.reduce((q, x) => q + (x.length ?? x.size), 0) + body; p.head[1] = cat([idb(SEG), sz(p.size - m.ebml.length - 12)]);
   }
   return out;
+}
+// Tira o trecho entre a e b segundos e emenda o resto, sem converter. O que vem depois recomeça no quadro-chave de b.
+export async function without(m, a, b) {
+  const cut0 = a > .3, cut1 = b < m.seconds - .5; if (!cut0 && !cut1) throw bad('não sobraria nada do vídeo');
+  if (cut0 && cut1 && startOf(m, b) <= a) throw bad('o trecho é curto demais para tirar sem converter');
+  if (!cut0) { const p = (await plan(m, [b]))[1]; return { ...p, joint: 0, next: p.from }; }
+  if (!cut1) return { ...(await plan(m, [a]))[0], joint: null };
+  // alguns quadros são gravados antes de aparecer e passam um pouco de a: a emenda espera por eles
+  const p = (await plan(m, [a]))[0], D = Math.max(m.tick(a), p.top + m.tick(.042)), q = (await plan(m, [b], [0, D]))[1], dur = D + q.dur, cues = [...p.cues, ...q.cues.map(([t, o]) => [t, o + p.body])], body = p.body + q.body, head = header(m, dur, cues), size = head.reduce((n, x) => n + (x.length ?? x.size), 0) + body;
+  head[1] = cat([idb(SEG), sz(size - m.ebml.length - 12)]); return { m, list: [p, q], head, size, seconds: m.sec(dur), joint: m.sec(D), next: q.from };
 }
 function header(m, dur, cues) {
   const DROP = [0x4489, 0x73A4, 0x7384, 0x3CB923, 0x3C83AB, 0x3EB923, 0x3E83BB, 0x4444, 0x6924, 0x7BA9, 0xBF, 0xEC];
@@ -155,8 +167,7 @@ function header(m, dur, cues) {
 // Grava uma parte. sink.write recebe os pedaços em ordem.
 export async function save(p, sink, on, stop) {
   let n = 0; const put = async b => { if (stop?.()) throw Error('parado'); await sink.write(b); n += b.length ?? b.size; on?.(n / p.size); };
-  for (const h of p.head) await put(h); for (const c of p.headC) await put(c);
-  for await (const c of elements(p.m.file, p.a, p.b)) await put(shift(c, p.base));
-  for (const c of p.tailC) await put(c);
+  for (const h of p.head) await put(h);
+  for (const q of p.list || [p]) { for (const c of q.headC) await put(c); for await (const c of elements(q.m.file, q.a, q.b)) await put(shift(c, q.zero)); for (const c of q.tailC) await put(c); }
   if (n !== p.size) throw bad('o arquivo de origem mudou durante a cópia');
 }

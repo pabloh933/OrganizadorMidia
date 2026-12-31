@@ -6,6 +6,7 @@ import { erase, folder, relocate } from '../disk.js';
 globalThis.document = { getElementById: () => ({}) };
 const { duplicate, match, seek } = await import('../backup.js');
 const { sps } = await import('../hevc.js');
+const { common, find } = await import('../opening.js');
 import { recount, remap, sane } from '../catalog.js';
 import { barred, cleanName, epTitle, legal, safe, seasonDir, seasonOfFolder } from '../names.js';
 import { moves, alike, pairs } from '../tree.js';
@@ -19,6 +20,11 @@ const cat = files => { const c = { v: 1, root: 'midia', cats: {}, items: [], ext
 const opt = { season: 'Temporada', ren: true, dir: true, sea: true, fmt: 'H265', k4: false, tpl: { ...BASE } }, cur = i => ({ s: 'ok', n: i.n, d: i.d }), label = c => ({ F: 'Filmes', S: 'Series', D: 'Desenhos' })[c];
 const plan = c => moves(c.items, cur, label, opt, true, {}, c.extra).map(m => [m[0], m[1]]);
 
+test('a intro é o trecho que se repete, mesmo em tempos diferentes', () => {
+  let s = 7; const r = n => Array.from({ length: n }, () => [(s = Math.imul(s, 1103515245) + 12345 >>> 0) ^ s >>> 9, (s = Math.imul(s, 1103515245) + 12345 >>> 0) ^ s >>> 7].map(x => x >>> 0));
+  const I = r(40), A = [...r(12), ...I, ...r(200)], B = [...r(31), ...I.map((x, k) => k === 9 ? null : [x[0] ^ 5, x[1]]), ...r(150)];
+  const m = common(A, B, 10); assert.deepEqual(m.slice(0, 3), [12, 31, 40]); assert.equal(find(I, B), 31); assert.equal(find(I, r(200)), null); assert.equal(common(r(200), r(200), 10), null);
+});
 test('o convertido acompanha o original e só entra no lugar dele quando ele sai', () => {
   const e = (n, k) => [n, 9, k, 1080, 20, ''], c = cat([['Desenhos/Casa', 'D', []]]), i = c.items[0]; i.n = 'Casa'; i.files = [e('Convertidos H265/x/casa s01e02 Dia.mkv', 5), e('x/casa s01e02 Dia.mkv', 4)];
   assert.equal(pairs(i).length, 1); const to = ov => new Map(moves([i], cur, label, opt, true, ov).map(m => [m[0], m[1]])), a = to({}), o = a.get('Desenhos/Casa/x/casa s01e02 Dia.mkv'), h = o.split('/').slice(0, 2).join('/');
