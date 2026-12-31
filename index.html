@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=21","./media.js":"./media.js?v=21","./scan.js":"./scan.js?v=21","./online.js":"./online.js?v=21","./gaps.js":"./gaps.js?v=21","./tree.js":"./tree.js?v=21","./clean.js":"./clean.js?v=21","./disk.js":"./disk.js?v=21","./player.js":"./player.js?v=21","./title.js":"./title.js?v=21","./plan.js":"./plan.js?v=21","./pattern.js":"./pattern.js?v=21","./standard.js":"./standard.js?v=21","./dub.js":"./dub.js?v=21","./split.js":"./split.js?v=21","./cut.js":"./cut.js?v=21","./catalog.js":"./catalog.js?v=21","./hidden.js":"./hidden.js?v=21","./intro.js":"./intro.js?v=21","./notice.js":"./notice.js?v=21","./server.js":"./server.js?v=21","./backup.js":"./backup.js?v=21","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=22","./media.js":"./media.js?v=22","./scan.js":"./scan.js?v=22","./online.js":"./online.js?v=22","./gaps.js":"./gaps.js?v=22","./tree.js":"./tree.js?v=22","./clean.js":"./clean.js?v=22","./disk.js":"./disk.js?v=22","./player.js":"./player.js?v=22","./title.js":"./title.js?v=22","./plan.js":"./plan.js?v=22","./pattern.js":"./pattern.js?v=22","./standard.js":"./standard.js?v=22","./dub.js":"./dub.js?v=22","./split.js":"./split.js?v=22","./cut.js":"./cut.js?v=22","./catalog.js":"./catalog.js?v=22","./hidden.js":"./hidden.js?v=22","./intro.js":"./intro.js?v=22","./notice.js":"./notice.js?v=22","./server.js":"./server.js?v=22","./backup.js":"./backup.js?v=22","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -68,7 +68,7 @@
 <section id="org" class="gls">
   <div id="room" hidden></div>
   <div class="bar"><input type="search" id="q" placeholder="Buscar título" aria-label="Buscar título"><select id="fc" aria-label="Pasta atual"></select><select id="ff" aria-label="Situação"></select>
-  <select id="fs" aria-label="Decisão"><option value="">Qualquer decisão</option><option value="p">Sem decisão</option><option value="ok">Aplicar</option><option value="skip">Manter</option><option value="rev">Para revisar</option></select><select id="ford" aria-label="Ordem" hidden><option value="n">Por nome</option><option value="t">Maiores primeiro</option><option value="p">Mais pendências primeiro</option><option value="d">Adicionados por último</option></select></div>
+  <select id="fs" aria-label="Decisão"><option value="">Qualquer decisão</option><option value="p">Sem decisão</option><option value="ok">Aplicar</option><option value="skip">Manter</option><option value="fim">Organizados</option><option value="rev">Para revisar</option></select><select id="ford" aria-label="Ordem" hidden><option value="n">Por nome</option><option value="t">Maiores primeiro</option><option value="p">Mais pendências primeiro</option><option value="d">Adicionados por último</option></select></div>
   <div class="act"><p id="cnt"></p><button id="view" aria-pressed="false">Ver em grade</button><button id="undo" disabled>Desfazer</button><button id="bulk" class="pri">Aplicar sugestões</button></div>
   <div id="list"></div><button class="more" id="more">Mostrar mais</button>
 </section>
@@ -204,6 +204,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=21"></script>
+<script type="module" src="app.js?v=22"></script>
 </body>
 </html>

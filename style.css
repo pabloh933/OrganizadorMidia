@@ -28,7 +28,7 @@ h1{font-size:clamp(30px,4vw,44px)}header p{margin:8px 0 20px;max-width:60ch;colo
 .sp button{min-height:0;border:0;border-radius:4px 4px 0 0;padding:0;background:var(--c);opacity:.4;align-self:end;transition:opacity .2s}.sp button.on,.sp button:hover{opacity:1}
 @media(max-width:600px){.sp{gap:1px}.sp button{border-radius:1px}}
 #msg{margin:0;padding:12px 20px;border-radius:18px}
-.st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.st button{border-radius:24px;text-align:left;padding:16px 20px;color:var(--mut);font-size:15px}.st b{display:block;color:var(--ink);font-size:clamp(28px,3.4vw,40px);font-weight:650;letter-spacing:-.03em;line-height:1.1}
+.st{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}.st button{border-radius:24px;text-align:left;padding:16px 20px;color:var(--mut);font-size:15px}.st b{display:block;color:var(--ink);font-size:clamp(28px,3.4vw,40px);font-weight:650;letter-spacing:-.03em;line-height:1.1}
 @media(max-width:700px){.st{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #src{padding:14px 20px}#src summary{cursor:pointer;font-weight:600;min-height:28px}#src form{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#src input{flex:1 1 200px;min-height:44px;border:1px solid var(--ln);border-radius:14px;background:var(--in);padding:0 14px}#src p{margin:10px 0 0;font-size:15px;color:var(--mut);max-width:72ch}#src a{color:var(--ac)}
 main>section{padding:clamp(14px,2.2vw,26px)}
@@ -252,3 +252,9 @@ dialog .wd{padding:10px 14px;margin:8px 0;max-height:240px;overflow:auto}dialog 
 
 /* outro disco */
 #bak h2.h1{font-size:clamp(24px,2.8vw,32px);margin:0 0 6px}#bak .act button{border-radius:99px}#bak .wt summary input{width:20px;height:20px;accent-color:var(--ac)}.bk{background:var(--ln)}.bk u{background:var(--S)}#bkl{margin:8px 0;max-height:200px}#bak .seg{flex-wrap:wrap}
+
+/* título terminado */
+.ft.fim{border:2px solid var(--S);padding:9px;box-shadow:0 0 0 3px light-dark(#34b87726,#34b87733)}.ft .z-fim,.tr em.z-fim{background:light-dark(#dcf5e7,#143824);color:var(--S)}
+.it.fim{border:2px solid var(--S);border-radius:20px;padding:14px;margin:8px 0}#tit.fim{border:2px solid var(--S)}
+.seal{display:none;font-style:normal;font-size:13px;font-weight:650;padding:3px 11px;border-radius:99px;background:light-dark(#dcf5e7,#143824);color:var(--S);vertical-align:middle;margin-left:8px}.fim .seal{display:inline-block}.okt{color:var(--S)}
+.sp button.fim{box-shadow:inset 0 5px 0 #7dffb4}

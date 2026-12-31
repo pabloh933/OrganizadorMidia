@@ -60,6 +60,7 @@ function file(i, m, h) {
 
 export function draw() {
   const i = it(); if (!id) return; if (!i) { leave(); return; }
+  $('tit').classList.toggle('fim', c.done(i));
   const { E, gb, me } = c, p = c.cur(i), M = plan(i), h = side ? home(i) : i.loose ? dirOf(i.id) : i.id, V = M.filter(m => m[2][2] >= 0), all = c.items(), at = all.indexOf(i);
   const same = c.groups(i), junk = c.extra().filter(x => x.startsWith(i.id + '/') && !c.isSub(x)), ch = M.filter(m => m[0] !== m[1]).length;
   const cards = new Map();
@@ -85,7 +86,7 @@ export function draw() {
   if (pen && !M.some(m => m[0] === pen)) pen = '';
   const half = [...dirty].map(([k, v]) => [k, $(k)?.isConnected ? v : null]).filter(x => x[1] != null && $('u1').contains($(x[0])));
   const old = document.activeElement, act = old?.id, spot = [old?.value, old?.selectionStart, old?.selectionEnd], A = $('u1'), typed = ['bs', 'be', 'bd'].map(k => [k, $(k)?.value]);
-  const bar = (n, of, what) => `<div class="ub"><button data-u="back">← ${dir === null ? E(c.above() || 'Voltar') : E(p.n)}</button><span>${n + 1} de ${of}</span><button data-u="prev" ${n < 1 ? 'disabled' : ''}>${what} anterior</button><button data-u="next" ${n >= of - 1 ? 'disabled' : ''}>Próxim${what === 'Título' ? 'o título' : 'a pasta'}</button><button id="undo5" data-u="undo" ${c.canUndo() ? '' : 'disabled'}>Desfazer</button>${c.reread ? '<button data-u="again">Reler só esta pasta</button>' : ''}</div>`;
+  const bar = (n, of, what) => `<div class="ub"><button data-u="back">← ${dir === null ? E(c.above() || 'Voltar') : E(p.n)}</button><span>${n + 1} de ${of}</span><em class="seal">✓ Organizado</em><button data-u="prev" ${n < 1 ? 'disabled' : ''}>${what} anterior</button><button data-u="next" ${n >= of - 1 ? 'disabled' : ''}>Próxim${what === 'Título' ? 'o título' : 'a pasta'}</button><button id="undo5" data-u="undo" ${c.canUndo() ? '' : 'disabled'}>Desfazer</button>${c.reread ? '<button data-u="again">Reler só esta pasta</button>' : ''}</div>`;
   const view = `<div class="seg" role="group" aria-label="Visão da pasta"><button data-side1="0" aria-pressed="${!side}">Como está</button><button data-side1="1" aria-pressed="${!!side}">Como vai ficar</button></div><label>Ordem <select id="us"><option value="n">por nome</option><option value="t"${sort === 't' ? ' selected' : ''}>maiores primeiro</option><option value="d"${sort === 'd' ? ' selected' : ''}>mais novos primeiro</option></select></label>`;
   const bulk = `<div class="us" ${pick.size ? '' : 'hidden'}><b>${pick.size} ${pick.size === 1 ? 'selecionado' : 'selecionados'}${pick.size ? `, ${c.vol(c.weight(pick))}` : ''}</b>${i.c === 'F' ? '' : `<label>Temporada <input type="number" id="bs" min="0" max="999"></label><button data-b="s">Mudar</button><label>Numerar a partir de <input type="number" id="be" min="0" max="9999" value="1"></label><button data-b="e">Numerar</button>`}<label>Pasta <input id="bd" placeholder="Ex.: Extras"></label><button data-b="d">Colocar</button><button data-b="dup">Marcar como duplicata</button><button data-b="rev">Para revisar</button><button data-b="orig">Voltar ao automático</button><button class="kil" data-b="del">Excluir</button></div>`;
   const all_ = `<button data-u="all">${pick.size ? 'Limpar seleção' : 'Selecionar tudo'}</button>`;

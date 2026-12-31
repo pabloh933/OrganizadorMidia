@@ -25,7 +25,9 @@ const STD = { F: 'Filmes', S: 'Series', D: 'Desenhos e Animes' }, HUE = { F: '#f
 const RES = { 2160: '4K', 1080: '1080p', 720: '720p', 480: '480p ou menos', 0: '?' }, ST = { ok: 'Aplicar', skip: 'Manter', rev: 'Para revisar' };
 const T = { fal: 'Faltam episódios', col: 'Coleção incompleta', rep: 'Repetido ou duas versões', mis: 'Temporada na pasta errada', ser: 'É série, está em Desenhos', des: 'É desenho, está em Séries', mix: 'Formatos misturados', men: 'Nome diz H.265, mas não é todo', sol: 'Filme solto, sem pasta', ano: 'Falta o ano', num: 'Episódios sem número padrão', sob: 'Sobras de download', exe: 'Contém um programa', d3: 'Versão 3D', ing: 'Episódios com nome em inglês', dob: 'Mais de um episódio por arquivo', esc: 'Tem arquivos que o Chrome não mostra', msg: 'Mensagem no início do vídeo' };
 // título que o próprio site já organizou aparece assim, e não como "Manter"
-const said = p => p.k && p.s === 'skip' ? ['ok', 'Organizado'] : [p.s, ST[p.s]];
+const said = p => p.k && p.s === 'skip' ? ['fim', 'Organizado'] : [p.s, ST[p.s]];
+// terminado: organizado, sem arquivo marcado para sair e sem vídeo que o Chrome esconde
+const done = i => { const p = me.P[i.id]; return !!p?.k && p.s === 'skip' && !i.hid?.length && !i.files.some(e => ['dup', 'rev'].includes(me.F[from(i, e)])); };
 const cls = c => [5, 4].includes(c) ? c : c ? 3 : 0;
 const gb = m => m >= 1e6 ? (m / 1e6).toFixed(2).replace('.', ',') + ' TB' : (m / 1e3).toFixed(1).replace('.', ',') + ' GB';
 const mb = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' GB' : m + ' MB', vol = m => m < 1000 ? mb(m) : gb(m);
@@ -131,6 +133,7 @@ function use(c) {
   if (!Object.keys(me.G).length) for (const [, p, m] of me.D) { const i = m && owner(by, p); if (i) me.G[i.id] = (me.G[i.id] || 0) + m; }
   // o padrão das pastas de temporada passou a ser "1 Temporada"
   if (!me.v19) { me.v19 = 1; if (me.opt.season === 'Temporada') me.opt.season = '1'; news(); }
+  if (!me.v22) { me.v22 = 1; news(); }
   // marcações de versões antigas do site, acertadas uma vez só
   if (!me.v15) { if (Object.values(me.F).includes('rev')) { const x = inspect(cat, I); for (const g of [...x.same, ...x.twin]) for (const y of g) if (me.F[y.p] === 'rev') me.F[y.p] = 'dup'; } me.v15 = 1; keep(); }
   if (!me.v7) {
@@ -176,11 +179,11 @@ const tools = p => `<span class="tl">${VID.test(p) ? `<button data-see="${E(p)}"
 const er = (e, mx, t, p) => `<div class="er">${p ? tools(p) : ''}<div>${E(t ? t + ': ' + e[0] : e[0])}</div><p><b class="k${cls(e[2])}">${CODEC[e[2]]}</b>${e[3] ? ', ' + RES[e[3]] : ''}, ${mb(e[1])}${e[4] ? `, ${e[4]} min, ${Math.round(e[1] / e[4])} MB por minuto` : ''}</p><i class="k${cls(e[2])}" style="width:${Math.max(1, e[1] / mx * 100)}%"></i></div>`;
 const hit = () => {
   const q = fold($('q').value.trim()), c = $('fc').value, f = $('ff').value, s = $('fs').value;
-  return I.filter(i => { const p = cur(i); return (!q || fold(i.r + ' ' + p.n).includes(q)) && (!c || i.c === c) && (!f || (f === 'x264' ? i.k[4] : i.f.includes(f))) && (!s || (s === 'p' ? !p.s : p.s === s)); });
+  return I.filter(i => { const p = cur(i); return (!q || fold(i.r + ' ' + p.n).includes(q)) && (!c || i.c === c) && (!f || (f === 'x264' ? i.k[4] : i.f.includes(f))) && (!s || (s === 'p' ? !p.s : s === 'fim' ? done(i) : p.s === s && !done(i))); });
 };
 function row(i) {
   const p = cur(i), miss = [...i.st.gaps, ...(i.m || []).map(m => m.replace(/^Falta: /, ''))], notes = [i.o, ...i.auto].filter(Boolean);
-  return `<article class="it" data-k="${i.ix}">${cov(i)}<div class="inf"><h3>${nt(i, p.n)}</h3><p class="raw"><i style="color:var(--${i.c})">${E(i.top || label(i.c))}</i> / ${E(i.r)}. ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</p><p class="fm">${fm(i)}</p><button class="eb" data-ti="${i.ix}">Abrir e ajustar</button> ${i.v === 1 ? see(from(i, i.files[0])) : ''} ${i.loose ? `<button class="mk" data-mkd="${i.ix}">Criar pasta e colocar dentro</button>` : ''} <button class="spot" data-dir="${E(i.loose ? i.id : i.id + '/')}">${IC.dir}Abrir na pasta</button> <button class="del" data-delt="${i.ix}">Excluir título</button>${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${T[f]}</span>`).join('')}</div>` : ''}${miss.length ? `<ul class="mis">${miss.map(m => `<li>Falta: ${E(m)}</li>`).join('')}</ul>` : ''}${notes.map(n => `<p class="note">${E(n)}</p>`).join('')}</div><div class="ct"><select aria-label="Pasta de destino">${pickD(p)}</select>${pickS(p)}</div></article>`;
+  return `<article class="it${done(i) ? ' fim' : ''}" data-k="${i.ix}">${cov(i)}<div class="inf"><h3>${nt(i, p.n)}<em class="seal">✓ Organizado</em></h3><p class="raw"><i style="color:var(--${i.c})">${E(i.top || label(i.c))}</i> / ${E(i.r)}. ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</p><p class="fm">${fm(i)}</p><button class="eb" data-ti="${i.ix}">Abrir e ajustar</button> ${i.v === 1 ? see(from(i, i.files[0])) : ''} ${i.loose ? `<button class="mk" data-mkd="${i.ix}">Criar pasta e colocar dentro</button>` : ''} <button class="spot" data-dir="${E(i.loose ? i.id : i.id + '/')}">${IC.dir}Abrir na pasta</button> <button class="del" data-delt="${i.ix}">Excluir título</button>${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${T[f]}</span>`).join('')}</div>` : ''}${miss.length ? `<ul class="mis">${miss.map(m => `<li>Falta: ${E(m)}</li>`).join('')}</ul>` : ''}${notes.map(n => `<p class="note">${E(n)}</p>`).join('')}</div><div class="ct"><select aria-label="Pasta de destino">${pickD(p)}</select>${pickS(p)}</div></article>`;
 }
 // uma pasta que saiu da lista continua aparecendo no título que ainda aponta para ela
 const pickD = p => [...new Set([...dests(), p.d])].map(k => `<option value="${E(k)}"${p.d === k ? ' selected' : ''}>Vai para ${E(label(k))}</option>`).join('');
@@ -188,7 +191,7 @@ const pickS = p => Object.entries(ST).map(([k, v]) => `<button data-s="${k}" ari
 // título como pasta, na visão de dentro de uma categoria
 function tile(i) {
   const p = cur(i), w = i.f.slice(0, 2), c = Object.keys(i.k).filter(k => +k).map(k => CODEC[k]).join(' e ');
-  return `<article class="ft${p.s ? ' s-' + p.s : ''}" data-k="${i.ix}">${cov(i)}<div><h3>${nt(i, p.n)}</h3><small>${i.v.toLocaleString('pt-BR')} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</small><small>${[c, i.q.map(q => RES[q]).join(' e ')].filter(Boolean).join(', ')}</small>${i.d1 ? `<small class="when">Adicionado em ${day(i.d1)}</small>` : ''}${p.s ? `<em class="z-${said(p)[0]}">${p.s === 'ok' ? 'No plano' : said(p)[1]}</em>` : ''}${w.map(f => `<em>${T[f]}</em>`).join('')}${i.f.length > 2 ? `<em>e mais ${i.f.length - 2}</em>` : ''}</div></article>`;
+  return `<article class="ft${p.s ? ' s-' + p.s : ''}${done(i) ? ' fim' : ''}" data-k="${i.ix}">${cov(i)}<div><h3>${nt(i, p.n)}</h3><small>${i.v.toLocaleString('pt-BR')} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</small><small>${[c, i.q.map(q => RES[q]).join(' e ')].filter(Boolean).join(', ')}</small>${i.d1 ? `<small class="when">Adicionado em ${day(i.d1)}</small>` : ''}${p.s ? `<em class="z-${said(p)[0]}">${p.s === 'ok' ? 'No plano' : (said(p)[0] === 'fim' ? '✓ ' : '') + said(p)[1]}</em>` : ''}${w.map(f => `<em>${T[f]}</em>`).join('')}${i.f.length > 2 ? `<em>e mais ${i.f.length - 2}</em>` : ''}</div></article>`;
 }
 const SORT = { n: (a, b) => cur(a).n.localeCompare(cur(b).n, 'pt', { numeric: true }), t: (a, b) => b.g - a.g, p: (a, b) => b.f.length - a.f.length || b.g - a.g, d: (a, b) => b.d1 - a.d1 || SORT.n(a, b) };
 function list() {
@@ -214,8 +217,8 @@ function outside(quiet) {
 function inside_() {
   $('room').hidden = $('ford').hidden = !room; $('fc').hidden = !!room; $('view').textContent = room ? plain ? 'Ver como pasta' : 'Ver em lista' : $('list').classList.contains('gr') ? 'Ver em lista' : 'Ver em grade';
   if (!room) return;
-  const L = I.filter(i => i.c === room), n = f => L.filter(i => i.f.includes(f)).length, top = Object.keys(T).map(f => [f, n(f)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 6), free = L.filter(i => !cur(i).s).length;
-  $('room').innerHTML = `<div class="ub"><button data-out>← Estante</button><span></span>${solo_ && catOf(cat.cats[room] || '') === room ? '<button data-again>Reler só esta pasta</button>' : ''}${['F', 'S', 'D'].filter(k => k !== room && I.some(i => i.c === k)).map(k => `<button data-cat="${k}">${E(label(k))}</button>`).join('')}</div><h2 class="rt">${E(label(room))}</h2><p class="fm">${L.length} ${L.length === 1 ? 'título' : 'títulos'}, ${L.reduce((a, i) => a + i.v, 0).toLocaleString('pt-BR')} vídeos, ${gb(L.reduce((a, i) => a + i.g, 0))}. ${free ? `${free} sem decisão.` : 'Todos com decisão.'}</p>${top.length ? `<div class="chs">${top.map(([f, c]) => `<button data-ff="${f}" aria-pressed="${$('ff').value === f}">${T[f]} <small>${c}</small></button>`).join('')}</div>` : ''}`;
+  const L = I.filter(i => i.c === room), n = f => L.filter(i => i.f.includes(f)).length, top = Object.keys(T).map(f => [f, n(f)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 6), free = L.filter(i => !cur(i).s).length, fim = L.filter(done).length;
+  $('room').innerHTML = `<div class="ub"><button data-out>← Estante</button><span></span>${solo_ && catOf(cat.cats[room] || '') === room ? '<button data-again>Reler só esta pasta</button>' : ''}${['F', 'S', 'D'].filter(k => k !== room && I.some(i => i.c === k)).map(k => `<button data-cat="${k}">${E(label(k))}</button>`).join('')}</div><h2 class="rt">${E(label(room))}</h2><p class="fm">${L.length} ${L.length === 1 ? 'título' : 'títulos'}, ${L.reduce((a, i) => a + i.v, 0).toLocaleString('pt-BR')} vídeos, ${gb(L.reduce((a, i) => a + i.g, 0))}. ${free ? `${free} sem decisão.` : 'Todos com decisão.'}${fim ? ` <b class="okt">${fim} ${fim === 1 ? 'organizado' : 'organizados'}.</b>` : ''}</p>${top.length ? `<div class="chs">${top.map(([f, c]) => `<button data-ff="${f}" aria-pressed="${$('ff').value === f}">${T[f]} <small>${c}</small></button>`).join('')}</div>` : ''}`;
 }
 $('room').onclick = e => { const t = e.target.closest('button'), d = t?.dataset; if (!t) return; if ('out' in d) { if (history.state?.p) history.back(); else outside(); } else if ('again' in d) reread(room); else if (d.cat) enter(d.cat); else if (d.ff) { $('ff').value = $('ff').value === d.ff ? '' : d.ff; lim = 50; list(); } };
 $('ford').onchange = () => { list(); if ($('ford').value === 'd' && !I.some(i => i.d1)) tell('As datas aparecem depois de clicar uma vez em "Reler a pasta".'); };
@@ -226,20 +229,21 @@ function route() {
 }
 const easy = i => !cur(i).s && !i.f.includes('rep') && !i.f.includes('ano');
 function sum() {
-  const h = hit(), e = h.filter(easy).length, n = k => I.filter(i => cur(i).s === k).length;
+  const h = hit(), e = h.filter(easy).length, n = k => I.filter(i => cur(i).s === k && (!k || !done(i))).length;
   $('cnt').textContent = `${h.length} ${h.length === 1 ? 'título' : 'títulos'} aqui. ${I.length - n('')} de ${I.length} com decisão.`;
   $('bulk').textContent = e === 1 ? 'Aplicar 1 sugestão simples' : `Aplicar ${e} sugestões simples`; $('bulk').disabled = !e;
-  $('st').innerHTML = [['Sem decisão', n(''), 'p'], ['Aplicar', n('ok'), 'ok'], ['Manter', n('skip'), 'skip'], ['Para revisar', n('rev'), 'rev']].map(([a, b, k]) => `<button class="gls" data-f="${k}"><b>${b}</b>${a}</button>`).join('');
+  $('st').innerHTML = [['Sem decisão', n(''), 'p'], ['Aplicar', n('ok'), 'ok'], ['Manter', n('skip'), 'skip'], ['Organizados', I.filter(done).length, 'fim'], ['Para revisar', n('rev'), 'rev']].map(([a, b, k]) => `<button class="gls" data-f="${k}"><b>${b}</b>${a}</button>`).join('');
   $('out').value = I.filter(i => cur(i).s).map(i => { const p = cur(i); return said(p)[1] + ': ' + i.id + (p.s === 'ok' ? '  →  ' + label(p.d) + '/' + folderName(i, p, O(), me.F) : ''); })
     .concat(Object.keys(me.F).filter(p => me.F[p] === 'rev').sort().map(p => 'Para revisar (arquivo): ' + p)).concat(marks('dup').sort().map(p => 'Duplicata (arquivo): ' + p)).concat(me.D.map(([d, p]) => `Já excluído em ${d.split('-').reverse().join('/')}: ${p}`)).concat(I.some(i => cur(i).s === 'ok') ? [`Pastas de temporada: ${seasonDir(me.opt.season, 1)}. Padronizar nomes dos arquivos: ${me.opt.ren ? 'sim' : 'não'}.`] : []).concat(wants().filter(g => me.W[g.id] === 'q').map(g => `Quero completar: ${g.t}, ${g.w}`)).join('\n') || 'Nenhuma escolha ainda.';
 }
 function shelf() {
-  $('shelf').innerHTML = ['F', 'S', 'D'].map(c => { const x = I.filter(i => i.c === c); return x.length ? `<div class="sr" style="--c:${HUE[c]}"><button class="cat" data-cat="${c}"><b>${E(label(c))}</b> <span>${x.length} ${x.length > 1 ? 'títulos' : 'título'}, ${gb(x.reduce((a, i) => a + i.g, 0))}</span><i>Abrir</i></button><div class="sp">${x.map((i, k) => `<button data-k="${i.ix}" class="${cur(i).s ? 'on' : ''}" tabindex="-1" title="${E(i.n)}, ${gb(i.g)}" aria-label="${E(i.n)}" style="flex:${Math.max(i.g, 400)} 1 0;height:${78 + (k * 7) % 22}%"></button>`).join('')}</div></div>` : ''; }).join('');
+  $('shelf').innerHTML = ['F', 'S', 'D'].map(c => { const x = I.filter(i => i.c === c); return x.length ? `<div class="sr" style="--c:${HUE[c]}"><button class="cat" data-cat="${c}"><b>${E(label(c))}</b> <span>${x.length} ${x.length > 1 ? 'títulos' : 'título'}, ${gb(x.reduce((a, i) => a + i.g, 0))}</span><i>Abrir</i></button><div class="sp">${x.map((i, k) => `<button data-k="${i.ix}" class="${cur(i).s ? 'on' : ''}${done(i) ? ' fim' : ''}" tabindex="-1" title="${E(i.n)}, ${gb(i.g)}" aria-label="${E(i.n)}" style="flex:${Math.max(i.g, 400)} 1 0;height:${78 + (k * 7) % 22}%"></button>`).join('')}</div></div>` : ''; }).join('');
 }
 function paint(i) {
-  const p = cur(i); $('shelf').querySelector(`[data-k="${i.ix}"]`)?.classList.toggle('on', !!p.s);
+  const p = cur(i); $('shelf').querySelector(`[data-k="${i.ix}"]`)?.classList.toggle('on', !!p.s); $('shelf').querySelector(`[data-k="${i.ix}"]`)?.classList.toggle('fim', done(i));
   const r = $('list').querySelector(`[data-k="${i.ix}"]`); if (!r) return;
   if (r.matches('.ft')) { r.outerHTML = tile(i); return; }
+  r.classList.toggle('fim', done(i));
   r.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === p.s));
   r.querySelector('.nt').textContent = p.n;
   r.querySelector('select').value = p.d;
@@ -333,11 +337,11 @@ function forgetMarks(c) {
   const here = new Set([...c.items.flatMap(i => i.files.map(e => from(i, e))), ...c.extra, ...c.held.map(h => h[0])]);
   for (const m of [me.F, me.R, me.N]) for (const p of Object.keys(m)) if (!here.has(p)) delete m[p];
 }
-// Título que o site já organizou volta a pedir decisão quando ganha arquivos novos ou quando o padrão dos nomes muda. Se tudo volta a bater, fica como organizado de novo.
+// Título que já está todo no padrão conta como organizado, mesmo que tenha sido arrumado em outro computador. Volta a pedir decisão quando ganha arquivos novos ou quando o padrão dos nomes muda.
 function news() {
   for (const i of I) {
-    const p = me.P[i.id]; if (!p?.k || p.s && p.s !== 'skip') continue;
-    const s = lay([i], () => ({ ...cur(i), s: 'ok' }), true, me.F, (cat.extra || []).filter(x => x.startsWith(i.id + '/'))).some(m => m[3] === i && m[0] !== m[1]) ? '' : 'skip'; if (s !== p.s) me.P[i.id] = { ...p, s };
+    const p = me.P[i.id]; if (p?.s && !(p.k && p.s === 'skip') || i.hid?.length) continue;
+    const s = lay([i], () => ({ ...cur(i), s: 'ok' }), true, me.F, (cat.extra || []).filter(x => x.startsWith(i.id + '/'))).some(m => m[3] === i && m[0] !== m[1]) ? '' : 'skip'; if (s ? s !== p?.s : p?.s) me.P[i.id] = { n: i.n, d: cur(i).d, ...p, s, k: 1 };
   }
   keep();
 }
@@ -891,7 +895,7 @@ const solo = on => {
 page.setup({
   by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
   opt: O, taken: i => taken([i]), F: () => me.F, R: () => me.R, extra: () => cat.extra || [], kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
-  gauge: (L, i) => gauge(space(L), i && me.G[i.id]), weight: P => { const S = new Set(P); return I.reduce((a, i) => a + i.files.reduce((t, e) => t + (S.has(from(i, e)) ? e[1] : 0), 0), 0); }, out: L => space(L).out, later: LATER, vol, spare,
+  done, gauge: (L, i) => gauge(space(L), i && me.G[i.id]), weight: P => { const S = new Set(P); return I.reduce((a, i) => a + i.files.reduce((t, e) => t + (S.has(from(i, e)) ? e[1] : 0), 0), 0); }, out: L => space(L).out, later: LATER, vol, spare,
   onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
 });
 // Faz na pasta o que está no plano de um título.
