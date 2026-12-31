@@ -8,7 +8,7 @@ const { duplicate, match, seek } = await import('../backup.js');
 const { sps } = await import('../hevc.js');
 import { recount, remap, sane } from '../catalog.js';
 import { barred, cleanName, epTitle, legal, safe, seasonDir, seasonOfFolder } from '../names.js';
-import { moves, alike } from '../tree.js';
+import { moves, alike, pairs } from '../tree.js';
 import { buildCatalog } from '../scan.js';
 import { study } from '../gaps.js';
 import { BASE } from '../pattern.js';
@@ -19,6 +19,12 @@ const cat = files => { const c = { v: 1, root: 'midia', cats: {}, items: [], ext
 const opt = { season: 'Temporada', ren: true, dir: true, sea: true, fmt: 'H265', k4: false, tpl: { ...BASE } }, cur = i => ({ s: 'ok', n: i.n, d: i.d }), label = c => ({ F: 'Filmes', S: 'Series', D: 'Desenhos' })[c];
 const plan = c => moves(c.items, cur, label, opt, true, {}, c.extra).map(m => [m[0], m[1]]);
 
+test('o convertido acompanha o original e só entra no lugar dele quando ele sai', () => {
+  const e = (n, k) => [n, 9, k, 1080, 20, ''], c = cat([['Desenhos/Casa', 'D', []]]), i = c.items[0]; i.n = 'Casa'; i.files = [e('Convertidos H265/x/casa s01e02 Dia.mkv', 5), e('x/casa s01e02 Dia.mkv', 4)];
+  assert.equal(pairs(i).length, 1); const to = ov => new Map(moves([i], cur, label, opt, true, ov).map(m => [m[0], m[1]])), a = to({}), o = a.get('Desenhos/Casa/x/casa s01e02 Dia.mkv'), h = o.split('/').slice(0, 2).join('/');
+  assert.equal(a.get('Desenhos/Casa/Convertidos H265/x/casa s01e02 Dia.mkv'), h + '/Convertidos H265' + o.slice(h.length));
+  i.files = i.files.slice(0, 1); assert.match([...to({}).values()][0], /^Desenhos\/Casa[^/]*\/Temporada 01\/[^/]+\.mkv$/);
+});
 test('o começo do H.264 diz bits, entrelaçado e cor', () => {
   const read = h => sps(Uint8Array.from(h.match(/../g), x => parseInt(x, 16)));
   const a = read('0164001fffe100186764001facd9405005bb011000003e90000bb800f183196001000568ebecb22cfdf8f800'), i = read('01640020ffe1001967640020acd940500bbf2e022000007d2000177003e2c5b2c001000468febcb0fdf8f800'), t = read('016e001fffe10019676e001fa6cd9405005bb01100000303e90000bb800f18319601000468efbcb0fdfafa00'), c = read('0164001fffe1001b6764001facd9405005bb016e0a0a0a800001f480005dc0078c18cb01000468efbcb0fdf8f800');

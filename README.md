@@ -28,7 +28,7 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Mostra quando cada vídeo foi adicionado, pela data do arquivo, e ordena pelos mais novos.
 - Lista os discos na lateral, com o tamanho de cada um. Compara com a pasta principal e copia o que falta, nos dois sentidos, conferindo cada cópia. Reconhece pelo conteúdo o que está lá com outro nome. Não apaga nem troca nada.
 - Marca com contorno verde o título que já está todo no padrão.
-- Converte vídeos MKV de H.264 para H.265 na placa de vídeo, sem mexer em áudios, legendas e capítulos. O original fica separado até você excluir.
+- Converte vídeos MKV de H.264 para H.265 na placa de vídeo, sem mexer em áudios, legendas e capítulos. O convertido vai para uma pasta nova dentro do título, ou para o lugar do original, que nunca é apagado sozinho.
 - Busca capas e listas oficiais de episódios pelo título.
 
 ## Como usar

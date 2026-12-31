@@ -4,6 +4,13 @@ import { CODEC } from './media.js';
 import { facts, fill, has, split } from './pattern.js';
 
 export const REVIEW = 'Para revisar', DUPS = 'Duplicatas';
+// pasta, dentro do título, em que ficam os vídeos convertidos enquanto o original existir
+export const CONV = 'Convertidos H265';
+// Pares [original, convertido] de um título: o convertido repete, dentro dessa pasta, o caminho do original.
+export function pairs(i) {
+  if (i.loose) return []; const at = new Map(i.files.map(e => [legal(e[0]).toLowerCase(), e])), pre = CONV + '/';
+  return i.files.filter(e => e[0].startsWith(pre)).map(e => [at.get(legal(e[0].slice(pre.length)).toLowerCase()), e]).filter(x => x[0]);
+}
 const AWAY = { rev: REVIEW, dup: DUPS };
 const SUB = /\.(srt|ass|ssa|sub|idx|vtt)$/i;
 const two = n => String(n).padStart(2, '0');
@@ -87,10 +94,12 @@ export function moves(items, cur, label, opt, all, ov = {}, extra = [], R = {}, 
     let p = cur(i);
     if (!p.s && !all) p = { ...p, s: 'skip' };
     const big = top(i.files), dest = label(p.d), name = folderName(i, p, opt, ov), season = seasons(i, p, opt, R, ov);
-    state.set(i.id, [i, p, dest, name]);
-    for (const e of i.files) {
-      const src = from(i, e), gone = p.s !== 'rev' && AWAY[ov[src]];
-      const [to, home] = gone ? [gone + '/' + legal(src), i.loose ? '' : gone + '/' + legal(i.id)] : wanted(i, p, e, dest, opt, big, name, season, R[src]);
+    state.set(i.id, [i, p, dest, name]); const mate = new Map(pairs(i).map(([a, b]) => [b, a])), row = new Map();
+    // o original vem antes, porque o convertido acompanha o lugar dele
+    for (const e of mate.size ? [...i.files].sort((a, b) => mate.has(a) - mate.has(b)) : i.files) {
+      const twin = row.get(mate.get(e)), src = from(i, e), gone = p.s !== 'rev' && AWAY[ov[src]];
+      const [to, home] = gone ? [gone + '/' + legal(src), i.loose ? '' : gone + '/' + legal(i.id)] : twin && p.s !== 'skip' && p.s !== 'rev' && !R[src] ? [`${twin[1]}/${CONV}/${twin[0].slice(twin[1].length + 1)}`, twin[1]] : wanted(i, p, e, dest, opt, big, name, season, R[src]);
+      if (!gone) row.set(e, [to, home]);
       want.push([src, to, e, i, false, home]);
       // quem já está no lugar certo fica com o nome, e a outra versão é que ganha a diferença
       if (to === src) used.set(low(to), e[2]);

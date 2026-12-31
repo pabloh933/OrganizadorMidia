@@ -2,10 +2,10 @@ import { VIDEO, barred, catOf, episodeOf, cleanName, fold, legal, safe, seasonDi
 import { CODEC } from './media.js';
 import { foreign } from './intro.js';
 import { buildCatalog, heir, piece, readFormats } from './scan.js';
-import { away, remap, sane, where, without } from './catalog.js';
+import { away, inner, remap, sane, where, without } from './catalog.js';
 import { lookup, login, tvdb, nap } from './online.js';
 import { study } from './gaps.js';
-import { moves, grow, sorted, from, branch, owner, folderName, alike, REVIEW, DUPS } from './tree.js';
+import { moves, grow, sorted, from, branch, owner, folderName, alike, pairs as mates, REVIEW, DUPS } from './tree.js';
 import { BASE } from './pattern.js';
 import * as standard from './standard.js';
 import { HIDE, erase, folder, relocate, joined, oops, stopped, why } from './disk.js';
@@ -731,7 +731,8 @@ function forget(paths, dirs) {
   const day = new Date().toLocaleDateString('sv-SE'), size = weigh();
   me.D = [...me.D, ...paths.map(p => [day, p, size.get(p) || 0])].slice(-5000); bank(paths.map(p => [p, size.get(p) || 0]));
   without(cat, paths, dirs); for (const p of paths) { delete me.F[p]; delete me.R[p]; delete me.N[p]; LIVE.delete(p); }
-  fresh();
+  // o que ficou pode pedir outro lugar, como um convertido que agora está sozinho
+  use(cat); news(); fresh();
 }
 // Refaz a tela depois que a pasta mudou. O que veio antes não dá mais para desfazer.
 function fresh() { hist = []; const y = scrollY; use(cat); for (const u of UNDO) $(u).disabled = true; keep(); store(); scrollTo(0, y); }
@@ -894,7 +895,7 @@ const solo = on => {
   document.body.classList.toggle('solo', on); $('tit').hidden = !on; if (on) for (const s of VIEWS) $(s).hidden = true;
 };
 page.setup({
-  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), olds: convert.count, reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
+  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), olds: convert.count, mates, reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
   opt: O, taken: i => taken([i]), F: () => me.F, R: () => me.R, extra: () => cat.extra || [], kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
   done, gauge: (L, i) => gauge(space(L), i && me.G[i.id]), weight: P => { const S = new Set(P); return I.reduce((a, i) => a + i.files.reduce((t, e) => t + (S.has(from(i, e)) ? e[1] : 0), 0), 0); }, out: L => space(L).out, later: LATER, vol, spare,
   onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
@@ -984,13 +985,20 @@ const copy = async (t, name) => { try { await navigator.clipboard.writeText(t); 
 hidden.setup({ cat: () => cat, E, tell, copy, task, redo: () => { use(cat); store(); } });
 backup.setup({ cat: () => cat, cur, E, vol, tell, task, reach, put, take, busy: () => busy, open: visit });
 convert.setup({
-  me, keep, gb: vol, say, tell, reach, begin, end, fresh, busy: () => busy, stopped: () => stop,
+  me, keep, cat: () => cat, gb: vol, say, tell, reach, begin, end, fresh, busy: () => busy, stopped: () => stop,
+  // o novo entra na lista ao lado do original. O de um vídeo solto ganha a pasta própria.
+  add: ({ i, e }, { at, mb: size_, subs }) => {
+    const row = r => [r, size_, 5, e[3], e[4], e[5] || '', Math.floor(Date.now() / 1000)], d = at.slice(0, at.lastIndexOf('/'));
+    if (!i.loose) { i.files.push(row(at.slice(i.id.length + 1))); inner(i.files); }
+    else { const { m, eq, hid, ...x } = i; cat.items.push({ ...x, id: d, r: base(d), loose: 0, files: [row(base(at))] }); }
+    if (cat.extra) cat.extra.push(...subs); if (!i.loose) digest(i); formats(); todo(); if (page.now() === i.id) page.draw(); keep(); store();
+  },
   // o novo fica com o nome e o lugar do original, que passa para os separados
   swap: ({ i, e, p }, kept, size_) => {
     (cat.held ||= []).push([kept, ...e.slice(1)]); e[1] = size_; e[2] = 5; LIVE.delete(p); if (cat.same) cat.same = cat.same.map(g => g.filter(q => q !== p)).filter(g => g.length > 1);
     digest(i); formats(); todo(); if (page.now() === i.id) page.draw(); keep(); store();
   },
-  both: (p, q) => { const old = (cat.held || []).find(h => h[0] === q); if (!$('ply').open && document.visibilityState === 'visible') player.show([card(p, size(p)), card(q, old)], { title: 'Compare: o novo em H.265 e o original', get: live, kill }); },
+  both: (p, q) => { const old = (cat.held || []).find(h => h[0] === q) || size(q); if (!$('ply').open && document.visibilityState === 'visible') player.show([card(p, size(p)), card(q, old)], { title: 'Compare: o novo em H.265 e o original', get: live, kill }); },
 });
 $('fmt').onclick = e => { const d = e.target.dataset; if (d.hv) convert.open([I[d.hv]], `de "${cur(I[d.hv]).n}"`); else if ('hvall' in d) convert.open(I, 'na pasta toda'); };
 notice.setup({ cat: () => cat, E, gb: vol, say, tell, copy, task, reach, begin, end, stopped: () => stop, saved: () => { I.forEach(digest); refresh(); store(); } });
