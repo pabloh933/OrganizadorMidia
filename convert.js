@@ -10,7 +10,8 @@ const $ = i => document.getElementById(i), num = n => n.toLocaleString('pt-BR'),
 let c = null, now = null; export const TMP = ' (convertendo).mkv', KEEP = .9;
 // só para os testes: o Chrome sem placa de vídeo não grava H.265
 const kind = () => KIND[new URLSearchParams(location.search).get('teste') === 'avc' && location.hostname === 'localhost' ? 'avc' : 'hevc'];
-export const setup = x => { c = x; };
+export const setup = x => { c = x; sane(); paint(); };
+const sane = () => { if (!LEVEL[c.me.hq]) c.me.hq = 'media'; if (!TELL[c.me.hw]) c.me.hw = 'new'; };
 // só os que ainda não têm um convertido ao lado
 const all = L => L.flatMap(i => { const had = new Set(pairs(i).map(x => x[0])); return i.files.filter(e => e[2] === 4 && !had.has(e)).map(e => ({ i, e, p: from(i, e) })); });
 // onde fica o convertido: em uma pasta dentro do título, ou, para vídeo solto, em uma pasta com o nome dele
@@ -28,7 +29,7 @@ export function duo(i, items) {
 const span = m => m < 1.5 ? '1 min' : m < 90 ? `${Math.round(m)} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} dias`;
 
 const TELL = { new: ['O original não muda de lugar nem é apagado.', 'Enquanto os dois existirem, a pasta ocupa mais. Depois de assistir, abra o título e clique em "Excluir originais convertidos".'], swap: [`O original vai para "${REVIEW}", na pasta principal, e não é apagado.`, 'O espaço só é liberado quando você excluir os originais, em Duplicatas, "Já separadas no servidor".'] };
-const paint = () => { for (const b of document.querySelectorAll('#hvd [data-q]')) b.setAttribute('aria-pressed', b.dataset.q === c.me.hq); for (const b of document.querySelectorAll('#hvd [data-hw]')) b.setAttribute('aria-pressed', b.dataset.hw === c.me.hw); $('hvw').innerHTML = TELL[c.me.hw].map(t => `<li>${t}</li>`).join(''); };
+const paint = () => { for (const b of document.querySelectorAll('[data-q]')) b.setAttribute('aria-pressed', b.dataset.q === c.me.hq); for (const b of document.querySelectorAll('[data-hw]')) b.setAttribute('aria-pressed', b.dataset.hw === c.me.hw); $('hvw').innerHTML = TELL[c.me.hw].map(t => `<li>${t}</li>`).join(''); };
 export async function open(L, where, only) {
   if (c.busy()) { c.tell('Espere terminar, ou clique em Parar.'); return; }
   const R = all(L).filter(x => !only || only.has(x.p)), M = R.filter(x => /\.mkv$/i.test(x.p)), other = R.length - M.length, K = c.me.K ||= {}, X = M.filter(x => K[x.p] !== x.e[1]), vain = M.length - X.length;
@@ -36,13 +37,13 @@ export async function open(L, where, only) {
   if (!await able(kind())) { c.tell('Este navegador ou esta placa de vídeo não grava H.265. Use o Chrome em um computador com placa que grave H.265.'); return; }
   // primeiro os que mais têm a ganhar
   X.sort((a, b) => rate(b) - rate(a) || a.p.localeCompare(b.p, 'pt', { numeric: true })); if (L.length === 1) X.sort((a, b) => a.p.localeCompare(b.p, 'pt', { numeric: true }));
-  now = { X }; c.me.hq ||= 'media'; if (!LEVEL[c.me.hq]) c.me.hq = 'media'; if (!TELL[c.me.hw]) c.me.hw = 'new'; paint();
+  now = { X }; sane(); paint();
   $('hvp').textContent = `${vids(X.length)} ${where}, ${c.gb(weight(X))}. A placa de vídeo leva mais ou menos ${span(long(X) / 8)}.`;
   $('hvo').hidden = !(other || vain); $('hvo').textContent = [other ? `${vids(other)} em MP4 ${other === 1 ? 'fica' : 'ficam'} de fora: por enquanto, só MKV.` : '', vain ? `${vids(vain)} já ${vain === 1 ? 'tentado' : 'tentados'} antes, sem ganho, também ${vain === 1 ? 'fica' : 'ficam'} de fora.` : ''].filter(Boolean).join(' ');
   $('hv1').hidden = X.length < 2; $('hvy').textContent = X.length === 1 ? 'Converter' : `Converter ${num(X.length)}`; $('hvd').showModal(); $('hvn').focus();
 }
 $('hvn').onclick = () => $('hvd').close();
-$('hvd').onclick = e => { const d = e.target.closest('[data-q],[data-hw]')?.dataset; if (!d) return; if (d.q) c.me.hq = d.q; else c.me.hw = d.hw; c.keep(); paint(); };
+$('hvd').onclick = $('ajc').onclick = e => { const d = e.target.closest('[data-q],[data-hw]')?.dataset; if (!d) return; if (d.q) c.me.hq = d.q; else c.me.hw = d.hw; c.keep(); paint(); };
 $('hv1').onclick = () => { $('hvd').close(); go(now.X.slice(0, 1)); };
 $('hvy').onclick = () => { $('hvd').close(); go(now.X); };
 

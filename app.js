@@ -395,9 +395,9 @@ async function online(force) {
   await Promise.all([go(need.filter(i => i.c === 'F'), 250), go(need.filter(i => i.c !== 'F'), 1100)]);
   if (me2 !== netRun) return;
   await store(); refresh();
-  if (had && !tvdb.token) { srcT(); keep(); tell('O TheTVDB pediu para conectar de novo. Em Organizar, abra "Capas e episódios: fontes".'); return; }
+  if (had && !tvdb.token) { srcT(); keep(); tell('O TheTVDB pediu para conectar de novo. Abra os Ajustes, na engrenagem, e depois "Capas e episódios: fontes".'); return; }
   const no = I.filter(i => !me.V[i.id]).length;
-  if (!busy && Date.now() > hold) say(bad ? `${bad} títulos não responderam. Para buscar de novo, abra "Capas e episódios: fontes", em Organizar.` : no ? `Capas prontas. ${no} títulos ficaram sem capa: clique no quadrado para buscar com outro nome.` : '');
+  if (!busy && Date.now() > hold) say(bad ? `${bad} títulos não responderam. Para buscar de novo, abra "Capas e episódios: fontes", nos Ajustes.` : no ? `Capas prontas. ${no} títulos ficaram sem capa: clique no quadrado para buscar com outro nome.` : '');
 }
 const srcT = () => { $('srct').textContent = tvdb.token ? 'Capas: TheTVDB conectado' : 'Capas e episódios: fontes'; };
 $('tvf').onsubmit = async e => {
@@ -417,12 +417,14 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- controles ---------- */
-const now = () => document.querySelector('#tabs [aria-pressed=true]').dataset.v;
-const VIEWS = ['org', 'pad', 'pas', 'dup', 'lim', 'bak', 'gap', 'fmt', 'fim'];
-const tab = v => { page.leave(true); document.body.classList.toggle('noshelf', v !== 'org'); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); backup.draw(); if (v === 'fim') todo(0); if (v === 'pad') standard.draw(); };
+let at_ = 'org'; const now = () => at_;
+const VIEWS = ['org', 'aju', 'pad', 'pas', 'dup', 'lim', 'bak', 'gap', 'fmt', 'fim'];
+const tab = v => { at_ = v; page.leave(true); document.body.classList.toggle('noshelf', v !== 'org'); document.querySelectorAll('aside [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); backup.draw(); if (v === 'fim') todo(0); if (v === 'pad') standard.draw(); };
 // Abre uma aba sempre do começo: Organizar mostra a estante, e as outras já mostram o conteúdo delas. No celular o menu fica em cima, então a página desce até ele acabar.
 const visit = v => { page.leave(true); outside(true); tab(v); if (cat) document.querySelector('.col').scrollIntoView(); };
-$('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) visit(b.dataset.v); };
+document.querySelector('aside').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) visit(b.dataset.v); });
+$('ver').onclick = () => { if (!cat) return; visit('aju'); $('vers').scrollIntoView(); };
+$('aju').addEventListener('click', e => { const d = e.target.dataset; if (d.v) visit(d.v); else if ('usb' in d) monitor.open(); });
 $('st').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; $('q').value = $('fc').value = $('ff').value = ''; $('fs').value = b.dataset.f; lim = 50; tab('org'); list(); };
 $('shelf').onclick = e => { const k = e.target.closest('[data-cat]')?.dataset.cat; if (k) { enter(k); return; } page.open(I[e.target.dataset.k]); };
 for (const x of ['q', 'fc', 'ff', 'fs']) $(x).oninput = () => { lim = 50; list(); };
@@ -796,8 +798,8 @@ async function reveal(p) {
   const root = cat.root, in_ = catOf(root) && p.startsWith(root + '/') ? p.slice(root.length + 1) : p, d = in_.slice(0, in_.lastIndexOf('/')), at = me.at || '';
   // no Windows nenhum site pode abrir o Explorador, então o caminho vai copiado
   if (WIN) {
-    const own = /^smb:\/\//i.test(at) ? '\\\\' + at.slice(6) : at; $('fin').open ||= !own;
-    if (!own) { $('fin').scrollIntoView({ block: 'center' }); tell('Escreva o endereço da pasta como aparece no Explorador de Arquivos, e "Abrir na pasta" passa a copiar o caminho certo.'); return; }
+    const own = /^smb:\/\//i.test(at) ? '\\\\' + at.slice(6) : at;
+    if (!own) { visit('aju'); $('fin').open = true; $('fin').scrollIntoView({ block: 'center' }); tell('Escreva o endereço da pasta como aparece no Explorador de Arquivos, e "Abrir na pasta" passa a copiar o caminho certo.'); return; }
     const path = (own + (d ? '/' + d : '')).replace(/[/\\]+$/, '').replaceAll('/', '\\'); let ok = true; try { await navigator.clipboard.writeText(path); } catch { ok = false; }
     tell(ok ? 'Caminho copiado. No Explorador de Arquivos, tecle Ctrl + L, cole e tecle Enter.' : `No Explorador de Arquivos, tecle Ctrl + L e digite ${path}`); return;
   }
@@ -805,7 +807,7 @@ async function reveal(p) {
   let copied = true; try { await navigator.clipboard.writeText(local); } catch { copied = false; }
   const how = copied ? 'o caminho já está copiado: no Finder, tecle Shift + Command + G e cole.' : `no Finder, tecle Shift + Command + G e digite ${local}`;
   if (/^(smb|afp|nfs):\/\//i.test(at)) { const a = document.createElement('a'); a.href = at + (d ? '/' + d.split('/').map(encodeURIComponent).join('/') : ''); a.click(); tell('Abrindo no Finder. Se não abrir, ' + how); }
-  else { tell(how[0].toUpperCase() + how.slice(1) + ' Para abrir com um clique, preencha o endereço em "Abrir na pasta".'); $('fin').open = true; }
+  else { tell(how[0].toUpperCase() + how.slice(1) + ' Para abrir com um clique, preencha o endereço em "Abrir na pasta", nos Ajustes.'); $('fin').open = true; }
 }
 
 /* ---------- criar pasta para vídeo solto ---------- */
@@ -1018,7 +1020,7 @@ $('twy').onclick = async () => {
   try { sessionStorage.setItem(KEY, '1'); } catch { /* segue sem lembrar */ } location.reload();
 };
 srcT();
-$('ver').textContent = `· versão ${new URL(import.meta.url).searchParams.get('v') || 'de teste'}`;
+$('ver').textContent = `versão ${new URL(import.meta.url).searchParams.get('v') || 'de teste'}`;
 let steal = null; try { steal = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch { /* sem memória da aba */ }
 if (!await lock(steal)) block();
 else {

@@ -226,7 +226,7 @@ $('bgo').onclick = () => work(async (say, live) => {
   const n = words.filter(x => x.pt && !was.has(x)); n.forEach(x => { x.on = true; }); const left = words.filter(x => !x.pt).length;
   say(err.length ? `${err.join(' e ')} não respondeu. Tente de novo.` : `${n.length ? `Achei ${n.length} ${n.length === 1 ? 'título oficial' : 'títulos oficiais'}.` : 'Não achei títulos oficiais para estes.'}${left ? ` Faltam ${left}.${tvdbHint()}` : ''} Confira antes de usar.`);
 });
-const tvdbHint = () => c.me.tv ? '' : ' Com o TheTVDB conectado, em Organizar, "Capas e episódios: fontes", pode achar mais.';
+const tvdbHint = () => c.me.tv ? '' : ' Com o TheTVDB conectado, nos Ajustes, pode achar mais.';
 $('bau').onclick = () => work(async (say, live) => {
   const L = words.filter(x => !x.pt);
   try { await translate(L, say); if (!live()) return; L.forEach(x => { x.on = true; }); say('Tradução feita pelo navegador, ao pé da letra. Não é o título oficial, então confira.'); }

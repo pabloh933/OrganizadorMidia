@@ -31,6 +31,7 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Converte vídeos MKV de H.264 para H.265 na placa de vídeo, sem mexer em áudios, legendas e capítulos. O convertido vai para uma pasta nova dentro do título, ou para o lugar do original, que nunca é apagado sozinho.
 - Mostra o uso da placa de vídeo, do processador e da memória, com um medidor opcional para Windows.
 - Busca capas e listas oficiais de episódios pelo título.
+- Ajustes na engrenagem, no rodapé da lateral, com a lista de versões.
 
 ## Como usar
 
