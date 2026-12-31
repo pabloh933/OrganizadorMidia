@@ -4,6 +4,8 @@ import { SKIP } from './scan.js';
 import { sample } from './media.js';
 
 const key = n => n.normalize('NFC').replace(/[\uE000-\uF8FF?]/g, '?');
+// arquivos que o sistema cria sozinho e que podem sair junto com a pasta
+const TRASH = /^(\.ds_store|thumbs\.db|desktop\.ini|\._.*)$/i;
 const stopped = e => e?.name === 'NotAllowedError' || e?.name === 'NoModificationAllowedError' || e?.name === 'SecurityError';
 
 // Acha a entrada pelo nome. Nomes com acento ou sinais podem estar gravados de outra forma no servidor.
@@ -15,7 +17,7 @@ async function child(dir, name, kind) {
 }
 
 export function folder(root) {
-  const cut = catOf(root.name) ? root.name.normalize('NFC') + '/' : '', memo = new Map([['', root]]);
+  const hidden = new Set(), cut = catOf(root.name) ? root.name.normalize('NFC') + '/' : '', memo = new Map([['', root]]);
   const rel = p => cut && p.startsWith(cut) ? p.slice(cut.length) : p;
   async function dir(path) {
     if (memo.has(path)) return memo.get(path);
@@ -33,17 +35,21 @@ export function folder(root) {
   }
   const same = async (p, mb) => { const f = await file(p); return !!f && Math.round((await f.h.getFile()).size / 1e6) === mb; };
 
-  // Remove a pasta se nela só restarem arquivos ocultos do sistema.
+  // Remove a pasta só se ela estiver vazia de verdade. O Chrome esconde do site arquivos com certos nomes (com ? ou espaço no fim),
+  // então nunca se apaga uma pasta com o que houver dentro: sem recursive, o sistema recusa se restar qualquer arquivo.
   async function prune(p) {
     const r = rel(p); if (!r) return false;
     const [d, n] = split(p), up = await dir(d), c = up && await child(up, n, 'directory');
     if (!c) return false;
-    for await (const [x, h] of c[1].entries()) if (!SKIP.test(x) && !x.startsWith('._')) { if (h.kind === 'file' || !await prune(p + '/' + x)) return false; }
-    await up.removeEntry(c[0], { recursive: true });
+    const L = [], trash = [];
+    for await (const e of c[1].entries()) L.push(e);
+    for (const [x, h] of L) { if (h.kind === 'file') { if (!TRASH.test(x)) return false; trash.push(x); } else if (SKIP.test(x) || !await prune(p + '/' + x)) return false; }
+    for (const x of trash) await c[1].removeEntry(x);
+    try { await up.removeEntry(c[0]); } catch (e) { if (stopped(e)) throw e; hidden.add(p); return false; }
     for (const k of [...memo.keys()]) if (k === r || k.startsWith(r + '/')) memo.delete(k);
     return true;
   }
-  return { file, same, prune, make };
+  return { file, same, prune, make, hidden };
 }
 
 // jobs: {p, mb, keep}. mb < 0 dispensa a conferência de tamanho. keep são as cópias que devem continuar existindo.
