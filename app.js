@@ -1101,8 +1101,8 @@ const JOB = {
     if (cat.extra) cat.extra.push(...subs); if (!i.loose) digest(i); formats(); todo(); if (page.now() === i.id) page.draw(); keep(); store();
   },
   // o novo fica com o nome e o lugar do original, que passa para os separados
-  swap: ({ i, e, p }, kept, size_, min, j) => {
-    (me.J ||= {})[kept] = { to: p, k: min === undefined ? 'hevc' : 'intro', j };
+  swap: ({ i, e, p }, kept, size_, min, j, s) => {
+    (me.J ||= {})[kept] = { to: p, k: min === undefined ? 'hevc' : 'intro', j, ...(s ? { s } : {}) };
     (cat.held ||= []).push([kept, ...e.slice(1)]); e[1] = size_; if (min === undefined) e[2] = 5; else e[4] = min; LIVE.delete(p); if (cat.same) cat.same = cat.same.map(g => g.filter(q => q !== p)).filter(g => g.length > 1);
     digest(i); formats(); todo(); if (page.now() === i.id) page.draw(); keep(); store();
   },

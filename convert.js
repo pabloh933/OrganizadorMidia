@@ -31,7 +31,7 @@ function stored(i) {
     if (link ? !within(link.to, i.id) : !within(rel, legal(i.id)) && !(rel.split('/')[0] === i.id.split('/')[0] && name(rel) === mine)) continue;
     at ||= new Map(i.files.filter(e => !e[0].startsWith(CONV + '/')).map(e => [from(i, e), e])); let p = link ? link.to : [...at.keys()].find(q => legal(q) === rel);
     if (!link && !p && !i.loose) { const q = episodeOf(rel.split('/').slice(2).join('/')), S = q ? [...at].filter(([, e]) => { const z = episodeOf(e[0]); return z && (!e[4] || !h[4] || Math.abs(h[4] - e[4]) <= 8) && z.s === q.s && z.e.join() === q.e.join() && (z.l || '') === (q.l || ''); }) : []; if (S.length === 1) p = S[0][0]; }
-    const e = at.get(p); if (e) out.push([{ p: h[0], e: h, held: true }, { p, e, k: link?.k || (h[2] === 4 && e[2] === 5 ? 'hevc' : e[4] < h[4] ? 'intro' : 'novo'), start: link?.k === 'intro' ? Math.max(0, (link.j || 0) - 4) : undefined }]);
+    const e = at.get(p); if (e) out.push([{ p: h[0], e: h, held: true }, { p, e, cut: link?.s, k: link?.k || (h[2] === 4 && e[2] === 5 ? 'hevc' : e[4] < h[4] ? 'intro' : 'novo'), start: link?.k === 'intro' ? Math.max(0, (link.j || 0) - 4) : undefined }]);
   }
   return out;
 }
@@ -97,8 +97,9 @@ async function beside(root, F, x, on) {
 // Um vídeo no lugar do original: grava ao lado, confere, separa o original e só então põe o novo no lugar dele.
 export async function trade(root, F, x, tail, maker) {
   const { p, e } = x, [f, file] = await source(F, x);
-  const name = base(p).replace(/\.mkv$/i, '') + tail, tmp = dirOf(p) ? dirOf(p) + '/' + name : name, d = f.up, out = REVIEW + '/' + legal(p);
-  if (await F.file(out)) throw oops(`já existe um arquivo com esse nome em "${REVIEW}"`);
+  const name = base(p).replace(/\.mkv$/i, '') + tail, tmp = dirOf(p) ? dirOf(p) + '/' + name : name, d = f.up; let out = REVIEW + '/' + legal(p);
+  // já há um guardado com esse nome, de um corte anterior: os dois ficam
+  for (let k = 2; await F.file(out); k++) { if (k > 20) throw oops(`já existe um arquivo com esse nome em "${REVIEW}"`); out = `${REVIEW}/${legal(p).replace(VIDEO, '')} (${k})${p.match(VIDEO)[0]}`; }
   const drop = () => d.removeEntry(name).then(() => c.note(), e => { if (e.name === 'NotFoundError') c.note(); }); await drop(); c.note({ p, out, tmp, mb: e[1] });
   let r = null; try { r = await maker(file, await d.getFileHandle(name, { create: true })); } catch (err) { await drop(); throw err; }
   const mb = r.mb, a = await relocate(root, [{ from: p, to: out, mb: e[1] }]);

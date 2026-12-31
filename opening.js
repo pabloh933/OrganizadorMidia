@@ -69,11 +69,17 @@ async function prints(x, on, live) {
 }
 const file = async x => { if (x.f) return x.f; const f = await c.live(x.src); if (!f) throw Error('sem acesso'); return x.f = f; };
 const ready = async x => { x.m ||= await split.open(await file(x)); };
-// o fim cola no quadro-chave mais perto, que costuma ser a troca de cena
+// Sem converter, o vídeo só recomeça em um quadro-chave. O fim cola no que estiver perto, e nunca volta tanto que o trecho continue no vídeo.
+// sure: marcado à mão. x.nx é o próximo ponto possível, quando ainda sobra um pedaço.
+const LEAST = 1;
 function set(x, a, b, sure) {
-  const near = x.m.keys.filter(k => Math.abs(k - b) <= 1.1).sort((p, q) => Math.abs(p - b) - Math.abs(q - b))[0];
-  x.a = !sure && a < 2.5 || a < .3 ? 0 : a; x.b = sure ? b : near ?? b; x.left = Math.max(0, x.b - split.startOf(x.m, x.b)); if (x.left < .15) x.left = 0;
-  const gain = x.b - x.a - x.left; x.note = x.left > 1.5 ? `sobram ${x.left.toFixed(1).replace('.', ',')} s da intro` : ''; x.on = gain >= 1.5; if (!x.on) x.note = 'não dá para tirar esse trecho sem converter';
+  const K = x.m.keys, near = K.filter(k => sure ? k - b >= -.15 && k - b <= 1.1 : Math.abs(k - b) <= 1.1).sort((p, q) => Math.abs(p - b) - Math.abs(q - b))[0], next = K.find(k => k > b + .02);
+  x.a = !sure && a < 2.5 || a < .3 ? 0 : a; let end = near ?? b; x.more = 0;
+  // recomeçar no ponto anterior não tiraria nada: vai para o próximo, se não estiver longe
+  if (near === undefined && split.startOf(x.m, end) - x.a < LEAST && next !== undefined && next - b <= 5) end = next;
+  x.more = Math.max(0, end - b); x.b = end; x.left = Math.max(0, end - split.startOf(x.m, end)); if (x.left < .15) x.left = 0; x.nx = x.left ? next : 0;
+  const gain = x.b - x.a - x.left; x.ok = gain >= LEAST; x.on = x.ok;
+  x.note = !x.ok ? 'não dá para tirar esse trecho sem converter' : x.left > 1.5 ? `sobram ${x.left.toFixed(1).replace('.', ',')} s da intro` : x.more > 1.2 ? `sai ${x.more.toFixed(1).replace('.', ',')} s a mais do que o marcado` : '';
 }
 async function shots(x) {
   const v = await viewer(x).catch(() => null); if (!v) return; x.pics = [];
@@ -91,7 +97,7 @@ export function start(i, only, first) {
 }
 function paint() {
   const { E } = c, n = rows.filter(x => x.on).length, sum = rows.filter(x => x.on).reduce((a, x) => a + x.b - x.a - x.left, 0);
-  $('ol').innerHTML = rows.slice(0, all_ ? 9999 : 40).map((x, k) => `<div class="kw${k === open_ ? ' now' : ''}" data-n="${k}"><input type="checkbox" class="ckp" ${x.on ? 'checked' : ''} ${x.b ? '' : 'disabled'} aria-label="Tirar a intro de ${E(base(x.src))}"><div class="kn"><b>${E(base(x.src))}</b><small>${x.b ? `Sai de ${clock(x.a)} até ${clock(x.b)}, ${Math.round(x.b - x.a)} s` : ''}${x.note ? `${x.b ? '. ' : ''}<em>${E(x.note)}</em>` : ''}</small></div>${x.pics.length ? `<div class="op3">${['Começa a sair', 'Último que sai', 'O vídeo segue'].map((t, z) => `<figure>${x.pics[z] ? `<img alt="" src="${x.pics[z]}">` : ''}<figcaption>${t}</figcaption></figure>`).join('')}</div>` : ''}<button data-edit>${k === open_ ? 'Fechar' : 'Ajustar'}</button></div>`).join('') + (!all_ && rows.length > 40 ? `<button class="more" data-more>Mostrar os ${rows.length}</button>` : '');
+  $('ol').innerHTML = rows.slice(0, all_ ? 9999 : 40).map((x, k) => `<div class="kw${k === open_ ? ' now' : ''}" data-n="${k}"><input type="checkbox" class="ckp" ${x.on ? 'checked' : ''} ${x.b && x.ok ? '' : 'disabled'} aria-label="Tirar a intro de ${E(base(x.src))}"><div class="kn"><b>${E(base(x.src))}</b><small>${x.b ? `Sai de ${clock(x.a)} até ${clock(x.b)}, ${Math.round(x.b - x.a)} s` : ''}${x.note ? `${x.b ? '. ' : ''}<em>${E(x.note)}</em>` : ''}</small></div>${x.pics.length ? `<div class="op3">${['Começa a sair', 'Último que sai', 'O vídeo segue'].map((t, z) => `<figure>${x.pics[z] ? `<img alt="" src="${x.pics[z]}">` : ''}<figcaption>${t}</figcaption></figure>`).join('')}</div>` : ''}<button data-edit>${k === open_ ? 'Fechar' : 'Ajustar'}</button></div>`).join('') + (!all_ && rows.length > 40 ? `<button class="more" data-more>Mostrar os ${rows.length}</button>` : '');
   $('ook').disabled = !n; $('ook').textContent = n ? `Tirar de ${vids(n)}` : 'Tirar a intro'; $('osum').textContent = n ? `São ${Math.round(sum / 60) || '<1'} min a menos no total.`.replace('<1', 'menos de 1') : '';
 }
 const work = async f => { const me = ++turn, live = () => me === turn && $('opn').open, say = t => { if (live()) $('om').textContent = t; }; $('ogo').disabled = $('ook').disabled = true; $('ost').hidden = false; try { await f(say, live); } catch (e) { console.error(e); say(e.message === 'sem acesso' ? 'Sem acesso à pasta. Clique em "Reler a pasta" e libere.' : 'Algo deu errado ao ler os vídeos.'); } finally { if (me === turn) { $('ogo').disabled = false; $('ost').hidden = true; } if ($('opn').open) paint(); } };
@@ -129,8 +135,8 @@ async function edit(k) {
   $('oed').scrollIntoView({ block: 'nearest' });
 }
 function tell() {
-  const x = rows[open_]; if (!x?.m) return; $('oa').textContent = `Intro começa aqui${x.a !== undefined ? `: ${clock(x.a)}` : ''}`; $('ob').textContent = `Intro termina aqui${x.b ? `: ${clock(x.b)}` : ''}`; $('osee').hidden = !x.b; $('oall').hidden = !x.b || rows.length < 2;
-  $('oi').textContent = !x.b ? 'Se a intro está logo no começo, basta marcar onde ela termina.' : x.left ? `O vídeo recomeça ${x.left.toFixed(1).replace('.', ',')} s antes do fim marcado, em ${clock(x.b - x.left)}: é o ponto mais próximo que dá para recomeçar sem converter.` : 'O vídeo recomeça exatamente no fim marcado.';
+  const x = rows[open_]; if (!x?.m) return; $('oa').textContent = `Intro começa aqui${x.a !== undefined ? `: ${clock(x.a)}` : ''}`; $('ob').textContent = `Intro termina aqui${x.b ? `: ${clock(x.b)}` : ''}`; $('osee').hidden = !x.b || !x.ok; $('omo').hidden = !x.nx; if (x.nx) $('omo').textContent = `Tirar até ${clock(x.nx)}, sem sobra`; $('oall').hidden = !x.b || rows.length < 2;
+  $('oi').textContent = !x.b ? 'Se a intro está logo no começo, basta marcar onde ela termina.' : !x.ok ? `Não dá para tirar só esse trecho sem converter: antes do fim marcado, o vídeo só pode recomeçar em ${clock(x.b - x.left)}.${x.nx ? ` O próximo ponto é ${clock(x.nx)}.` : ''}` : x.more > .15 ? `O corte vai até ${clock(x.b)}, ${x.more.toFixed(1).replace('.', ',')} s depois do que você marcou: é o ponto mais próximo em que o vídeo pode recomeçar. Clique em "Ver como fica" para conferir.` : x.left ? `O vídeo recomeça ${x.left.toFixed(1).replace('.', ',')} s antes do fim marcado, em ${clock(x.b - x.left)}: é o ponto mais próximo que dá para recomeçar sem converter.` : 'O vídeo recomeça exatamente no fim marcado.';
 }
 v.ontimeupdate = () => { $('ok_').textContent = clock(v.currentTime); const x = rows[open_]; if (jump && x?.b && v.currentTime >= x.a && v.currentTime < x.b - x.left - .1) { v.currentTime = x.b - x.left; jump = false; } };
 $('oed').onclick = async e => {
@@ -138,6 +144,7 @@ $('oed').onclick = async e => {
   if (t.dataset.by) { jump = false; v.pause(); v.currentTime = Math.max(0, at + +t.dataset.by); return; }
   if (t.id === 'oa') { v.pause(); x.a = at; if (x.b && x.b > at) set(x, at, x.b, true); else { x.b = 0; x.on = false; x.pics = []; } }
   else if (t.id === 'ob') { v.pause(); if (at <= (x.a || 0) + 1) { $('oi').textContent = 'O fim precisa ficar depois do começo.'; return; } set(x, x.a || 0, at, true); }
+  else if (t.id === 'omo') { v.pause(); set(x, x.a, x.nx, true); }
   else if (t.id === 'osee') { jump = true; v.currentTime = Math.max(0, x.a - 4); v.play().catch(() => {}); return; }
   else if (t.id === 'oall') { spread(x); return; } else return;
   tell(); paint(); if (x.b) { await shots(x); paint(); }
@@ -154,7 +161,8 @@ $('ook').onclick = () => { const L = rows.filter(x => x.on && x.b); $('opn').clo
 
 // Grava o vídeo sem o trecho e confere, inclusive a imagem logo depois da emenda.
 export async function make(x, f, h, on, stop) {
-  const m = await split.open(f), p = await split.without(m, x.a, x.b), over = await split.last(m), w = await h.createWritable();
+  const m = await split.open(f), p = await split.without(m, x.a, x.b), over = await split.last(m);
+  if (m.seconds - p.seconds < LEAST - .1) throw Object.assign(Error('o corte não tiraria nada: marque o fim um pouco depois'), { mkv: true }); const w = await h.createWritable();
   try { await split.save(p, w, k => on(k * .97), stop); await w.close(); } catch (e) { await w.abort().catch(() => {}); throw e; }
   const g = await h.getFile(), wrong = t => Object.assign(Error(t), { mkv: true }); if (g.size !== p.size) throw wrong('o vídeo gravado ficou incompleto');
   const q = await split.open(g); if (Math.abs(q.seconds - p.seconds) > 1 || Math.abs(await split.last(q) - (p.joint === null ? p.seconds : p.joint + over - p.next)) > 12) throw wrong('o vídeo gravado não confere');
@@ -162,7 +170,7 @@ export async function make(x, f, h, on, stop) {
     const one = async (s, t) => { const v = await viewer({ f: s, src: '' }).catch(() => null), z = v && await v.small.getCanvas(t); if (!z) return null; const k = new OffscreenCanvas(W, H).getContext('2d'); k.drawImage(z.canvas, 0, 0, W, H); return [...k.getImageData(0, 0, W, H).data]; };
     for (const t of [.5, 5]) { if (p.next + t > over - 1) break; const A = await one(f, p.next + t), B = await one(g, p.joint + t); if (!A) break; if (!B || A.reduce((s, y, k) => s + Math.abs(y - B[k]), 0) / A.length > 12) throw wrong('a imagem depois da emenda não confere'); }
   }
-  on(1); return { mb: Math.round(g.size / 1e6), min: Math.round(p.seconds / 60), joint: p.joint };
+  on(1); return { mb: Math.round(g.size / 1e6), min: Math.round(p.seconds / 60), joint: p.joint, cut: Math.round((m.seconds - p.seconds) * 10) / 10 };
 }
 
 async function go(i, L) {
@@ -173,7 +181,7 @@ async function go(i, L) {
       const x = L[k], on = p => c.say(`Tirando a intro: ${k + 1} de ${L.length}, ${base(x.src)}, ${Math.round(p * 100)}%. Deixe esta aba aberta.`, (k + p) / L.length, true); on(0);
       try {
         const r = await trade(root, F, { p: x.src, e: x.e }, ' (sem intro).tmp.mkv', (f, h) => make(x, f, h, on, c.stopped));
-        n++; row = 0; cut += x.b - x.a - x.left; c.swap({ i, e: x.e, p: x.src }, r.kept, r.mb, r.min, r.joint || 0); last = [x.src, r.kept];
+        n++; row = 0; cut += r.cut; c.swap({ i, e: x.e, p: x.src }, r.kept, r.mb, r.min, r.joint || 0, r.cut); last = [x.src, r.kept];
       } catch (e) {
         if (e.message === 'parado') break; if (!e.mkv && !e.said) console.error(e); bad.push(e.mkv ? e.message : why(e)); denied ||= stopped(e); doubt ||= !!e.doubt || c.half(); if (e.name === 'QuotaExceededError' || ++row >= (stopped(e) ? 2 : 4)) break;
       }
@@ -181,5 +189,5 @@ async function go(i, L) {
   } finally { dark(); c.end(doubt); }
   if (n) c.fresh(); const left = L.length - n - bad.length;
   if (n === 1) c.both(...last);
-  c.tell((n ? `Intro tirada de ${vids(n)}${cut > 90 ? `, ${Math.round(cut / 60)} min no total` : ''}. ${n === 1 ? 'O original está' : 'Os originais estão'} em "Para revisar". Compare na página do título, em "Para comparar", e escolha qual fica. ` : 'Nenhum vídeo mudou. ') + (bad.length ? `${vids(bad.length)} não ${bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(bad)].join('; ')}. ` : '') + (left > 0 ? `Faltaram ${left}. ` : '') + (denied ? 'Confira se o seu usuário pode gravar nessa pasta de rede.' : ''));
+  c.tell((n ? `Intro tirada de ${vids(n)}${cut > 90 ? `, ${Math.round(cut / 60)} min no total` : `, ${Math.round(cut)} s a menos`}. ${n === 1 ? 'O original está' : 'Os originais estão'} em "Para revisar". Compare na página do título, em "Para comparar", e escolha qual fica. ` : 'Nenhum vídeo mudou. ') + (bad.length ? `${vids(bad.length)} não ${bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(bad)].join('; ')}. ` : '') + (left > 0 ? `Faltaram ${left}. ` : '') + (denied ? 'Confira se o seu usuário pode gravar nessa pasta de rede.' : ''));
 }
