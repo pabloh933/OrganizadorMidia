@@ -80,7 +80,7 @@ A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe 
 | `app.js` | telas e escolhas |
 | `tests/` | testes das mudanças na pasta, com um servidor simulado que falha de propósito |
 
-Não há etapa de build. Para testar localmente: `python3 -m http.server`. Depois de mexer em `disk.js` ou `catalog.js`, rode `node tests/pasta.mjs`. Ao publicar uma mudança, aumente o número `v=` em `index.html`, para o navegador não usar arquivos antigos.
+Não há etapa de build. Para testar localmente: `python3 -m http.server`. Depois de mexer em `disk.js` ou `catalog.js`, rode `node tests/casos.mjs` e `node tests/pasta.mjs`. Ao publicar uma mudança, aumente o número `v=` em `index.html`, para o navegador não usar arquivos antigos.
 
 ## Fontes
 

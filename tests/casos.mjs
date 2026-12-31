@@ -1,0 +1,91 @@
+// Casos que já deram problema ou que não podem dar. Uso: node tests/casos.mjs
+import assert from 'node:assert/strict';
+import { disk } from './servidor.mjs';
+import { erase, relocate } from '../disk.js';
+import { recount, remap, sane } from '../catalog.js';
+import { barred, cleanName, epTitle, legal } from '../names.js';
+import { moves, alike } from '../tree.js';
+import { buildCatalog } from '../scan.js';
+import { study } from '../gaps.js';
+import { BASE } from '../pattern.js';
+
+const v = t => new Blob([t]), job = (from, to) => ({ from, to, mb: 0 }), T = [], test = (n, f) => T.push([n, f]);
+const text = async (S, p) => { let d = S.node; for (const s of p.split('/')) d = d.ch.get(s.toLowerCase()); return d.data.text(); };
+const cat = files => { const c = { v: 1, root: 'midia', cats: {}, items: [], extra: [], held: [], gaps: [], empty: [], same: [] }; for (const [id, k, L, n] of files) c.items.push({ id, top: id.split('/')[0], c: k, r: id.split('/').pop(), n: n || cleanName(id.split('/').pop()), d: k, loose: 0, j: 0, x: 0, files: L.map(e => [e, 500, 5, 1080, 22]) }); return c; };
+const opt = { season: 'Temporada', ren: true, dir: true, sea: true, fmt: 'H265', k4: false, tpl: { ...BASE } }, cur = i => ({ s: 'ok', n: i.n, d: i.d }), label = c => ({ F: 'Filmes', S: 'Series', D: 'Desenhos' })[c];
+const plan = c => moves(c.items, cur, label, opt, true, {}, c.extra).map(m => [m[0], m[1]]);
+
+test('pasta com vídeo que o Chrome esconde nunca sai', async () => {
+  const S = disk({ 'Desenhos/Show/1/a.mkv': v('a'), 'Desenhos/Show/1/Quem é?.mkv': v('b') });
+  const r = await relocate(S.root, [job('Desenhos/Show/1/a.mkv', 'Desenhos/Show Novo/Temporada 01/a.mkv')]);
+  assert.deepEqual(S.list(), ['Desenhos/Show Novo/Temporada 01/a.mkv', 'Desenhos/Show/1/Quem é?.mkv']); assert.deepEqual(r.hidden, ['Desenhos/Show/1']);
+  const E = await erase(S.root, [{ p: 'Desenhos/Show Novo/Temporada 01/a.mkv', mb: 0 }]); assert.deepEqual(E.dirs, ['Desenhos/Show Novo/Temporada 01', 'Desenhos/Show Novo']); assert.deepEqual(S.list(), ['Desenhos/Show/1/Quem é?.mkv']);
+});
+test('pasta que só muda maiúsculas ganha o nome novo', async () => {
+  const S = disk({ 'Desenhos/Hora - h265/1/a.mkv': v('a'), 'Desenhos/Hora - h265/1/b.mkv': v('b'), 'Desenhos/Hora - h265/.DS_Store': v('x') });
+  const r = await relocate(S.root, ['a', 'b'].map(x => job(`Desenhos/Hora - h265/1/${x}.mkv`, `Desenhos/Hora - H265/Temporada 01/${x}.mkv`)));
+  assert.equal(r.bad.length, 0); assert.deepEqual(S.list(), ['Desenhos/Hora - H265/Temporada 01/a.mkv', 'Desenhos/Hora - H265/Temporada 01/b.mkv']);
+});
+test('não grava por cima quando não deu para conferir o destino', async () => {
+  const S = disk({ 'Filmes/a.mkv': v('novo'), 'Filmes/X/a.mkv': v('antigo') }, { fail: (o, p) => o === 'file' && p === 'Filmes/X/a.mkv' ? 'UnknownError' : null });
+  const r = await relocate(S.root, [job('Filmes/a.mkv', 'Filmes/X/a.mkv')]); assert.equal(r.bad.length, 1); assert.equal(await text(S, 'Filmes/X/a.mkv'), 'antigo'); assert.equal(await text(S, 'Filmes/a.mkv'), 'novo');
+});
+test('não grava por cima de um arquivo que existe, só de sobra vazia', async () => {
+  const S = disk({ 'Filmes/a.mkv': v('novo'), 'Filmes/X/a.mkv': v('antigo'), 'Filmes/b.mkv': v('b'), 'Filmes/X/b.mkv': v('') });
+  const r = await relocate(S.root, [job('Filmes/a.mkv', 'Filmes/X/a.mkv'), job('Filmes/b.mkv', 'Filmes/X/b.mkv')]); assert.equal(r.bad[0][1], 'já existe um arquivo com esse nome no destino'); assert.equal(await text(S, 'Filmes/X/a.mkv'), 'antigo'); assert.equal(await text(S, 'Filmes/X/b.mkv'), 'b');
+});
+test('troca de nomes entre dois arquivos', async () => {
+  const S = disk({ 'S/1.mkv': v('um'), 'S/2.mkv': v('dois') }), r = await relocate(S.root, [job('S/1.mkv', 'S/2.mkv'), job('S/2.mkv', 'S/1.mkv')]);
+  assert.equal(r.bad.length, 0); assert.equal(await text(S, 'S/1.mkv'), 'dois'); assert.equal(await text(S, 'S/2.mkv'), 'um'); assert.equal(S.list().length, 2);
+});
+test('disco cheio desfaz a cópia e mantém o original', async () => {
+  const S = disk({ 'Filmes/a.mkv': v('a') }, { nomove: true, fail: o => o === 'write' ? 'QuotaExceededError' : null }), r = await relocate(S.root, [job('Filmes/a.mkv', 'Filmes/A/a.mkv')], null, null, true);
+  assert.equal(r.bad[0][1], 'faltou espaço no servidor'); assert.deepEqual(S.list(), ['Filmes/a.mkv']);
+});
+test('arquivo volta para a pasta principal', async () => {
+  const S = disk({ 'Duplicatas/Filme.mkv': v('f') }); await relocate(S.root, [job('Duplicatas/Filme.mkv', 'Filme.mkv')]); assert.deepEqual(S.list(), ['Filme.mkv']);
+});
+test('miniaturas do servidor saem com a pasta, vídeo dentro delas não', async () => {
+  const S = disk({ 'Filmes/A/.@__thumb/s1.mkv': v('t'), 'Filmes/A/v.mkv': v('v'), 'Filmes/B/.@__thumb/filme.mkv': new Blob([new Uint8Array(3e6)]), 'Filmes/B/v.mkv': v('v') });
+  await erase(S.root, ['A', 'B'].map(x => ({ p: `Filmes/${x}/v.mkv`, mb: 0 }))); assert.deepEqual(S.list(), ['Filmes/B/.@__thumb/filme.mkv']);
+});
+test('excluir uma cópia exige que a outra exista', async () => {
+  const S = disk({ 'A/a.mkv': v('a') }), r = await erase(S.root, [{ p: 'A/a.mkv', mb: 0, keep: [['B/a.mkv', 0]] }]); assert.equal(r.ok.length, 0); assert.deepEqual(S.list(), ['A/a.mkv']);
+});
+test('nomes que o Chrome recusa', () => {
+  for (const n of ['a?.mkv', 'a: b', 'fim ', 'fim.', ' ini', '~a', '..x', 'x\u200by', 'con', 'NUL.mkv', 'desktop.ini', 'a.url']) assert(barred(n), n);
+  for (const n of ['.oculto', 'fim .mkv', 'p..mkv', 'a~b.mkv', 'conto.mkv', 'com10.mkv', '100% ok!.mkv']) assert(!barred(n), n);
+  assert.equal(legal('Filmes/Quem é? /A: B.mkv'), 'Filmes/Quem é/A B.mkv');
+});
+test('títulos de episódio sem pedaço de etiqueta', () => {
+  assert.equal(epTitle(' [Bd 1080P][Dual Áudio].mkv'), ''); assert.equal(epTitle(' - Todos (Audio Tvrip).mkv'), 'Todos'); assert.equal(epTitle(' (2).mkv'), ''); assert.equal(epTitle(' - O Retorno (2).mkv'), 'O Retorno (2)'); assert.equal(epTitle(' - Fim (organizando).mkv'), 'Fim'); assert.equal(epTitle(' - Fim - AMZN.mkv'), 'Fim');
+});
+test('dois filmes de mesmo nome não caem na mesma pasta', () => {
+  const c = cat([['Filmes/Lenda 1998 1080p', 'F', ['a.mkv']], ['Filmes/Lenda 2020', 'F', ['b.mkv']]]); opt.tpl = { ...BASE, F: '{nome}', M: '{nome}' };
+  const P = plan(c); opt.tpl = { ...BASE }; assert.equal(alike(c.items, cur).size, 1); assert.deepEqual(P.map(x => x[1]), ['Filmes/Lenda (1998)/Lenda (1998).mkv', 'Filmes/Lenda (2020)/Lenda (2020).mkv']);
+});
+test('organizar duas vezes não muda mais nada, e o catálogo atualizado é igual ao de uma nova leitura', async () => {
+  const c = cat([['Desenhos/Show - 1080p', 'D', ['1 Temporada/Show S01E01 - Um.mkv', '1 Temporada/Show S01E01 - Um 720p.mp4', '1 Temporada/S01E02.mkv', '2 Temporada/S01E03 - Tres.mkv', 'extra.mkv']], ['Filmes/Longa 2004 1080p', 'F', ['Longa.mkv']], ['Series/Casa', 'S', ['S01E01.mkv']]]);
+  c.extra = ['Desenhos/Show - 1080p/1 Temporada/Show S01E01 - Um.pt-BR.srt', 'Desenhos/Show - 1080p/site.url']; remap(c, plan(c).filter(x => x[0] !== x[1]), [], new Map(c.items.map(i => [i.id, { n: i.n }])));
+  const files = [...c.items.flatMap(i => i.files.map(e => [i.id + '/' + e[0], e[1] * 1e6])), ...c.extra.map(p => [p, 1]), ...c.held.map(h => [h[0], h[1] * 1e6])].map(([p, size]) => ({ webkitRelativePath: 'midia/' + p, size }));
+  const { cat: d, work } = await buildCatalog({ files }, c, () => {}, () => false), see = x => x.items.map(i => [i.id, i.c, i.n, i.d, i.j, i.files]); assert.deepEqual(see(d), see(c)); assert.equal(work.length, 0); assert.deepEqual(plan(d).filter(x => x[0] !== x[1]), []);
+});
+test('legenda não troca de dono', () => {
+  const c = cat([['Series/Casa', 'S', ['S01E01.mkv', 'S01E10.mkv']]]); c.extra = ['Series/Casa/S01E10.srt', 'Series/Casa/S01E01.en.srt', 'Series/Casa/S01E1.srt']; const P = new Map(plan(c));
+  assert.equal(P.get('Series/Casa/S01E10.srt'), 'Series/Casa/Temporada 01/Casa - S01E10.srt'); assert.equal(P.get('Series/Casa/S01E01.en.srt'), 'Series/Casa/Temporada 01/Casa - S01E01.en.srt'); assert(P.get('Series/Casa/S01E1.srt').startsWith('Para revisar/'));
+});
+test('subpasta que não abre mantém a leitura anterior', async () => {
+  const S = disk({ 'Series/Casa/1/S01E01.mkv': v('a'), 'Series/Casa/2/S02E01.mkv': v('b') }), first = await buildCatalog({ handle: S.root }, null, () => {}, () => false);
+  assert.equal(first.cat.items[0].files.length, 2); const bad = disk({ 'Series/Casa/1/S01E01.mkv': v('a'), 'Series/Casa/2/S02E01.mkv': v('b') }, { fail: (o, p) => o === 'entries' && p === 'Series/Casa/2/' ? 'NotReadableError' : null });
+  const again = await buildCatalog({ handle: bad.root }, first.cat, () => {}, () => false); assert.equal(again.cat.items[0].files.length, 2); assert.deepEqual(again.cat.lost, ['Series/Casa/2']);
+});
+test('episódio escondido não conta como faltando', () => {
+  const i = { c: 'S', id: 'Series/Casa', files: [['S01E01.mkv'], ['S01E03.mkv']] }; assert.deepEqual(study(i).miss, [[1, [2]]]); assert.deepEqual(study({ ...i, hid: ['Series/Casa/S01E02 - Quem?.mkv'] }).miss, []);
+});
+test('catálogo estranho não entra', () => {
+  assert.throws(() => sane({ v: 1, items: [{ id: 5 }] })); assert.throws(() => sane(null)); assert.throws(() => sane({ v: 1, items: [] }));
+  const c = sane({ v: 1, items: [{ id: 'Filmes/A', c: 'F', files: [['a.mkv', '<img>', null], 7, ['', 1]], tv: { s: { 1: '3', x: 2 } } }], extra: [1, 'b'], same: [['a']], held: 'x' }); assert.deepEqual(c.items[0].files, [['a.mkv', 0, 0, 0, 0]]); assert.deepEqual(c.items[0].tv.s, { 1: 3 }); assert.deepEqual(c.extra, ['b']); assert.deepEqual(c.held, []); recount(c);
+});
+
+let bad = 0; for (const [n, f] of T) try { await f(); console.log('ok   ', n); } catch (e) { bad++; console.log('FALHOU', n, '\n', e.message); }
+console.log(bad ? `${bad} falharam` : `${T.length} casos certos`); process.exitCode = bad ? 1 : 0;

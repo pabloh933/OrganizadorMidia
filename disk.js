@@ -13,7 +13,7 @@ export const oops = t => Object.assign(Error(t), { said: true });
 export const why = e => e?.said ? e.message : stopped(e) ? 'o computador ou o servidor não permitiu' : e?.name === 'QuotaExceededError' ? 'faltou espaço no servidor' : 'o servidor devolveu um erro';
 
 // Conferir de novo depois de um soluço da rede.
-const calm = async f => { for (let k = 0; ; k++) try { return await f(); } catch (e) { if (k > 1 || stopped(e)) throw e; await new Promise(r => setTimeout(r, 250 * (k + 1))); } };
+const calm = async (f, any) => { for (let k = 0; ; k++) try { return await f(); } catch (e) { if (k > 1 || stopped(e) && !any) throw e; await new Promise(r => setTimeout(r, 250 * (k + 1))); } };
 
 // Acha a entrada pelo nome. Nomes com acento ou sinais podem estar gravados de outra forma no servidor.
 // Só diz que não existe quando o servidor respondeu isso: qualquer outro erro sobe, porque mover por cima apaga o que estava lá.
@@ -48,7 +48,8 @@ export function folder(root) {
       if (!name || !memo.get(at)) {
         const c = await child(up, n, 'directory', born.has(at.slice(0, Math.max(0, at.length - n.length - 1)))); name = n;
         if (c) { memo.set(at, c[1]); for await (const [x, h] of up.entries()) if (h.kind === 'directory' && low(x) === low(n)) { name = x.normalize('NFC'); if (x === n) break; } }
-        else { memo.set(at, await up.getDirectoryHandle(n, { create: true })); made.unshift(pre + at); born.add(at); }
+        // uma pasta que acabou de sair com o mesmo nome pode demorar um instante para liberar o lugar
+        else { memo.set(at, await calm(() => up.getDirectoryHandle(n, { create: true }), true)); made.unshift(pre + at); born.add(at); }
         real.set(at, name);
       }
       up = memo.get(at); now += (now ? '/' : '') + name;
@@ -63,16 +64,19 @@ export function folder(root) {
     const r = rel(p); if (!r) return false;
     const [d, n] = split(p), up = await dir(d), c = up && await child(up, n, 'directory');
     if (!c) return false;
-    const L = [], trash = [], thumbs = [];
-    for await (const e of c[1].entries()) L.push(e);
-    for (const [x, h] of L) {
-      if (h.kind === 'file') { if (!TRASH.test(x)) return false; trash.push(x); }
-      else if (THUMB.test(x)) { if (!await small(h)) return false; thumbs.push([x, h]); }
-      else if (SKIP.test(x) || !await prune(p + '/' + x)) return false;
+    // duas voltas: com a pasta aberta, o Finder recria o .DS_Store no meio do caminho
+    for (let k = 0; ; k++) {
+      const L = [], trash = [], thumbs = [];
+      for await (const e of c[1].entries()) L.push(e);
+      for (const [x, h] of L) {
+        if (h.kind === 'file') { if (!TRASH.test(x)) return false; trash.push(x); }
+        else if (THUMB.test(x)) { if (!await small(h)) return false; thumbs.push([x, h]); }
+        else if (SKIP.test(x) || !await prune(p + '/' + x)) return false;
+      }
+      for (const [x, h] of thumbs) { await clear(h); await c[1].removeEntry(x); }
+      for (const x of trash) await c[1].removeEntry(x);
+      try { await up.removeEntry(c[0]); break; } catch (e) { if (stopped(e)) throw e; if (e.name === 'NotFoundError') break; if (k) { hidden.add(p); return false; } }
     }
-    for (const [x, h] of thumbs) { await clear(h); await c[1].removeEntry(x); }
-    for (const x of trash) await c[1].removeEntry(x);
-    try { await up.removeEntry(c[0]); } catch (e) { if (stopped(e)) throw e; if (e.name !== 'NotFoundError') hidden.add(p); return false; }
     for (const m of [memo, real, born]) for (const k of [...m.keys()]) if (low(k) === low(r) || low(k).startsWith(low(r) + '/')) m.delete(k);
     return true;
   }

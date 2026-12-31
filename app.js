@@ -21,6 +21,8 @@ const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g
 const STD = { F: 'Filmes', S: 'Series', D: 'Desenhos e Animes' }, HUE = { F: '#f59a3c', S: '#34b877', D: '#5b9bff' };
 const RES = { 2160: '4K', 1080: '1080p', 720: '720p', 480: '480p ou menos', 0: '?' }, ST = { ok: 'Aplicar', skip: 'Manter', rev: 'Para revisar' };
 const T = { fal: 'Faltam episódios', col: 'Coleção incompleta', rep: 'Repetido ou duas versões', mis: 'Temporada na pasta errada', ser: 'É série, está em Desenhos', des: 'É desenho, está em Séries', mix: 'Formatos misturados', men: 'Nome diz H.265, mas não é todo', sol: 'Filme solto, sem pasta', ano: 'Falta o ano', num: 'Episódios sem número padrão', sob: 'Sobras de download', exe: 'Contém um programa', d3: 'Versão 3D', ing: 'Episódios com nome em inglês', dob: 'Mais de um episódio por arquivo', esc: 'Tem arquivos que o Chrome não mostra' };
+// título que o próprio site já organizou aparece assim, e não como "Manter"
+const said = p => p.k && p.s === 'skip' ? ['ok', 'Organizado'] : [p.s, ST[p.s]];
 const cls = c => [5, 4].includes(c) ? c : c ? 3 : 0;
 const gb = m => m >= 1e6 ? (m / 1e6).toFixed(2).replace('.', ',') + ' TB' : (m / 1e3).toFixed(1).replace('.', ',') + ' GB';
 const mb = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' GB' : m + ' MB';
@@ -171,7 +173,7 @@ const pickS = p => Object.entries(ST).map(([k, v]) => `<button data-s="${k}" ari
 // título como pasta, na visão de dentro de uma categoria
 function tile(i) {
   const p = cur(i), w = i.f.slice(0, 2), c = Object.keys(i.k).filter(k => +k).map(k => CODEC[k]).join(' e ');
-  return `<article class="ft${p.s ? ' s-' + p.s : ''}" data-k="${i.ix}">${cov(i)}<div><h3>${nt(i, p.n)}</h3><small>${i.v.toLocaleString('pt-BR')} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</small><small>${[c, i.q.map(q => RES[q]).join(' e ')].filter(Boolean).join(', ')}</small>${p.s ? `<em class="z-${p.s}">${p.s === 'ok' ? 'No plano' : ST[p.s]}</em>` : ''}${w.map(f => `<em>${T[f]}</em>`).join('')}${i.f.length > 2 ? `<em>e mais ${i.f.length - 2}</em>` : ''}</div></article>`;
+  return `<article class="ft${p.s ? ' s-' + p.s : ''}" data-k="${i.ix}">${cov(i)}<div><h3>${nt(i, p.n)}</h3><small>${i.v.toLocaleString('pt-BR')} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</small><small>${[c, i.q.map(q => RES[q]).join(' e ')].filter(Boolean).join(', ')}</small>${p.s ? `<em class="z-${said(p)[0]}">${p.s === 'ok' ? 'No plano' : said(p)[1]}</em>` : ''}${w.map(f => `<em>${T[f]}</em>`).join('')}${i.f.length > 2 ? `<em>e mais ${i.f.length - 2}</em>` : ''}</div></article>`;
 }
 const SORT = { n: (a, b) => cur(a).n.localeCompare(cur(b).n, 'pt', { numeric: true }), t: (a, b) => b.g - a.g, p: (a, b) => b.f.length - a.f.length || b.g - a.g };
 function list() {
@@ -213,7 +215,7 @@ function sum() {
   $('cnt').textContent = `${h.length} ${h.length === 1 ? 'título' : 'títulos'} aqui. ${I.length - n('')} de ${I.length} com decisão.`;
   $('bulk').textContent = e === 1 ? 'Aplicar 1 sugestão simples' : `Aplicar ${e} sugestões simples`; $('bulk').disabled = !e;
   $('st').innerHTML = [['Sem decisão', n(''), 'p'], ['Aplicar', n('ok'), 'ok'], ['Manter', n('skip'), 'skip'], ['Para revisar', n('rev'), 'rev']].map(([a, b, k]) => `<button class="gls" data-f="${k}"><b>${b}</b>${a}</button>`).join('');
-  $('out').value = I.filter(i => cur(i).s).map(i => { const p = cur(i); return ST[p.s] + ': ' + i.id + (p.s === 'ok' ? '  →  ' + label(p.d) + '/' + folderName(i, p, O(), me.F) : ''); })
+  $('out').value = I.filter(i => cur(i).s).map(i => { const p = cur(i); return said(p)[1] + ': ' + i.id + (p.s === 'ok' ? '  →  ' + label(p.d) + '/' + folderName(i, p, O(), me.F) : ''); })
     .concat(Object.keys(me.F).filter(p => me.F[p] === 'rev').sort().map(p => 'Para revisar (arquivo): ' + p)).concat(marks('dup').sort().map(p => 'Duplicata (arquivo): ' + p)).concat(me.D.map(([d, p]) => `Já excluído em ${d.split('-').reverse().join('/')}: ${p}`)).concat(I.some(i => cur(i).s === 'ok') ? [`Pastas de temporada: ${me.opt.season} 01. Padronizar nomes dos arquivos: ${me.opt.ren ? 'sim' : 'não'}.`] : []).concat(wants().filter(g => me.W[g.id] === 'q').map(g => `Quero completar: ${g.t}, ${g.w}`)).join('\n') || 'Nenhuma escolha ainda.';
 }
 function shelf() {
@@ -407,7 +409,7 @@ function tree() {
     const subs = sorted(x);
     for (const c of subs) {
       const k = nodes.push(c) - 1, on = q ? l < 1 || open.has(c.path) || (subs.length < 4 && c.v < 60) : open.has(c.path), i = c.it, p = i && cur(i), t = target(c), mine = s && t?.startsWith('x:') && !c.v;
-      const tag = !s || !i ? '' : p.s ? `<em class="z-${p.s}">${ST[p.s]}</em>` : '<em>Sem decisão</em>';
+      const tag = !s || !i ? '' : p.s ? `<em class="z-${said(p)[0]}">${said(p)[1]}</em>` : '<em>Sem decisão</em>';
       out.push(`<div class="tr${i ? ' ti' : ''}${t ? ' td' : ''}" style="--l:${l}" data-t="${k}"${s && i ? ' draggable="true"' : ''}><button class="tw" aria-expanded="${on}"><span class="ar"></span>${FOLD}<b>${E(c.n)}</b></button><span class="tm">${c.v ? `${files(c.v)}, ${gb(c.g)}` : 'vazia'}</span>${tag}${i ? `<button class="te" data-ti="${i.ix}">Abrir</button>` : ''}${s && i ? '' : mine ? '<button class="tx">Remover</button>' : !s && (l || !c.v) ? `<span class="tl"><button data-dir="${E(c.path)}/" title="Abrir na pasta" aria-label="Abrir na pasta">${IC.dir}</button><button class="del" data-deld="${E(c.path)}" title="Excluir pasta" aria-label="Excluir pasta">${IC.del}</button></span>` : ''}<i style="width:${max ? c.g / max * 100 : 0}%"></i></div>`);
       if (on) walk(c, l + 1, c.g);
     }
@@ -742,7 +744,7 @@ function carry(c) {
   put_ = { copy: false, done: [], bad: [], ...c }; going = false;
   $('mt').textContent = c.title; $('mp').textContent = c.text; $('ms').innerHTML = c.sum || ''; $('mnl').hidden = !c.name; $('mr').parentElement.hidden = !c.names; $('mw').hidden = !c.note; $('mw').textContent = c.note || ''; $('mk').hidden = true; $('my').textContent = c.go;
   if (c.name) $('mn').value = c.name;
-  plan(); $('mdl').showModal();
+  plan(); $('mdl').showModal(); (c.name ? $('mn') : $('mc')).focus();
 }
 const goes = (L, name) => { const as = i => ({ ...cur(i), ...(name ? { n: name } : {}), s: 'ok' }); return lay(L, as, true, {}, (cat.extra || []).filter(isSub)).filter(m => m[3] && L.includes(m[3]) && m[0] !== m[1]).map(m => ({ from: m[0], to: m[1], mb: m[2][2] < 0 ? -1 : m[2][1], i: m[3] })); };
 function plan() {
