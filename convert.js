@@ -48,7 +48,7 @@ $('hvy').onclick = () => { $('hvd').close(); go(now.X); };
 
 async function make(x, file, h, on) {
   const w = await h.createWritable(); let r;
-  try { r = await convert(file, w, { level: LEVEL[c.me.hq], kind: kind(), limit: KEEP, stop: c.stopped, on: k => on(k * .97) }); await w.close(); } catch (e) { await w.abort().catch(() => {}); throw e; }
+  try { r = await convert(file, w, { level: LEVEL[c.me.hq], kind: kind(), limit: KEEP, stop: c.stopped, on: (k, n) => on(k * .97, n) }); await w.close(); } catch (e) { await w.abort().catch(() => {}); throw e; }
   const g = await h.getFile(); await verify(g, r, file, k => on(.97 + k * .03));
   if (g.size > file.size * KEEP) throw Object.assign(oops('não ficaria menor'), { vain: true }); return Math.round(g.size / 1e6);
 }
@@ -92,7 +92,10 @@ async function go(X) {
   await lamp(); document.addEventListener('visibilitychange', back);
   try {
     for (let n = 0; n < X.length && !c.stopped() && !full && !doubt; n++) {
-      const x = X[n], w = length(x), on = k => { const q = past + k * w, left = q > .3 ? (Date.now() - t0) / q * (sum - q) / 60000 : 0; c.say(`Convertendo ${num(n + 1)} de ${num(X.length)}: ${base(x.p)}, ${Math.round(k * 100)}%${left > .5 ? `. Faltam uns ${span(left)}` : ''}${q > .3 ? `. ${(q * 60000 / (Date.now() - t0)).toFixed(1).replace('.', ',')}x a velocidade de assistir` : ''}${before ? `. ${c.gb(before - after)} a menos até aqui` : ''}`, q / sum, true); }; on(0);
+      const x = X[n], w = length(x), R = [], on = (k, f) => { const q = past + k * w, left = q > .3 ? (Date.now() - t0) / q * (sum - q) / 60000 : 0; 
+        // média dos últimos segundos, para o número não ficar pulando
+        const at = Date.now(); if (f) { R.push([at, f]); while (R.length > 2 && at - R[0][0] > 5000) R.shift(); } const ms = R.length > 1 ? at - R[0][0] : 0, fps = f && ms > 900 ? Math.round((f - R[0][1]) / ms * 1000) : 0;
+        c.say(`Convertendo ${num(n + 1)} de ${num(X.length)}: ${base(x.p)}, ${Math.round(k * 100)}%${fps ? `, ${num(fps)} FPS` : ''}${left > .5 ? `. Faltam uns ${span(left)}` : ''}${q > .3 ? `. ${(q * 60000 / (Date.now() - t0)).toFixed(1).replace('.', ',')}x a velocidade de assistir` : ''}${before ? `. ${c.gb(before - after)} a menos até aqui` : ''}`, q / sum, true); }; on(0);
       try {
         const r = await (swap ? one : beside)(root, F, x, on), was = x.e[1]; before += was; after += r.mb; done.push([r.at, r.kept]); row = 0;
         if (swap) c.swap(x, r.kept, r.mb); else c.add(x, r);
