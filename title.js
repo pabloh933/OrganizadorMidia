@@ -93,7 +93,7 @@ export function draw() {
   const src_ = dir === null ? null : new Set(cards.get(dir).map(m => m[0])), foreign = english(i, c.R()).filter(x => !src_ || src_.has(x.src)).length;
   const many_ = doubles(i, c.R(), c.me.N).filter(x => !src_ || src_.has(x.src)).map(x => x.src), cut_ = many_.length ? `<button data-u="cut">Dividir episódios <small>${many_.length}</small></button>` : '';
   const pt_ = foreign ? `<button data-u="dub">Nomes em português <small>${foreign}</small></button>` : '';
-  const olds = c.olds(i, pick.size ? pick : src_), hev_ = olds ? `<button data-u="hevc">Converter para H.265 <small>${olds}</small></button>` : '';
+  const olds = c.olds(i, pick.size ? pick : src_), hev_ = olds ? `<button data-u="hevc">Converter para H.265${olds > 1 ? ` <small>${olds}</small>` : ''}</button>` : '';
   const both = c.mates(i).map(x => from(i, x[0])).filter(p => !src_ || src_.has(p)), old_ = both.length ? `<button class="del" data-u="olds">Excluir ${both.length === 1 ? 'o original convertido' : `os ${both.length} originais convertidos`}</button>` : '';
   const talk = c.notes(i, src_), say_ = talk === null ? '' : `<button data-u="intro">Tirar mensagem do início${talk ? ` <small>${talk}</small>` : ''}</button>`;
   const dupl = L => L.length ? `<h2>Duplicatas ${dir === null ? 'deste título' : 'nesta pasta'} <small>${L.length}</small></h2>${L.map(c.group).join('')}` : '';
@@ -117,10 +117,10 @@ ${bulk}${told(cards.get(dir), false)}${box(dir)}${dupl(same.filter(g => g.some(x
 <p class="fm">${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}. ${c.fm(i)}</p>
 ${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${c.T[f]}</span>`).join('')}</div>` : ''}
 ${[i.o, ...i.auto].filter(Boolean).map(n => `<p class="note">${E(n)}</p>`).join('')}
-<div class="ug"><button class="pri" data-u="apply" ${ch ? '' : 'disabled'}>Organizar esta pasta agora</button>${i.v === 1 ? c.see(from(i, i.files[0])) : ''}${c.spot(i.loose ? i.id : i.id + '/')}<button class="del" data-delt="${i.ix}">Excluir título</button></div></div></div>
+<div class="ug"><button class="pri" data-u="apply" ${ch ? '' : 'disabled'}>Organizar esta pasta agora</button>${hev_}${i.v === 1 ? c.see(from(i, i.files[0])) : ''}${c.spot(i.loose ? i.id : i.id + '/')}<button class="del" data-delt="${i.ix}">Excluir título</button></div></div></div>
 <div class="duo">${told(M, true)}
 ${st.gaps.length || i.m?.length ? `<div class="mis um"><b>Falta</b><ul>${[...st.gaps, ...(i.m || []).map(x => x.replace(/^Falta: /, ''))].map(g => `<li>${E(g)}</li>`).join('')}</ul>${st.gaps.length ? c.HINT : ''}</div>` : ''}</div>
-<div class="uf">${view}${i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>'}${pt_}${cut_}${say_}${hev_}${old_}${all_}</div>
+<div class="uf">${view}${i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>'}${pt_}${cut_}${say_}${old_}${all_}</div>
 ${bulk}
 ${grid.length ? `<div class="fds">${grid.map(x => x[2]).join('')}</div>` : ''}
 ${st.lost.length > lostT.length ? `<p class="gx fo">Temporadas que não estão na pasta: ${st.lost.slice(lostT.length).map(n => `<i>${n}ª</i>`).join(' ')}</p>` : ''}
