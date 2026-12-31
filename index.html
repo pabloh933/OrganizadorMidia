@@ -9,7 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
+<!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=4","./media.js":"./media.js?v=4","./scan.js":"./scan.js?v=4","./online.js":"./online.js?v=4","./gaps.js":"./gaps.js?v=4","./tree.js":"./tree.js?v=4","./clean.js":"./clean.js?v=4"}}</script>
 </head>
 <body>
 <div class="app">
@@ -93,6 +95,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

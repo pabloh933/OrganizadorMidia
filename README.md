@@ -45,7 +45,7 @@ A leitura acontece no navegador. Os vídeos não são enviados e nenhum arquivo 
 | `online.js` | capas e listas de episódios |
 | `app.js` | telas e escolhas |
 
-Não há etapa de build. Para testar localmente: `python3 -m http.server`.
+Não há etapa de build. Para testar localmente: `python3 -m http.server`. Ao publicar uma mudança, aumente o número `v=` em `index.html`, para o navegador não usar arquivos antigos.
 
 ## Fontes
 
