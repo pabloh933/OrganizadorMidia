@@ -2,7 +2,7 @@
 import { VIDEO, catOf, cleanName, episodeOf } from './names.js';
 import { probe, sample } from './media.js';
 
-const SKIP = /^(\.@__thumb|@eadir|#recycle|\$recycle\.bin|system volume information|\.trash.*|\.ds_store|thumbs\.db)$/i;
+export const SKIP = /^(\.@__thumb|@eadir|#recycle|\$recycle\.bin|system volume information|\.trash.*|\.ds_store|thumbs\.db)$/i;
 const nfc = s => s.normalize('NFC');
 
 async function pool(list, size, fn, stop) {

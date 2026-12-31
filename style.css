@@ -104,3 +104,14 @@ header .ghost{background:#ffffff1f;border-color:#ffffff40;color:#fff;border-radi
 #dock{position:fixed;z-index:9;left:50%;bottom:18px;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:14px 18px;width:max-content;max-width:calc(100vw - 32px);background:light-dark(#fffffff2,#141c2df2)}
 #dock span{padding:14px 22px;border:2px dashed var(--ac);border-radius:16px;font-weight:600}#dock .over{background:var(--ac);color:light-dark(#fff,#0a0f1a);border-style:solid}
 .ed .n{align-self:start}.alert{display:block;padding:12px 16px;margin:0 0 12px}
+
+/* excluir */
+.del{flex:none;min-height:36px;font-size:14px;border-radius:99px;color:light-dark(#a32a22,#ffa79f);background:none;border-color:light-dark(#a32a2255,#ffa79f55)}
+.del:hover{background:light-dark(#a32a2214,#ffa79f1f)}.er .del{float:right;margin-left:10px;min-height:32px}
+#lkill{margin:0 0 12px}#lkill .del{min-height:44px;padding:0 20px;font-weight:600}
+dialog{width:min(620px,calc(100vw - 28px));max-height:88vh;overflow:auto;border:1px solid var(--ed);border-radius:26px;padding:clamp(18px,3vw,28px);background:light-dark(#fff,#141c2d);color:var(--ink);box-shadow:0 30px 80px #0007}
+dialog::backdrop{background:#0a0f1a99;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+dialog h2{font-size:24px;overflow-wrap:anywhere}dialog p{margin:10px 0}dialog .mis{padding:12px 16px;margin-bottom:12px}
+#dl{max-height:200px;overflow:auto;border:1px solid var(--ln);border-radius:14px;padding:4px 14px;font-size:13px;color:var(--mut)}#dl div{padding:5px 0;border-top:1px solid var(--ln);overflow-wrap:anywhere}#dl div:first-child{border:0}
+.ck{display:flex;align-items:center;gap:10px;min-height:44px}.ck input{width:20px;height:20px;accent-color:var(--ac)}
+dialog .go{justify-content:flex-end;margin:12px 0 0}dialog .go button{border-radius:99px;padding:0 22px}.kill{background:#b3261e;border-color:#b3261e;color:#fff;font-weight:600}

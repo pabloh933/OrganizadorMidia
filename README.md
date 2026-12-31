@@ -12,6 +12,7 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Sugere nome e pasta de destino. Você decide: aplicar, manter ou revisar.
 - Mostra a árvore de pastas como está e como vai ficar. Dá para arrastar títulos, criar pastas e baixar a lista de mudanças.
 - Aponta cópias repetidas, episódios cortados, programas e sobras de download, e deixa você escolher qual cópia fica.
+- Exclui da pasta o que você confirmar: um arquivo, um título, uma pasta ou tudo o que foi marcado.
 - Busca capas e listas oficiais de episódios pelo título.
 
 ## Como usar
@@ -24,13 +25,17 @@ No Safari e no Firefox o navegador usa o seletor comum, e é preciso escolher a 
 
 A primeira leitura de uma biblioteca grande em rede pode demorar. As próximas aproveitam o que já foi lido. Em **Salvar catálogo** você guarda o resultado em um arquivo e abre em outro computador.
 
+## Excluir
+
+A exclusão funciona no Chrome e no Edge e pede a permissão do navegador. O arquivo **não vai para a lixeira**. Antes de apagar, o site confere se o arquivo ainda tem o mesmo tamanho da última leitura e, no caso de repetidos, se a cópia que fica existe. Pastas que ficam vazias também saem.
+
 ## Pastas
 
 O site reconhece pastas de primeiro nível com nomes como `Filmes`, `Series` e `Desenhos e Animes`. Sem elas, decide pelo conteúdo: se os arquivos têm número de episódio, é série.
 
 ## Privacidade
 
-A leitura acontece no navegador. Os vídeos não são enviados e nenhum arquivo é alterado. Só os títulos são consultados no TVMaze, na Wikipédia e, se você conectar, no TheTVDB. Catálogo e escolhas ficam no seu navegador.
+A leitura acontece no navegador. Os vídeos não são enviados. A única ação que mexe na pasta é excluir, sempre com confirmação. Só os títulos são consultados no TVMaze, na Wikipédia e, se você conectar, no TheTVDB. Catálogo e escolhas ficam no seu navegador.
 
 ## Arquivos
 
@@ -42,6 +47,7 @@ A leitura acontece no navegador. Os vídeos não são enviados e nenhum arquivo 
 | `gaps.js` | acha o que falta e o que se repete |
 | `tree.js` | calcula os destinos e monta a árvore de pastas |
 | `clean.js` | acha repetidos e arquivos fora do lugar |
+| `remove.js` | exclui da pasta depois da confirmação |
 | `online.js` | capas e listas de episódios |
 | `app.js` | telas e escolhas |
 

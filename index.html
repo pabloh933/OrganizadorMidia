@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=4","./media.js":"./media.js?v=4","./scan.js":"./scan.js?v=4","./online.js":"./online.js?v=4","./gaps.js":"./gaps.js?v=4","./tree.js":"./tree.js?v=4","./clean.js":"./clean.js?v=4"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=5","./media.js":"./media.js?v=5","./scan.js":"./scan.js?v=5","./online.js":"./online.js?v=5","./gaps.js":"./gaps.js?v=5","./tree.js":"./tree.js?v=5","./clean.js":"./clean.js?v=5","./remove.js":"./remove.js?v=5"}}</script>
 </head>
 <body>
 <div class="app">
@@ -39,7 +39,8 @@
   <p>Aponte para a pasta, inclusive uma pasta de rede. O site lista os títulos, mede os tamanhos, separa H.264 de H.265 e mostra o que está repetido ou faltando.</p>
   <div class="go"><button class="pri pick" id="pick">Escolher pasta</button><button class="ghost openc">Abrir catálogo salvo</button></div>
   <ul>
-    <li>A leitura acontece no seu navegador. Nenhum vídeo é enviado e nenhum arquivo é alterado.</li>
+    <li>A leitura acontece no seu navegador. Nenhum vídeo é enviado.</li>
+    <li>Nada é alterado na pasta sem você confirmar. Excluir é a única ação que mexe nos arquivos.</li>
     <li>Só os títulos são consultados na internet, para achar capas e listas de episódios.</li>
     <li>Funciona melhor no Chrome ou no Edge de um computador.</li>
   </ul>
@@ -79,22 +80,32 @@
 <section id="lim" class="gls" hidden>
   <h2 class="h1">Repetidos e fora do lugar</h2>
   <p class="sub" id="lsum"></p>
+  <p id="lkill" hidden><button class="del" data-delm></button></p>
   <div class="opts"><label>Ao escolher qual cópia fica, preferir <select id="rule"><option value="h265">H.265</option><option value="res">maior resolução</option><option value="big">arquivo maior</option><option value="small">arquivo menor</option></select></label><button id="undo3" disabled>Desfazer</button></div>
   <div id="ll"></div>
 </section>
 <section id="gap" class="gls" hidden><div id="gl"></div></section>
 <section id="fmt" class="gls" hidden><h2>Formato dos vídeos</h2><p class="sub">Lido dentro de cada arquivo, não pelo nome. H.265 (HEVC) costuma ocupar menos espaço que H.264 (AVC) com qualidade parecida.</p><div class="cb" id="fb"></div><h2>Onde o H.264 mais ocupa espaço</h2><p class="sub">São os títulos em que converter para H.265 renderia mais. Converter leva tempo e sempre perde um pouco de qualidade.</p><div id="f4"></div><h2>Maiores episódios</h2><p class="sub">Os 20 maiores arquivos de séries e desenhos.</p><div id="fe"></div></section>
 <section id="fim" class="gls" hidden><h2>Como isso vira pasta organizada</h2>
-  <ol><li>Marque o que aplicar, manter ou mandar para revisar. Fica salvo neste navegador.</li><li>Copie o resumo abaixo e cole no chat do Claude, com a pasta conectada.</li><li>Ele mostra a lista de "de, para" e move só depois do seu ok. Este site sozinho não mexe nos arquivos.</li></ol>
+  <ol><li>Marque o que aplicar, manter ou mandar para revisar. Fica salvo neste navegador.</li><li>Copie o resumo abaixo e cole no chat do Claude, com a pasta conectada.</li><li>Ele mostra a lista de "de, para" e move só depois do seu ok. O site não move arquivos sozinho; a única coisa que ele faz na pasta é excluir, quando você confirma.</li></ol>
   <p>"Para revisar" separa o título em uma pasta à parte. Nada é apagado.</p>
   <div class="act"><h2>Resumo das escolhas</h2><button id="copy">Copiar</button></div><textarea id="out" readonly aria-label="Resumo das escolhas"></textarea></section>
 </main>
 </div>
 </div></div>
 <div id="dock" class="gls" hidden></div>
+<dialog id="dlg" aria-labelledby="dt">
+  <h2 id="dt"></h2>
+  <p id="dp"></p>
+  <p id="dw" class="mis" hidden></p>
+  <div id="dl"></div>
+  <p><b>Não vai para a lixeira.</b> Depois de excluir, só dá para recuperar por backup ou snapshot do servidor.</p>
+  <label class="ck" id="dcl"><input type="checkbox" id="dc"> Entendi e quero excluir</label>
+  <div class="go"><button id="dn">Cancelar</button><button id="dy" class="kill">Excluir da pasta</button></div>
+</dialog>
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>
