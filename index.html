@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=7","./media.js":"./media.js?v=7","./scan.js":"./scan.js?v=7","./online.js":"./online.js?v=7","./gaps.js":"./gaps.js?v=7","./tree.js":"./tree.js?v=7","./clean.js":"./clean.js?v=7","./disk.js":"./disk.js?v=7","./player.js":"./player.js?v=7","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=8","./media.js":"./media.js?v=8","./scan.js":"./scan.js?v=8","./online.js":"./online.js?v=8","./gaps.js":"./gaps.js?v=8","./tree.js":"./tree.js?v=8","./clean.js":"./clean.js?v=8","./disk.js":"./disk.js?v=8","./player.js":"./player.js?v=8","./title.js":"./title.js?v=8","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -47,7 +47,7 @@
   </ul>
 </header>
 
-<header id="hero" hidden><h1>Sua estante</h1><p>Cada barra é um título, e a largura é o espaço que ocupa. As acesas já têm decisão. Toque em uma para ir até ela.</p><div class="sh" id="shelf"></div></header>
+<header id="hero" hidden><h1>Sua estante</h1><p>Cada barra é um título, e a largura é o espaço que ocupa. As acesas já têm decisão. Toque em uma para abrir o título.</p><div class="sh" id="shelf"></div></header>
 
 <div id="msg" class="gls" role="status" hidden><span id="msgt"></span><progress id="bar" max="1" hidden></progress><button id="stop" hidden>Parar</button></div>
 
@@ -67,6 +67,7 @@
   <div class="act"><p id="cnt"></p><button id="view" aria-pressed="false">Ver em grade</button><button id="undo" disabled>Desfazer</button><button id="bulk" class="pri">Aplicar sugestões</button></div>
   <div id="list"></div><button class="more" id="more">Mostrar mais</button>
 </section>
+<section id="tit" class="gls" hidden><div id="u1"></div></section>
 <section id="pas" class="gls" hidden>
   <div class="seg" role="group" aria-label="Qual visão das pastas"><button data-side="0" aria-pressed="false">Como está</button><button data-side="1" aria-pressed="true">Como vai ficar</button></div>
   <p class="sub" id="psub"></p>
@@ -100,7 +101,7 @@
 <section id="gap" class="gls" hidden><div id="gl"></div></section>
 <section id="fmt" class="gls" hidden><h2>Formato dos vídeos</h2><p class="sub">Lido dentro de cada arquivo, não pelo nome. H.265 (HEVC) costuma ocupar menos espaço que H.264 (AVC) com qualidade parecida.</p><div class="cb" id="fb"></div><h2>Onde o H.264 mais ocupa espaço</h2><p class="sub">São os títulos em que converter para H.265 renderia mais. Converter leva tempo e sempre perde um pouco de qualidade.</p><div id="f4"></div><h2>Maiores episódios</h2><p class="sub">Os 20 maiores arquivos de séries e desenhos.</p><div id="fe"></div></section>
 <section id="fim" class="gls" hidden><h2>Como isso vira pasta organizada</h2>
-  <ol><li>Marque o que aplicar, manter ou mandar para revisar. Fica salvo neste navegador.</li><li>Copie o resumo abaixo e cole no chat do Claude, com a pasta conectada.</li><li>Ele mostra a lista de "de, para" e move só depois do seu ok. Na pasta, o site só exclui arquivos e cria pasta para vídeos soltos, sempre com a sua confirmação.</li></ol>
+  <ol><li>Marque o que aplicar, manter ou mandar para revisar. Fica salvo neste navegador.</li><li>Copie o resumo abaixo e cole no chat do Claude, com a pasta conectada.</li><li>Ele mostra a lista de "de, para" e move só depois do seu ok. Se preferir, abra um título e use "Organizar esta pasta agora": o site mostra a lista e faz a mudança só dele.</li></ol>
   <p>"Para revisar" separa o título em uma pasta à parte. Nada é apagado.</p>
   <div class="act"><h2>Resumo das escolhas</h2><button id="copy">Copiar</button></div><textarea id="out" readonly aria-label="Resumo das escolhas"></textarea></section>
 </main>
@@ -134,6 +135,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

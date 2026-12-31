@@ -3,8 +3,9 @@ import { CODEC } from './media.js';
 import { buildCatalog, readFormats } from './scan.js';
 import { lookup, login, tvdb, nap } from './online.js';
 import { study } from './gaps.js';
-import { moves, grow, sorted, from, branch, REVIEW, DUPS } from './tree.js';
-import { erase, folder, relocate } from './disk.js';
+import { moves, grow, sorted, from, branch, owner, REVIEW, DUPS } from './tree.js';
+import { erase, folder, relocate, inOrder, joined } from './disk.js';
+import * as page from './title.js';
 import * as player from './player.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
@@ -18,7 +19,7 @@ const mb = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' GB' : m 
 
 /* ---------- memória do navegador ---------- */
 const KEY = 'organizador-midia';
-let me = { P: {}, W: {}, V: {}, U: {}, F: {}, D: [], tv: '', at: '', X: [], opt: { season: 'Temporada', ren: true, all: true, side: 1 } };
+let me = { P: {}, W: {}, V: {}, U: {}, F: {}, R: {}, D: [], tv: '', at: '', X: [], opt: { season: 'Temporada', ren: true, all: true, side: 1 } };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); me = { ...me, ...o, opt: { ...me.opt, ...o.opt } }; } catch { /* começa vazio */ }
 tvdb.token = me.tv;
 const keep = () => { try { me.tv = tvdb.token; localStorage.setItem(KEY, JSON.stringify(me)); } catch { say('O navegador não deixou salvar as escolhas. Copie o resumo antes de fechar.'); } };
@@ -88,7 +89,7 @@ function use(c) {
   refresh();
 }
 function pairs() {
-  const own = p => by.get(p) || by.get(p.split('/').slice(0, 2).join('/')) || by.get(p.split('/')[0]);
+  const own = p => owner(by, p);
   for (const i of I) delete i.eq;
   for (const g of cat.same || []) { const L = g.map(own).filter(Boolean); L.forEach((i, k) => L.forEach((o, n) => { if (k !== n) { const q = i.eq ??= {}; q[o.id] = (q[o.id] || 0) + 1; } })); }
 }
@@ -97,14 +98,16 @@ function refresh() {
   const v = $('ff').value, on = Object.keys(T).filter(f => I.some(i => i.f.includes(f)));
   $('ff').innerHTML = '<option value="">Tudo</option><option value="x264">Tem vídeo em H.264</option>' + on.map(f => `<option value="${f}">${T[f]}</option>`).join('');
   $('ff').value = [...$('ff').options].some(o => o.value === v) ? v : '';
-  shelf(); list(); gaps(); formats(); tree(); tidy(); dupes();
+  shelf(); list(); gaps(); formats(); tree(); tidy(); dupes(); page.draw();
 }
 const slim = () => ({ ...cat, items: I.map(({ id, top, c, r, n, d, o, z, f0, tv, m, eq, loose, j, x, files }) => ({ id, top, c, r, n, d, o, z, f0, tv, m, eq, loose, j, x, files })) });
 const store = () => put('cat', slim());
 
 /* ---------- lista ---------- */
 const pic = i => { const u = me.V[i.id]; return `<span>${E((i.n[0] || '?').toUpperCase())}</span>` + (u && /^https:\/\//.test(u) ? `<img loading="lazy" referrerpolicy="no-referrer" alt="" src="${E(u)}">` : ''); };
-const cov = i => `<button class="cv" data-c="${i.ix}" title="Trocar capa" aria-label="Trocar capa de ${E(i.n)}">${pic(i)}</button>`;
+const cov = i => `<button class="cv" data-cv="${i.ix}" data-ti="${i.ix}" title="Abrir ${E(i.n)}" aria-label="Abrir ${E(i.n)}">${pic(i)}</button>`;
+// nome que abre a página do título
+const nt = (i, t) => `<button class="nt" data-ti="${i.ix}">${E(t ?? i.n)}</button>`;
 const fm = i => { const L = Object.entries(i.k).sort((a, b) => b[1][0] - a[1][0]); return L.map(([k, v]) => `<b class="k${cls(+k)}">${CODEC[k]}</b>${i.v > 1 ? ` em ${v[0]}` : ''}`).join(', ') + (i.q.length ? '. ' + i.q.map(q => RES[q]).join(' e ') : '') + (i.v > 1 ? `. Média de ${mb(Math.round(i.g / i.v))} por arquivo.` : '.'); };
 const IC = { see: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>', dir: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM10 14h6m-2.5-2.5L16 14l-2.5 2.5"/></svg>', del: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>' };
 const VID = /\.(mkv|mp4|m4v|avi|mov|wmv|ts|webm|mpg|mpeg)$/i;
@@ -119,7 +122,7 @@ const hit = () => {
 };
 function row(i) {
   const p = cur(i), miss = [...i.st.gaps, ...(i.m || []).map(m => m.replace(/^Falta: /, ''))], notes = [i.o, ...i.auto].filter(Boolean);
-  return `<article class="it" data-k="${i.ix}">${cov(i)}<div class="inf"><input class="n" id="n${i.ix}" aria-label="Nome novo" value="${E(p.n)}"><p class="raw"><i style="color:var(--${i.c})">${E(i.top || label(i.c))}</i> / ${E(i.r)}. ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</p><p class="fm">${fm(i)}</p><button class="eb" data-e aria-expanded="false">${i.v > 1 ? 'Ver episódios' : 'Ver arquivo'}</button> ${i.v === 1 ? see(from(i, i.files[0])) : ''} ${i.loose ? `<button class="mk" data-mkd="${i.ix}">Criar pasta e colocar dentro</button>` : ''} <button class="spot" data-dir="${E(i.loose ? i.id : i.id + '/')}">${IC.dir}Abrir na pasta</button> <button class="del" data-delt="${i.ix}">Excluir título</button><div class="eps" hidden></div>${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${T[f]}</span>`).join('')}</div>` : ''}${miss.length ? `<ul class="mis">${miss.map(m => `<li>Falta: ${E(m)}</li>`).join('')}</ul>` : ''}${notes.map(n => `<p class="note">${E(n)}</p>`).join('')}</div><div class="ct"><select aria-label="Pasta de destino">${pickD(p)}</select>${pickS(p)}</div></article>`;
+  return `<article class="it" data-k="${i.ix}">${cov(i)}<div class="inf"><h3>${nt(i, p.n)}</h3><p class="raw"><i style="color:var(--${i.c})">${E(i.top || label(i.c))}</i> / ${E(i.r)}. ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</p><p class="fm">${fm(i)}</p><button class="eb" data-ti="${i.ix}">Abrir e ajustar</button> ${i.v === 1 ? see(from(i, i.files[0])) : ''} ${i.loose ? `<button class="mk" data-mkd="${i.ix}">Criar pasta e colocar dentro</button>` : ''} <button class="spot" data-dir="${E(i.loose ? i.id : i.id + '/')}">${IC.dir}Abrir na pasta</button> <button class="del" data-delt="${i.ix}">Excluir título</button>${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${T[f]}</span>`).join('')}</div>` : ''}${miss.length ? `<ul class="mis">${miss.map(m => `<li>Falta: ${E(m)}</li>`).join('')}</ul>` : ''}${notes.map(n => `<p class="note">${E(n)}</p>`).join('')}</div><div class="ct"><select aria-label="Pasta de destino">${pickD(p)}</select>${pickS(p)}</div></article>`;
 }
 const pickD = p => dests().map(k => `<option value="${E(k)}"${p.d === k ? ' selected' : ''}>Vai para ${E(label(k))}</option>`).join('');
 const pickS = p => Object.entries(ST).map(([k, v]) => `<button data-s="${k}" aria-pressed="${p.s === k}">${v}</button>`).join('');
@@ -140,14 +143,14 @@ function paint(i) {
   const p = cur(i); $('shelf').querySelector(`[data-k="${i.ix}"]`)?.classList.toggle('on', !!p.s);
   const r = $('list').querySelector(`[data-k="${i.ix}"]`); if (!r) return;
   r.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === p.s));
-  const n = r.querySelector('.n'); if (n !== document.activeElement) n.value = p.n;
+  r.querySelector('.nt').textContent = p.n;
   r.querySelector('select').value = p.d;
 }
-function change(ch) { const old = []; for (const [m, k, v] of ch) { old.push([m, k, me[m][k]]); if (v === undefined) delete me[m][k]; else me[m][k] = v; if (m === 'P') paint(by.get(k)); } hist.push(old); after(); }
+function change(ch) { const old = []; for (const [m, k, v] of ch) { old.push([m, k, me[m][k]]); if (v === undefined) delete me[m][k]; else me[m][k] = v; if (m === 'P' && by.get(k)) paint(by.get(k)); } hist.push(old); after(); }
 const decide = ch => change(ch.map(([i, p]) => ['P', i.id, { ...cur(i), ...p }]));
 const mark = ch => change(ch.map(([p, v]) => ['F', p, v]));
 const UNDO = ['undo', 'undo2', 'undo3', 'undo4'];
-function after() { for (const u of UNDO) $(u).disabled = !hist.length; keep(); sum(); tree(); tidy(); dupes(); }
+function after() { for (const u of UNDO) $(u).disabled = !hist.length; keep(); sum(); tree(); tidy(); dupes(); page.draw(); }
 
 /* ---------- o que falta ---------- */
 const wants = () => {
@@ -158,7 +161,7 @@ const wants = () => {
 function gaps() {
   const W = wants();
   $('gl').innerHTML = [['O', 'Comparado com a lista oficial', 'Episódios já exibidos, segundo o TVMaze, que não estão na pasta. Só entra aqui quando a numeração da pasta combina com a do site.'], ['B', 'Buracos na numeração', 'O número do episódio ou da temporada pula dentro da pasta. Um arquivo com o número errado também aparece aqui.'], ['T', 'Séries que param antes do fim', 'Anotado no catálogo. Vale conferir antes de ir atrás.'], ['F', 'Coleções de filmes incompletas', 'Outros filmes da mesma franquia que não estão na pasta, anotados no catálogo.']]
-    .map(([k, t, s]) => { const L = W.filter(g => g.k === k); return L.length ? `<h2>${t}</h2><p class="sub">${s}</p>` + L.map(g => `<div class="g" data-g="${E(g.id)}">${g.i ? cov(g.i) : `<div class="cv"><span>${E(g.t[0])}</span></div>`}<div><b>${E(g.t)}</b></div><div>${E(g.w)}<small>${E(g.y)}</small></div><div><button data-w="q" aria-pressed="${me.W[g.id] === 'q'}">Quero</button><button data-w="x" aria-pressed="${me.W[g.id] === 'x'}">Ignorar</button></div></div>`).join('') : ''; }).join('') || '<h2>Nada faltando</h2><p class="sub">Não achei buracos na numeração dos episódios.</p>';
+    .map(([k, t, s]) => { const L = W.filter(g => g.k === k); return L.length ? `<h2>${t}</h2><p class="sub">${s}</p>` + L.map(g => `<div class="g" data-g="${E(g.id)}">${g.i ? cov(g.i) : `<div class="cv"><span>${E(g.t[0])}</span></div>`}<div>${g.i ? nt(g.i, g.t) : `<b>${E(g.t)}</b>`}</div><div>${E(g.w)}<small>${E(g.y)}</small></div><div><button data-w="q" aria-pressed="${me.W[g.id] === 'q'}">Quero</button><button data-w="x" aria-pressed="${me.W[g.id] === 'x'}">Ignorar</button></div></div>`).join('') : ''; }).join('') || '<h2>Nada faltando</h2><p class="sub">Não achei buracos na numeração dos episódios.</p>';
 }
 
 /* ---------- formatos ---------- */
@@ -167,7 +170,7 @@ function formats() {
   const tot = Object.values(S).reduce((a, v) => a + v[1], 0) || 1;
   $('fb').innerHTML = Object.entries(S).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => `<div><span><b class="k${cls(+k)}">${CODEC[k]}</b> ${v[0].toLocaleString('pt-BR')} ${v[0] > 1 ? 'vídeos' : 'vídeo'}, ${gb(v[1])}</span><i class="k${cls(+k)}" style="width:${v[1] / tot * 100}%"></i></div>`).join('');
   const H = I.filter(i => i.k[4]).sort((a, b) => b.k[4][1] - a.k[4][1]).slice(0, 20);
-  $('f4').innerHTML = H.map(i => `<div class="er"><div><b>${E(i.n)}</b></div><p>${gb(i.k[4][1])} em H.264, ${i.k[4][0]} de ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}</p><i class="k4" style="width:${i.k[4][1] / H[0].k[4][1] * 100}%"></i></div>`).join('') || '<p>Nenhum vídeo em H.264.</p>';
+  $('f4').innerHTML = H.map(i => `<div class="er"><div>${nt(i)}</div><p>${gb(i.k[4][1])} em H.264, ${i.k[4][0]} de ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}</p><i class="k4" style="width:${i.k[4][1] / H[0].k[4][1] * 100}%"></i></div>`).join('') || '<p>Nenhum vídeo em H.264.</p>';
   const X = I.filter(i => i.c !== 'F').flatMap(i => i.files.map(e => [e, i.n])).sort((a, b) => b[0][1] - a[0][1]).slice(0, 20);
   $('fe').innerHTML = X.map(([e, t]) => er(e, X[0][0][1], t)).join('') || '<p>Nenhum episódio.</p>';
 }
@@ -177,7 +180,7 @@ async function run(source) {
   if (busy) return; busy = true; stop = false; netRun++;
   const on = p => say(p.t + (p.of ? `: ${p.n.toLocaleString('pt-BR')} de ${p.of.toLocaleString('pt-BR')}` : '') + (p.left > 1 ? `. Faltam uns ${Math.ceil(p.left)} min. Pode ir usando, mas deixe esta aba aberta.` : ''), p.of ? p.n / p.of : -1, true);
   try {
-    const b = await buildCatalog(source, cat, on, () => stop);
+    const b = await buildCatalog(source, cat, on, () => stop, me.X);
     if (stop) { say('Leitura interrompida.'); return; }
     if (!b.cat.items.length) { say('Não achei vídeos nessa pasta. Escolha a pasta que contém os filmes e as séries.'); return; }
     LIVE = new Map(b.videos.filter(f => f.full).map(f => [f.full, f.get]));
@@ -230,7 +233,7 @@ async function online(force) {
         if (me2 !== netRun) return;
         if (!me.U[i.id]) me.V[i.id] = r.img || '';
         if (i.c !== 'F') i.tv = r.tv || null;
-        digest(i); document.querySelectorAll(`[data-c="${i.ix}"]`).forEach(b => { b.innerHTML = pic(i); }); keep();
+        digest(i); document.querySelectorAll(`[data-cv="${i.ix}"]`).forEach(b => { b.innerHTML = pic(i); }); keep();
       } catch { bad++; }
       n++; if (!busy && Date.now() > hold) say(`Buscando capas e listas de episódios: ${n} de ${need.length}. Já pode ir usando.`, n / need.length, true);
       await nap(ms);
@@ -240,7 +243,7 @@ async function online(force) {
   if (me2 !== netRun) return;
   await store(); refresh();
   const no = I.filter(i => !me.V[i.id]).length;
-  if (!busy) say(bad ? `${bad} títulos não responderam. Abra "Capas e episódios: fontes" para buscar de novo.` : no ? `Capas prontas. ${no} títulos ficaram sem capa: clique no quadrado para buscar com outro nome.` : '');
+  if (!busy && Date.now() > hold) say(bad ? `${bad} títulos não responderam. Abra "Capas e episódios: fontes" para buscar de novo.` : no ? `Capas prontas. ${no} títulos ficaram sem capa: clique no quadrado para buscar com outro nome.` : '');
 }
 const srcT = () => { $('srct').textContent = tvdb.token ? 'Capas: TheTVDB conectado' : 'Capas e episódios: fontes'; };
 $('tvf').onsubmit = async e => {
@@ -255,31 +258,28 @@ document.addEventListener('error', e => { if (e.target.closest?.('.cv')) e.targe
 document.addEventListener('click', async e => {
   const b = e.target.closest?.('button[data-c]'); if (!b) return;
   const i = I[b.dataset.c], q = prompt(`Capa de ${i.n}\nDigite outro nome para buscar ou cole o link de uma imagem (https://).`, i.n); if (!q) return;
-  try { const u = /^https:\/\//.test(q) ? q : (await lookup(i, q)).img; if (!u) { say('Não achei capa com esse nome.'); return; } me.V[i.id] = u; me.U[i.id] = 1; keep(); document.querySelectorAll(`[data-c="${i.ix}"]`).forEach(x => { x.innerHTML = pic(i); }); }
+  try { const u = /^https:\/\//.test(q) ? q : (await lookup(i, q)).img; if (!u) { say('Não achei capa com esse nome.'); return; } me.V[i.id] = u; me.U[i.id] = 1; keep(); document.querySelectorAll(`[data-cv="${i.ix}"]`).forEach(x => { x.innerHTML = pic(i); }); }
   catch { say('A busca falhou. Confira a internet e tente de novo.'); }
 });
 
 /* ---------- controles ---------- */
-const tab = v => { document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of ['org', 'pas', 'dup', 'lim', 'gap', 'fmt', 'fim']) $(s).hidden = s !== v; tree(); tidy(); dupes(); };
+const now = () => document.querySelector('#tabs [aria-pressed=true]').dataset.v;
+const VIEWS = ['org', 'pas', 'dup', 'lim', 'gap', 'fmt', 'fim'];
+const tab = v => { page.leave(true); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); };
 $('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { tab(b.dataset.v); if (cat) $('work').scrollIntoView({ block: 'nearest' }); } };
 $('st').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; $('q').value = $('fc').value = $('ff').value = ''; $('fs').value = b.dataset.f; lim = 50; tab('org'); list(); };
-$('shelf').onclick = e => { const i = I[e.target.dataset.k]; if (!i) return; $('fc').value = $('ff').value = $('fs').value = ''; $('q').value = i.r; tab('org'); list(); $('org').scrollIntoView(); };
+$('shelf').onclick = e => { page.open(I[e.target.dataset.k]); };
 for (const x of ['q', 'fc', 'ff', 'fs']) $(x).oninput = () => { lim = 50; list(); };
 $('more').onclick = () => { lim += 50; list(); };
 $('view').onclick = () => { const g = $('list').classList.toggle('gr'); $('view').textContent = g ? 'Ver em lista' : 'Ver em grade'; $('view').setAttribute('aria-pressed', g); };
 $('list').onclick = e => {
   const a = e.target.closest('.it'); if (!a) return; const i = I[a.dataset.k], t = e.target;
-  if (t.dataset.s) { decide([[i, { s: cur(i).s === t.dataset.s ? '' : t.dataset.s }]]); return; }
-  const open = t.closest('[data-e]'), ord = t.dataset.o; if (!open && !ord) return;
-  const b = a.querySelector('[data-e]'), x = a.querySelector('.eps');
-  if (open && !x.hidden) { x.hidden = true; b.setAttribute('aria-expanded', false); return; }
-  const o = ord || 'n', L = [...i.files]; if (o === 't') L.sort((p, q) => q[1] - p[1]);
-  const mx = Math.max(1, ...L.map(f => f[1])); x.hidden = false; b.setAttribute('aria-expanded', true);
-  x.innerHTML = (L.length > 1 ? `<div class="eh"><button data-o="n" aria-pressed="${o === 'n'}">Por nome</button><button data-o="t" aria-pressed="${o === 't'}">Maiores primeiro</button></div>` : '') + L.map(f => er(f, mx, '', from(i, f))).join('');
+  if (t.dataset.s) decide([[i, { s: cur(i).s === t.dataset.s ? '' : t.dataset.s }]]);
+  else if (!t.closest('button,select,input') && !String(getSelection())) page.open(i);
 };
 $('list').onchange = e => {
   const a = e.target.closest('.it'); if (!a) return; const i = I[a.dataset.k];
-  if (e.target.matches('.n')) { const n = e.target.value.replace(/[/\\:*?"<>|]/g, '').trim() || i.n; e.target.value = n; decide([[i, { n }]]); digest(i); } else if (e.target.matches('select')) decide([[i, { d: e.target.value }]]);
+  if (e.target.matches('select')) decide([[i, { d: e.target.value }]]);
 };
 $('bulk').onclick = () => decide(hit().filter(easy).map(i => [i, { s: 'ok' }]));
 for (const u of UNDO) $(u).onclick = () => { for (const [m, k, v] of (hist.pop() || []).reverse()) { if (v === undefined) delete me[m][k]; else me[m][k] = v; if (m === 'P' && by.get(k)) paint(by.get(k)); } after(); };
@@ -289,7 +289,7 @@ addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
 
 /* ---------- árvore de pastas ---------- */
 const open = new Set(), KEYS = { ren: 'or', all: 'oa' };
-let nodes = [], edit = '', drag = null;
+let nodes = [], drag = null;
 const side = () => me.opt.side;
 const files = n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'vídeo' : 'vídeos'}`;
 const FOLD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>', FILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM10 9.5v5l4-2.5z"/></svg>';
@@ -297,21 +297,20 @@ const target = x => side() ? x.path === REVIEW ? 'rev' : dests().find(k => label
 
 function tree() {
   if (!cat || $('pas').hidden) return;
-  const s = side(), o = me.opt, all = moves(I, cur, label, o, o.all, me.F, cat.extra), q = $('tq').value.trim().toLowerCase();
+  const s = side(), o = me.opt, all = moves(I, cur, label, o, o.all, me.F, cat.extra, me.R), q = $('tq').value.trim().toLowerCase();
   document.querySelectorAll('[data-side]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.side === s));
   $('opts').hidden = $('newd').hidden = $('tsv').hidden = !s; if (!s) $('ndf').hidden = true;
   $('os').value = o.season; for (const k in KEYS) $(KEYS[k]).checked = o[k];
   const L = q ? all.filter(m => (m[s] + ' ' + (m[3]?.n || '')).toLowerCase().includes(q)) : all, root = grow(L, s, q ? [] : s ? dests().map(label) : cat.empty || []);
   const vids = all.filter(m => m[2][2] >= 0), n = vids.filter(m => m[0] !== m[1]).length, twins = all.filter(m => m[4]).length;
-  $('psub').textContent = s ? `Prévia: ${n.toLocaleString('pt-BR')} de ${files(vids.length)} mudam de pasta ou de nome${twins ? `, e ${twins} são outra versão de um episódio que já está lá` : ''}. Arraste um título para outra pasta ou clique em Editar. Nada muda no servidor por aqui.` : 'As pastas como estão hoje, na última leitura.';
+  $('psub').textContent = s ? `Prévia: ${n.toLocaleString('pt-BR')} de ${files(vids.length)} mudam de pasta ou de nome${twins ? `, e ${twins} são outra versão de um episódio que já está lá` : ''}. Arraste um título para outra pasta ou clique em Abrir para ajustar só ele.` : 'As pastas como estão hoje, na última leitura.';
   nodes = []; const out = [];
   const walk = (x, l, max) => {
     const subs = sorted(x);
     for (const c of subs) {
       const k = nodes.push(c) - 1, on = q ? l < 1 || open.has(c.path) || (subs.length < 4 && c.v < 60) : open.has(c.path), i = c.it, p = i && cur(i), t = target(c), mine = s && t?.startsWith('x:') && !c.v;
       const tag = !s || !i ? '' : p.s ? `<em class="z-${p.s}">${ST[p.s]}</em>` : '<em>Sem decisão</em>';
-      out.push(`<div class="tr${i ? ' ti' : ''}${t ? ' td' : ''}" style="--l:${l}" data-t="${k}"${s && i ? ' draggable="true"' : ''}><button class="tw" aria-expanded="${on}"><span class="ar"></span>${FOLD}<b>${E(c.n)}</b></button><span class="tm">${c.v ? `${files(c.v)}, ${gb(c.g)}` : 'vazia'}</span>${tag}${s && i ? `<button class="te" aria-expanded="${edit === i.id}">Editar</button>` : mine ? '<button class="tx">Remover</button>' : !s && (l || !c.v) ? `<span class="tl"><button data-dir="${E(c.path)}/" title="Abrir na pasta" aria-label="Abrir na pasta">${IC.dir}</button><button class="del" data-deld="${E(c.path)}" title="Excluir pasta" aria-label="Excluir pasta">${IC.del}</button></span>` : ''}<i style="width:${max ? c.g / max * 100 : 0}%"></i></div>`);
-      if (s && i && edit === i.id && c.path === nodes[k].path) out.push(`<div class="ed" style="--l:${l}" data-t="${k}"><input class="n" aria-label="Nome da pasta" id="ed${i.ix}" value="${E(p.n)}"><div class="ct"><select aria-label="Pasta de destino">${pickD(p)}</select>${pickS(p)}</div><p>Hoje está em: ${E(i.id)}</p></div>`);
+      out.push(`<div class="tr${i ? ' ti' : ''}${t ? ' td' : ''}" style="--l:${l}" data-t="${k}"${s && i ? ' draggable="true"' : ''}><button class="tw" aria-expanded="${on}"><span class="ar"></span>${FOLD}<b>${E(c.n)}</b></button><span class="tm">${c.v ? `${files(c.v)}, ${gb(c.g)}` : 'vazia'}</span>${tag}${i ? `<button class="te" data-ti="${i.ix}">Abrir</button>` : ''}${s && i ? '' : mine ? '<button class="tx">Remover</button>' : !s && (l || !c.v) ? `<span class="tl"><button data-dir="${E(c.path)}/" title="Abrir na pasta" aria-label="Abrir na pasta">${IC.dir}</button><button class="del" data-deld="${E(c.path)}" title="Excluir pasta" aria-label="Excluir pasta">${IC.del}</button></span>` : ''}<i style="width:${max ? c.g / max * 100 : 0}%"></i></div>`);
       if (on) walk(c, l + 1, c.g);
     }
     const F = [...x.files].sort((a, b) => a.n.localeCompare(b.n, 'pt', { numeric: true }));
@@ -323,11 +322,11 @@ function tree() {
 }
 const base = p => p.split('/').pop();
 const opt = (k, v) => { me.opt = { ...me.opt, [k]: v }; keep(); sum(); tree(); };
-document.querySelectorAll('[data-side]').forEach(b => { b.onclick = () => { edit = ''; opt('side', +b.dataset.side); }; });
+document.querySelectorAll('[data-side]').forEach(b => { b.onclick = () => opt('side', +b.dataset.side); });
 $('os').onchange = e => opt('season', e.target.value);
 for (const k in KEYS) $(KEYS[k]).onchange = e => opt(k, e.target.checked);
 $('tq').oninput = () => tree();
-$('tshut').onclick = () => { open.clear(); edit = ''; tree(); };
+$('tshut').onclick = () => { open.clear(); tree(); };
 $('topen').onclick = () => { for (const x of nodes) if (!x.it) open.add(x.path); tree(); };
 $('newd').onclick = () => { $('ndf').hidden = false; $('ndn').focus(); };
 $('ndx').onclick = () => { $('ndf').hidden = true; $('ndn').value = ''; };
@@ -338,15 +337,9 @@ $('ndf').onsubmit = e => {
   me.X = [...me.X, n]; $('ndx').onclick(); keep(); list(); tree();
 };
 $('tree').onclick = e => {
-  const r = e.target.closest('[data-t]'); if (!r) return; const x = nodes[r.dataset.t], i = x.it;
-  if (e.target.dataset.s) { decide([[i, { s: cur(i).s === e.target.dataset.s ? '' : e.target.dataset.s }]]); return; }
-  if (e.target.closest('.te')) { edit = edit === i.id ? '' : i.id; tree(); return; }
+  const r = e.target.closest('[data-t]'); if (!r) return; const x = nodes[r.dataset.t];
   if (e.target.closest('.tx')) { me.X = me.X.filter(n => n !== x.path); keep(); list(); tree(); return; }
   if (e.target.closest('.tw')) { if (open.has(x.path)) open.delete(x.path); else open.add(x.path); tree(); $('tree').querySelector(`[data-t="${r.dataset.t}"] .tw`)?.focus(); }
-};
-$('tree').onchange = e => {
-  const r = e.target.closest('.ed'); if (!r) return; const i = nodes[r.dataset.t].it;
-  if (e.target.matches('.n')) decide([[i, { n: e.target.value.replace(/[/\\:*?"<>|]/g, '').trim() || i.n }]]); else decide([[i, { d: e.target.value, s: 'ok' }]]);
 };
 $('tree').ondragstart = e => { const r = e.target.closest?.('.ti'); if (!r) return; drag = nodes[r.dataset.t].it; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag.n); setTimeout(() => { if (drag) dock(true); }); };
 const dock = on => { $('dock').hidden = !on; if (on) $('dock').innerHTML = `<b>Soltar em</b>` + [...dests(), 'rev'].map(k => `<span data-k="${E(k)}">${E(k === 'rev' ? REVIEW : label(k))}</span>`).join(''); };
@@ -358,7 +351,7 @@ $('tree').ondragover = e => { const [r] = zone(e); $('tree').querySelector('.ove
 $('tree').ondrop = e => { const [r, t] = zone(e); if (!r) return; e.preventDefault(); land(t); };
 document.addEventListener('dragend', () => { drag = null; dock(false); $('tree').querySelector('.over')?.classList.remove('over'); });
 $('tsv').onclick = () => {
-  const L = moves(I, cur, label, me.opt, false, me.F, cat.extra).filter(m => m[0] !== m[1]);
+  const L = moves(I, cur, label, me.opt, false, me.F, cat.extra, me.R).filter(m => m[0] !== m[1]);
   if (!L.length) { tell('Ainda não há mudanças marcadas. Escolha Aplicar ou Para revisar em pelo menos um título.'); return; }
   save(new Blob(['de\tpara\n' + L.map(m => m[0] + '\t' + m[1]).join('\n') + '\n'], { type: 'text/tab-separated-values' }), 'lista-de-mudancas.tsv');
 };
@@ -393,8 +386,8 @@ function tidy() {
   $('ll').innerHTML =
     crowd('bare', 'Vídeos sem pasta', 'Estão soltos na pasta principal. O botão cria uma pasta com o nome do título e coloca o vídeo e a legenda dentro.', bare, i => `<div class="cp"><div><b>${E(base(i.id))}</b><small>${E(i.id)}</small><span>Pasta nova: ${E(label(cur(i).d) + '/' + cur(i).n)}</span></div><button class="mk" data-mkd="${i.ix}">Criar pasta e colocar dentro</button>${see(i.id)}${spot(i.id)}</div>`, bare.length > 1 ? `<p><button class="pri" data-mka>Criar pasta para os ${bare.length}</button></p>` : '') +
     crowd('odd', 'Vídeos que não combinam com a pasta', 'Propaganda, amostras, episódios cortados ou arquivos fora do padrão dos vizinhos.', INS.odd, x => `<div class="cp" data-f="${E(x.p)}"><div><b>${E(base(x.p))}</b><small>${E(dirOf(x.p))}</small><span>${E(x.why)}. ${info(x.e)}</span></div>${two(x.p)}</div>`) +
-    crowd('lost', 'Episódios na pasta de outra temporada', 'Vão para a temporada certa quando você aplicar o título.', INS.lost, x => { const p = cur(x.i); return `<div class="cp"><div><b>${E(x.i.n)}</b><span>${x.n} ${x.n > 1 ? 'episódios' : 'episódio'} da temporada ${x.s} na pasta da ${x.f}</span></div><button data-ok="${x.i.ix}" aria-pressed="${p.s === 'ok'}">Aplicar título</button></div>`; }) +
-    crowd('wrong', 'Títulos na categoria errada', 'Série com atores na pasta de desenhos, ou o contrário.', wrong, i => { const t = i.f.includes('ser') ? 'S' : 'D', p = cur(i); return `<div class="cp"><div><b>${E(i.n)}</b><small>${E(i.id)}</small></div><button data-mv="${i.ix}/${t}" aria-pressed="${p.s === 'ok' && p.d === t}">Mover para ${E(label(t))}</button></div>`; }) +
+    crowd('lost', 'Episódios na pasta de outra temporada', 'Vão para a temporada certa quando você aplicar o título.', INS.lost, x => { const p = cur(x.i); return `<div class="cp"><div>${nt(x.i)}<span>${x.n} ${x.n > 1 ? 'episódios' : 'episódio'} da temporada ${x.s} na pasta da ${x.f}</span></div><button data-ok="${x.i.ix}" aria-pressed="${p.s === 'ok'}">Aplicar título</button></div>`; }) +
+    crowd('wrong', 'Títulos na categoria errada', 'Série com atores na pasta de desenhos, ou o contrário.', wrong, i => { const t = i.f.includes('ser') ? 'S' : 'D', p = cur(i); return `<div class="cp"><div>${nt(i)}<small>${E(i.id)}</small></div><button data-mv="${i.ix}/${t}" aria-pressed="${p.s === 'ok' && p.d === t}">Mover para ${E(label(t))}</button></div>`; }) +
     crowd('junk', 'Arquivos que não são mídia', 'Programas, atalhos, imagens e textos que vieram com os downloads.', [...junk].sort((a, b) => (b.k === 'exe') - (a.k === 'exe')), x => `<div class="cp${x.k === 'exe' ? ' bad' : ''}" data-f="${E(x.p)}"><div><b>${E(base(x.p))}</b><small>${E(dirOf(x.p))}</small><span>${E(x.t)}${x.k === 'exe' ? '. Não abra: programa não deveria estar entre vídeos' : ''}</span></div>${two(x.p)}</div>`, todo.length ? `<p><button class="pri" data-junk>Marcar ${todo.length} para revisar</button></p>` : '') +
     crowd('rest', 'Outros arquivos', 'Não são vídeo nem legenda, mas podem ser seus. Confira antes de tirar.', rest, x => `<div class="cp" data-f="${E(x.p)}"><div><b>${E(base(x.p))}</b><small>${E(dirOf(x.p))}</small><span>${E(x.t)}</span></div>${two(x.p)}</div>`) +
     crowd('empty', 'Pastas vazias', 'Não têm nenhum arquivo visível.', cat.empty || [], p => `<div class="cp"><div><b>${E(p)}</b></div><button class="del" data-deld="${E(p)}">Excluir</button></div>`) +
@@ -406,8 +399,7 @@ $('ll').onclick = e => {
   const t = e.target, d = t.dataset;
   if (d.more) { more[d.more] = (more[d.more] || 15) + 40; tidy(); return; }
   if ('junk' in d) { mark(INS.junk.filter(x => ['exe', 'sob', 'img'].includes(x.k) && !me.F[x.p]).map(x => [x.p, 'rev'])); return; }
-  if (d.go) { const i = I[d.go]; $('fc').value = $('ff').value = $('fs').value = ''; $('q').value = i.r; tab('org'); list(); $('org').scrollIntoView(); return; }
-  if (d.ok) { const i = I[d.ok]; decide([[i, { s: cur(i).s === 'ok' ? '' : 'ok' }]]); return; }
+    if (d.ok) { const i = I[d.ok]; decide([[i, { s: cur(i).s === 'ok' ? '' : 'ok' }]]); return; }
   if (d.mv) { const [k, c] = d.mv.split('/'); decide([[I[k], { d: c, s: 'ok' }]]); return; }
   if (d.file) { const p = t.closest('[data-f]').dataset.f; mark([[p, me.F[p] === d.file ? undefined : d.file]]); return; }
 };
@@ -420,12 +412,11 @@ const source = (x, many) => { const sub = /(^|\/)[._]*convert[^/]*\//i.test(x.e[
 const marks = v => Object.keys(me.F).filter(p => me.F[p] === v);
 const weigh = () => new Map([...I.flatMap(i => i.files.map(e => [from(i, e), e[1]])), ...(cat.held || []).map(h => [h[0], h[1]])]);
 
+function index() { look(); for (const k of ['same', 'twin', 'diff']) for (const g of INS[k]) g.kind = k; ALL = [...INS.same, ...INS.twin, ...INS.diff]; ALL.forEach((g, n) => { g.ix = n; }); return ALL; }
 function clusters() {
   const q = $('dq').value.trim().toLowerCase(), k = $('dk').value, st = $('ds').value, M = new Map();
-  look(); for (const k of ['same', 'twin', 'diff']) for (const g of INS[k]) g.kind = k;
-  ALL = [...INS.same, ...INS.twin, ...INS.diff];
-  ALL.forEach((g, n) => {
-    g.ix = n;
+  index();
+  ALL.forEach(g => {
     if (g.kind === 'diff' || k && g.kind !== k || st && (st === 'ok') !== !!settled(g)) return;
     const it = [...new Set(g.map(x => x.i))].sort((a, b) => a.ix - b.ix), name = it.map(i => i.n).join(' + ');
     if (q && !(name + ' ' + g.map(x => x.p).join(' ')).toLowerCase().includes(q)) return;
@@ -443,7 +434,7 @@ const group = L => { const w = kept(L); return `<div class="gr2" data-g2="${L.ix
 function regret() {
   const out = [];
   for (const [day, p] of me.D) {
-    const a = p.split('/'), i = by.get(a.slice(0, 2).join('/')) || by.get(a[0]); if (!i || i.c === 'F' || !VID.test(p)) continue;
+    const i = owner(by, p); if (!i || i.c === 'F' || !VID.test(p)) continue;
     const rel = p.slice(i.id.length + 1), ep = episodeOf(rel); if (!ep) continue;
     const twin = i.files.filter(e => { const q = episodeOf(e[0]); return q && q.s === ep.s && q.e[0] === ep.e[0] && q.l === ep.l; });
     if (twin.length && twin.every(e => trust([{ p: from(i, e), e, i }, { p, e: [rel, ...e.slice(1)], i }]) === 'no')) out.push([day, p]);
@@ -464,10 +455,10 @@ function dupes() {
   $('dal').innerHTML = (lost.length ? `<div class="mis alert"><b>Confira o que já foi excluído (${lost.length}).</b> O número era igual ao de outro episódio, mas o título era diferente, então podia ser único. Se precisar, recupere pelo snapshot do servidor.${lost.map(([, p]) => `<br>${E(p)}`).join('')}</div>` : '') + INS.clash.map(c => `<p class="mis alert"><b>${E(c.i.n)}:</b> ${c.n} vídeos são os mesmos em "${E(base(c.d[0]))}" e "${E(base(c.d[1]))}", com números diferentes. Uma das duas pastas está com o conteúdo errado, e a temporada verdadeira pode estar faltando.</p>`).join('');
   $('dls').innerHTML = C.map(c => {
     const on = wide.has(c.id), a = auto(c.L).length, n = more['d' + c.id] || 20, done = c.L.length - c.todo;
-    return `<div class="dc" data-dc="${E(c.id)}"><div class="dh">${cov(c.it[0])}<div class="di"><b>${E(c.name)}</b><span>${c.L.length} ${c.L.length > 1 ? 'grupos' : 'grupo'}, ${gb(c.w)} a mais. ${done ? `${done} ${done > 1 ? 'decididos' : 'decidido'}.` : 'Nenhum decidido.'}${c.L.some(g => !sure(g) && !settled(g)) ? ` <em>${c.L.filter(g => !sure(g) && !settled(g)).length} para conferir</em>` : ''}</span><i><u style="width:${done / c.L.length * 100}%"></u></i></div><button data-open aria-expanded="${on}">${on ? 'Fechar' : 'Ver cópias'}</button>${a ? `<button data-autoc>Escolher sozinho</button>` : ''}</div>${c.src.size > 1 ? `<p class="ds"><span>Ficar sempre com</span>${[...c.src].map(([k, v]) => `<button data-src="${E(k)}">${E(k)} <small>${v}</small></button>`).join('')}</p>` : ''}${on ? c.L.slice(0, n).map(group).join('') + (c.L.length > n ? `<button class="more" data-moreg>Mostrar mais ${Math.min(40, c.L.length - n)}</button>` : '') : ''}</div>`;
+    return `<div class="dc" data-dc="${E(c.id)}"><div class="dh">${cov(c.it[0])}<div class="di">${c.it.map(i => nt(i)).join(' + ')}<span>${c.L.length} ${c.L.length > 1 ? 'grupos' : 'grupo'}, ${gb(c.w)} a mais. ${done ? `${done} ${done > 1 ? 'decididos' : 'decidido'}.` : 'Nenhum decidido.'}${c.L.some(g => !sure(g) && !settled(g)) ? ` <em>${c.L.filter(g => !sure(g) && !settled(g)).length} para conferir</em>` : ''}</span><i><u style="width:${done / c.L.length * 100}%"></u></i></div><button data-open aria-expanded="${on}">${on ? 'Fechar' : 'Ver cópias'}</button>${a ? `<button data-autoc>Escolher sozinho</button>` : ''}</div>${c.src.size > 1 ? `<p class="ds"><span>Ficar sempre com</span>${[...c.src].map(([k, v]) => `<button data-src="${E(k)}">${E(k)} <small>${v}</small></button>`).join('')}</p>` : ''}${on ? c.L.slice(0, n).map(group).join('') + (c.L.length > n ? `<button class="more" data-moreg>Mostrar mais ${Math.min(40, c.L.length - n)}</button>` : '') : ''}</div>`;
   }).join('') || `<p>${ALL.length ? 'Nenhuma duplicata com esses filtros.' : cat.same ? 'Nenhuma duplicata encontrada.' : 'Clique em "Reler a pasta" para procurar arquivos iguais.'}</p>`;
   $('dtw').innerHTML = crowd('diff', 'Mesmo número, episódios diferentes', 'O número se repete, mas os títulos não combinam. É provável que seja só numeração errada, então não trato como duplicata. Compare antes de tirar qualquer um.', INS.diff, group) +
-    crowd('twice', 'Mesmo título em mais de uma pasta', 'Pastas diferentes que parecem ser da mesma série ou do mesmo filme.', INS.twice, L => `<div class="gr2">${L.map(i => `<div class="cp"><div><b>${E(i.n)}</b><small>${E(i.id)}</small><span>${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</span></div><button data-go="${i.ix}">Ver título</button></div>`).join('')}</div>`);
+    crowd('twice', 'Mesmo título em mais de uma pasta', 'Pastas diferentes que parecem ser da mesma série ou do mesmo filme.', INS.twice, L => `<div class="gr2">${L.map(i => `<div class="cp"><div><b>${E(i.n)}</b><small>${E(i.id)}</small><span>${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</span></div><button data-ti="${i.ix}">Abrir</button></div>`).join('')}</div>`);
   $('dhe').innerHTML = crowd('held', 'Já separadas no servidor', `Estão nas pastas "${DUPS}" e "${REVIEW}". Confira com calma, devolva o que quiser e exclua o resto.`, H, h => `<div class="cp"><div><b>${E(base(h[0]))}</b><small>${E(dirOf(h[0]))}</small><span>${h[2] ? info(h) : mb(h[1])}</span></div><button data-back="${E(h[0])}">Devolver</button>${tools(h[0])}</div>`, H.length ? `<p class="sub"><b>${gb(H.reduce((a, h) => a + h[1], 0))}</b> no total. <button class="del" data-delheld>Excluir ${H.length === 1 ? 'esse arquivo' : `os ${H.length.toLocaleString('pt-BR')}`}</button></p>` : '');
 }
 for (const k of ['dq', 'dk', 'ds']) $(k).oninput = dupes;
@@ -482,19 +473,21 @@ $('dmove').onclick = () => {
     said: n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'cópia foi' : 'cópias foram'} para a pasta "${DUPS}". `, later: () => tell('Continuam marcadas. Baixe a lista de mudanças na aba Pastas e mande no chat do Claude.'),
   });
 };
+// botões de um grupo de cópias, na aba Duplicatas e na página do título
+function onGroup(t, near) {
+  const g = t.closest('[data-g2]'); if (!g) return false;
+  const d = t.dataset, L = ALL[g.dataset.g2], Q = near(L);
+  if ('cmp' in d) compare(Q, Q.indexOf(L));
+  else if ('all' in d) mark(L.map(x => [x.p, L.every(y => me.F[y.p] === 'keep') ? undefined : 'keep']));
+  else if (d.keep) mark(kept(L) === L[d.keep] ? L.map(x => [x.p, undefined]) : choose(L, L[d.keep]));
+  return true;
+}
 $('dup').onclick = e => {
   const t = e.target.closest('button') || e.target, d = t.dataset;
   if (d.more) { more[d.more] = (more[d.more] || 15) + 40; dupes(); return; }
-  if (d.go) { const i = I[d.go]; $('fc').value = $('ff').value = $('fs').value = ''; $('q').value = i.r; tab('org'); list(); $('org').scrollIntoView(); return; }
-  if (d.back) { giveBack([d.back]); return; }
-  const g = t.closest('[data-g2]'), box = t.closest('[data-dc]');
-  if (g) {
-    const L = ALL[g.dataset.g2], Q = L.kind === 'diff' ? INS.diff : line;
-    if ('cmp' in d) compare(Q, Q.indexOf(L));
-    else if ('all' in d) mark(L.map(x => [x.p, L.every(y => me.F[y.p] === 'keep') ? undefined : 'keep']));
-    else if (d.keep) mark(kept(L) === L[d.keep] ? L.map(x => [x.p, undefined]) : choose(L, L[d.keep]));
-    return;
-  }
+    if (d.back) { giveBack([d.back]); return; }
+  const box = t.closest('[data-dc]');
+  if (onGroup(t, L => L.kind === 'diff' ? INS.diff : line)) return;
   if (!box) return; const id = box.dataset.dc, C = clusters().find(c => c.id === id); if (!C) return;
   if ('open' in d) { if (wide.has(id)) wide.delete(id); else wide.add(id); dupes(); return; }
   if ('moreg' in d) { more['d' + id] = (more['d' + id] || 20) + 40; dupes(); return; }
@@ -513,8 +506,8 @@ function giveBack(P) {
     title: 'Devolver ao lugar de antes', text: 'O arquivo volta para a pasta de onde saiu.', go: 'Devolver', verb: 'Devolvendo', jobs,
     after: ok => {
       for (const [f, to] of ok) {
-        const h = cat.held.find(x => x[0] === f), a = to.split('/'), deep = catOf(a[0]) && a.length > 1, id = deep ? a.slice(0, 2).join('/') : a[0], solo = a.length === (deep ? 2 : 1), i = cat.items.find(x => x.id === id), e = [solo ? a.at(-1) : a.slice(deep ? 2 : 1).join('/'), ...h.slice(1)];
-        if (i) i.files.push(e); else { const c = catOf(a[0]) || 'F', r = deep ? a[1] : a[0]; cat.items.push({ id, top: deep ? a[0] : '', c, r, n: cleanName(r), d: c, loose: solo ? 1 : 0, j: 0, x: 0, files: [e] }); }
+        const h = cat.held.find(x => x[0] === f), a = to.split('/'), own = me.X.find(x => to.startsWith(x + '/')), lv = own ? own.split('/').length : catOf(a[0]) && a.length > 1 ? 1 : 0, id = a.slice(0, lv + 1).join('/'), solo = a.length === lv + 1, i = cat.items.find(x => x.id === id), e = [solo ? a.at(-1) : a.slice(lv + 1).join('/'), ...h.slice(1)];
+        if (i) i.files.push(e); else { const c = catOf(a[0]) || (episodeOf(to) ? 'S' : 'F'), r = a[lv]; cat.items.push({ id, top: a.slice(0, lv).join('/'), c, r, n: cleanName(r), d: own ? 'x:' + own : c, loose: solo ? 1 : 0, j: 0, x: 0, files: [e] }); }
       }
       const out = new Set(ok.map(o => o[0])); cat.held = cat.held.filter(h => !out.has(h[0])); drop([], []);
     },
@@ -587,7 +580,7 @@ function drop(paths, dirs) {
   cat.held = (cat.held || []).filter(h => !gone.has(h[0]));
   cat.empty = (cat.empty || []).filter(p => !out.has(p));
   cat.same = (cat.same || []).map(g => g.filter(p => !gone.has(p))).filter(g => g.length > 1);
-  for (const p of paths) delete me.F[p];
+  for (const p of paths) { delete me.F[p]; delete me.R[p]; }
   hist = []; const y = scrollY; use(cat); for (const u of UNDO) $(u).disabled = true; keep(); store(); scrollTo(0, y);
 }
 document.addEventListener('click', e => {
@@ -646,7 +639,7 @@ function carry(c) {
   if (c.name) $('mn').value = c.name;
   plan(); $('mdl').showModal();
 }
-const goes = (L, name) => { const as = i => ({ ...cur(i), ...(name ? { n: name } : {}), s: 'ok' }); return moves(L, as, label, me.opt, true, {}, (cat.extra || []).filter(isSub)).filter(m => m[3] && L.includes(m[3]) && m[0] !== m[1]).map(m => ({ from: m[0], to: m[1], mb: m[2][2] < 0 ? -1 : m[2][1], i: m[3] })); };
+const goes = (L, name) => { const as = i => ({ ...cur(i), ...(name ? { n: name } : {}), s: 'ok' }); return moves(L, as, label, me.opt, true, {}, (cat.extra || []).filter(isSub), me.R).filter(m => m[3] && L.includes(m[3]) && m[0] !== m[1]).map(m => ({ from: m[0], to: m[1], mb: m[2][2] < 0 ? -1 : m[2][1], i: m[3] })); };
 function plan() {
   const c = put_, name = c.name ? $('mn').value.replace(/[/\\:*?"<>|]/g, '').trim() : '';
   if (c.names) { c.jobs = goes(c.L, name); $('mr').checked = me.opt.ren; }
@@ -687,7 +680,7 @@ function moved(ok) {
   for (const i of [...I]) {
     const to = i.loose && M.get(i.id); if (!to) continue;
     const a = to.split('/'), file = a.pop(), id = a.join('/'), old = i.id, e = i.files[0], there = cat.items.find(o => o.id === id);
-    e[0] = file; delete me.P[old]; if (me.F[old]) { me.F[to] = me.F[old]; delete me.F[old]; }
+    e[0] = file; delete me.P[old]; delete me.R[old]; if (me.F[old]) { me.F[to] = me.F[old]; delete me.F[old]; }
     if (there) { there.files.push(e); cat.items = cat.items.filter(o => o !== i); continue; }
     for (const k of ['V', 'U']) if (me[k][old] !== undefined) { me[k][id] = me[k][old]; delete me[k][old]; }
     i.id = id; i.top = a.slice(0, -1).join('/'); i.r = i.n = a.at(-1); i.loose = 0; i.f0 = (i.f0 || []).filter(f => f !== 'sol');
@@ -698,10 +691,62 @@ function moved(ok) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest?.('button'); if (!b || !cat) return; const d = b.dataset;
-  if (d.see) watch(d.see); else if (d.dir) reveal(d.dir); else if (d.mkd) nest([I[d.mkd]]); else if ('mka' in d) nest(I.filter(i => i.loose));
+  if (d.ti) page.open(I[d.ti]); else if (d.see) watch(d.see); else if (d.dir) reveal(d.dir); else if (d.mkd) nest([I[d.mkd]]); else if ('mka' in d) nest(I.filter(i => i.loose));
 });
+
+/* ---------- página de um título ---------- */
+let queue = [];
+const solo = on => {
+  if (on && $('tit').hidden) queue = hit();
+  document.body.classList.toggle('solo', on); $('tit').hidden = !on; if (on) for (const s of VIEWS) $(s).hidden = true;
+};
+page.setup({
+  by: () => by, items: () => { const L = queue.filter(i => by.get(i.id) === i), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare,
+  opt: () => me.opt, F: () => me.F, R: () => me.R, extra: () => cat.extra || [], kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
+  onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
+});
+// Faz na pasta o que está no plano de um título.
+function apply(i, P) {
+  const L = P.filter(m => m[0] !== m[1]), tot = L.reduce((a, m) => a + Math.max(0, m[2][1]), 0);
+  const jobs = inOrder(L.map(m => ({ from: m[0], to: m[1], mb: m[2][2] < 0 ? -1 : m[2][1] })));
+  carry({
+    title: `Organizar "${cur(i).n}" na pasta`, text: `${L.length.toLocaleString('pt-BR')} ${L.length === 1 ? 'arquivo muda' : 'arquivos mudam'} de lugar ou de nome, ${gb(tot)}. Nada é apagado.`, go: 'Aplicar agora', verb: 'Organizando', jobs, after: ok => settle(i, P, ok),
+    said: () => 'Pasta organizada. ', later: () => { decide([[i, { s: 'ok' }]]); tell('Ficou no plano. Baixe a lista de mudanças na aba Pastas e mande no chat do Claude.'); },
+  });
+}
+// Atualiza o catálogo depois de mover os arquivos de um título. P é o plano, ok o que deu certo.
+function settle(i, P, ok) {
+  const M = new Map(joined(ok)), at = p => M.get(p) || p, away = p => [REVIEW, DUPS].some(x => p.startsWith(x + '/')), old = i.id, p = cur(i), go = [], stay = [], hold_ = []; let home = '';
+  for (const [src, to, e, own, , h] of P) {
+    const now_ = at(src); if (own !== i || e[2] < 0) continue;
+    if (now_ !== src && away(now_)) hold_.push([now_, ...e.slice(1)]);
+    else if (now_ === src && src !== to) stay.push(e);
+    else { home = h; go.push([now_, e]); }
+    if (now_ !== src) { const r = me.R[src]; delete me.R[src]; if (r && !away(now_) && (r.n || r.d != null)) me.R[now_] = { ...(r.n ? { n: r.n } : {}), ...(r.d != null ? { d: r.d } : {}) }; const f = me.F[src]; delete me.F[src]; if (f === 'keep') me.F[now_] = f; }
+  }
+  cat.held = [...(cat.held || []), ...hold_];
+  const there = cat.items.find(o => o !== i && o.id === home), whole = !stay.length;
+  for (const [q, e] of go) e[0] = q.slice(home.length + 1);
+  if (go.length && home !== old || i.loose && go.length) {
+    const a = home.split('/'), top = a.slice(0, -1).join('/'), fresh = { id: home, top, c: catOf(top) || i.c, r: a.at(-1), n: a.at(-1), d: p.d, loose: 0, files: go.map(x => x[1]) };
+    if (there) there.files.push(...fresh.files);
+    else if (whole) { for (const k of ['V', 'U']) if (me[k][old] !== undefined) { me[k][home] = me[k][old]; delete me[k][old]; } delete me.P[old]; for (const g of cat.gaps || []) if (g.i === old) g.i = home; Object.assign(i, fresh); }
+    else { cat.items.push({ ...i, ...fresh }); if (me.V[old] !== undefined) me.V[home] = me.V[old]; }
+    if (whole && there) { delete me.P[old]; i.files = []; } else if (!whole) i.files = stay;
+    if (whole) page.moved(home);
+  } else i.files = [...go.map(x => x[1]), ...stay];
+  // o que deu certo já está como o plano pedia
+  if (whole) { if (go.length) me.P[home] = { s: 'skip', d: p.d }; else delete me.P[old]; }
+  cat.items = cat.items.filter(x => x.files.length);
+  cat.extra = (cat.extra || []).map(at).filter(x => !away(x));
+  if (!cat.extra.some(x => x.startsWith(i.id + '/') && !isSub(x))) i.j = i.x = 0;
+  i.f0 = (i.f0 || []).filter(f => !(f === 'sol' && !i.loose) && !(['sob', 'exe'].includes(f) && !i.j && !i.x));
+  cat.same = (cat.same || []).map(g => g.map(at).filter(x => !away(x))).filter(g => g.length > 1);
+  for (const [f] of ok) LIVE.delete(f);
+  hist = []; use(cat); for (const u of UNDO) $(u).disabled = true; keep(); store();
+}
 
 /* ---------- começo ---------- */
 srcT();
 const saved = await take('cat');
-if (saved?.v === 1 && saved.items?.length && !cat && !busy) { use(saved); online(); }
+if (saved?.v === 1 && saved.items?.length && !cat && !busy) { use(saved); page.fromHash(); online(); }

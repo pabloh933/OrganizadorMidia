@@ -112,3 +112,19 @@ export async function relocate(root, jobs, on, stop, copy) {
   for (const d of [...homes].sort((a, b) => b.length - a.length)) try { await F.prune(d); } catch { /* a pasta fica */ }
   return out;
 }
+
+// Põe as mudanças em uma ordem em que nenhum destino esteja ocupado por outro arquivo que ainda vai sair.
+// Trocas em círculo e mudanças só de maiúsculas passam por um nome provisório.
+export function inOrder(jobs) {
+  const low = p => p.toLowerCase(), left = new Map(jobs.map(j => [low(j.from), j])), out = [], late = [];
+  let go = true;
+  while (left.size) {
+    go = false;
+    for (const [k, j] of left) if (!left.has(low(j.to))) { out.push(j); left.delete(k); go = true; }
+    if (!go) { const [k, j] = left.entries().next().value, tmp = j.to.replace(/(\.\w+)?$/, ' (organizando)$1'); out.push({ ...j, to: tmp }); late.push({ ...j, from: tmp }); left.delete(k); }
+  }
+  return [...out, ...late];
+}
+// Junta os passos provisórios em pares origem e destino final.
+const TMP = / \(organizando\)(\.\w+)?$/;
+export const joined = ok => { const M = new Map(ok), mid = new Set(ok.map(o => o[1]).filter(t => TMP.test(t))); return ok.filter(([f]) => !mid.has(f)).map(([f, t]) => [f, mid.has(t) && M.get(t) || t]); };

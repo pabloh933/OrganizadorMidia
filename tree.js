@@ -7,6 +7,8 @@ const AWAY = { rev: REVIEW, dup: DUPS };
 const SUB = /\.(srt|ass|ssa|sub|idx|vtt)$/i;
 const two = n => String(n).padStart(2, '0');
 const base = p => p.split('/').pop();
+// Procura o título dono de um caminho, da pasta mais funda para a mais rasa.
+export function owner(map, p) { for (let k = p.length; k > 0; k = p.lastIndexOf('/', k - 1)) { const v = map.get(p.slice(0, k)); if (v) return v; } return null; }
 export const from = (i, e) => i.loose ? i.id : i.id + '/' + e[0];
 
 // Subpasta que é outra série dentro da mesma franquia, e não uma temporada nem uma sobra de conversão.
@@ -16,29 +18,33 @@ export function branch(i, rel) {
   return safe(cleanName(a[0]));
 }
 
-function wanted(i, p, e, dest, opt, big) {
+// r é o ajuste manual do arquivo: {s: temporada, e: episódio, n: nome, d: pasta dentro do título}
+function wanted(i, p, e, dest, opt, big, r = {}) {
   const src = from(i, e), file = base(src), ext = (file.match(VIDEO) || [''])[0].toLowerCase(), old = i.loose ? '' : i.id;
   if (p.s === 'skip') return [src, old];
   const aside = [REVIEW + '/' + src, old && REVIEW + '/' + old];
   if (p.s === 'rev') return aside;
-  const name = safe(p.n) || i.r, home = dest + '/' + name, to = x => [home + '/' + x, home];
+  const name = safe(p.n) || i.r, home = dest + '/' + name, own = r.n ? safe(r.n) + ext : '';
+  const to = x => { const k = x.lastIndexOf('/'), d = r.d ?? x.slice(0, Math.max(0, k)); return [home + '/' + (d ? d + '/' : '') + (own || x.slice(k + 1)), home]; };
   if (i.c === 'F') {
     if (i.files.length === 1) return to(opt.ren ? name + ext : file);
     if (!/^cole[cç][aã]o/i.test(p.n)) {
       if (e === big) return to(opt.ren ? name + ext : file);
-      if (e[1] < big[1] * .1) return aside;
+      if (e[1] < big[1] * .1 && !own && r.d == null) return aside;
     }
     return to(opt.ren ? safe(cleanName(file)) + ext : file);
   }
-  const ep = episodeOf(e[0]), s = ep ? ep.s : seasonOfFolder(e[0]), sub = branch(i, e[0]), in_ = sub ? sub + '/' : '';
+  let ep = episodeOf(e[0]); const hand = r.s != null || r.e != null;
+  if (hand && (r.e != null || ep)) ep = { s: r.s ?? ep?.s ?? (seasonOfFolder(e[0]) || 1), e: r.e != null ? [r.e] : ep.e, l: r.e != null ? '' : ep.l, t: ep ? ep.t : ' - ' + cleanName(file) };
+  const s = ep ? ep.s : r.s ?? seasonOfFolder(e[0]), sub = branch(i, e[0]), in_ = sub ? sub + '/' : '';
   if (!ep) return to(s ? `${in_}${opt.season} ${two(s)}/${file}` : i.loose ? file : sub ? sub + e[0].slice(e[0].indexOf('/')) : e[0]);
   const t = epTitle(ep.t), num = `S${two(ep.s)}E${two(ep.e[0])}${ep.l}` + (ep.e.length > 1 ? `-E${two(ep.e.at(-1))}` : '');
-  return to(`${in_}${opt.season} ${two(s)}/${opt.ren ? `${sub || name} - ${num}${t ? ' - ' + t : ''}${ext}` : file}`);
+  return to(`${in_}${opt.season} ${two(s)}/${opt.ren || hand ? `${sub || name} - ${num}${t ? ' - ' + t : ''}${ext}` : file}`);
 }
 
 // Lista [origem, destino, arquivo, título, repetido, pasta do título]. Dois arquivos nunca recebem o mesmo destino.
 // ov guarda decisões por arquivo: 'rev' (para revisar), 'dup' (duplicata) ou 'keep' (fica). extra são os arquivos que não são vídeo.
-export function moves(items, cur, label, opt, all, ov = {}, extra = []) {
+export function moves(items, cur, label, opt, all, ov = {}, extra = [], R = {}) {
   const used = new Map(), out = [], state = new Map(), near = new Map();
   for (const i of items) {
     let p = cur(i);
@@ -47,7 +53,7 @@ export function moves(items, cur, label, opt, all, ov = {}, extra = []) {
     state.set(i.id, [i, p, dest]);
     for (const e of i.files) {
       const src = from(i, e), gone = p.s !== 'rev' && AWAY[ov[src]];
-      let [to, home] = gone ? [gone + '/' + src, i.loose ? '' : gone + '/' + i.id] : wanted(i, p, e, dest, opt, big), twin = false;
+      let [to, home] = gone ? [gone + '/' + src, i.loose ? '' : gone + '/' + i.id] : wanted(i, p, e, dest, opt, big, R[src]), twin = false;
       const first = used.get(to.toLowerCase());
       if (first !== undefined) {
         twin = true;
@@ -61,7 +67,7 @@ export function moves(items, cur, label, opt, all, ov = {}, extra = []) {
     }
   }
   for (const src of extra) {
-    const a = src.split('/'), hit = state.get(a.slice(0, 2).join('/')) || state.get(a[0]), sub = SUB.test(src), dir = src.slice(0, src.lastIndexOf('/') + 1);
+    const hit = owner(state, src), sub = SUB.test(src), dir = src.slice(0, src.lastIndexOf('/') + 1);
     let to = src, home = '', i = hit?.[0] || null;
     if (ov[src] === 'rev') to = REVIEW + '/' + src;
     else if (sub) {

@@ -44,7 +44,8 @@ export async function listFiles(source, on, stop) {
   return { root, files: out, empty };
 }
 
-export async function buildCatalog(source, old, on, stop) {
+// known são as pastas criadas no site: contam como categoria, e não como um título.
+export async function buildCatalog(source, old, on, stop, known = []) {
   on({ t: 'Listando arquivos' });
   const { root, files, empty } = await listFiles(source, n => on({ t: `Listando arquivos: ${n}` }), stop);
   const videos = files.filter(f => VIDEO.test(f.p) && !/(^|\/)\.(unwanted|_)/.test(f.p));
@@ -55,18 +56,18 @@ export async function buildCatalog(source, old, on, stop) {
     if (++n % 50 === 0) on({ t: 'Vendo tamanhos', n, of: videos.length });
   }, stop);
 
-  const pre = catOf(root) ? root + '/' : '', cats = {}, extra = [], held = [], map = new Map(), prev = new Map((old?.items || []).map(i => [i.id, i]));
+  const pre = catOf(root) ? root + '/' : '', cats = {}, extra = [], held = [], map = new Map(), prev = new Map((old?.items || []).map(i => [i.id, i])), mine = [...known].sort((a, b) => b.length - a.length);
   for (const f of files) {
     const full = nfc(pre + f.p), a = full.split('/'), c = catOf(a[0]);
     // o que já foi separado pelo site não volta para a análise
     if (/^(duplicatas|para revisar)\//i.test(f.p)) { const p = nfc(f.p); f.full = p; if (f.v) held.push([p, Math.round(f.size / 1e6), 0, 0, 0]); continue; }
     if (!f.v) extra.push(full);
     if (c && a.length > 1) cats[c] ??= a[0];
-    const deep = c && a.length > 1, id = deep ? a[0] + '/' + a[1] : a[0], loose = a.length === (deep ? 2 : 1);
+    const own = mine.find(k => full.startsWith(k + '/')), lv = own ? own.split('/').length : c && a.length > 1 ? 1 : 0, id = a.slice(0, lv + 1).join('/'), loose = a.length === lv + 1;
     if (loose && !VIDEO.test(id)) continue;
     let i = map.get(id);
-    if (!i) map.set(id, i = { id, top: deep ? a[0] : '', c, r: deep ? a[1] : a[0], files: [], j: 0, x: 0, loose });
-    if (f.v) i.files.push({ rel: loose ? i.r : a.slice(deep ? 2 : 1).join('/'), f });
+    if (!i) map.set(id, i = { id, own, top: a.slice(0, lv).join('/'), c, r: a[lv], files: [], j: 0, x: 0, loose });
+    if (f.v) i.files.push({ rel: loose ? i.r : a.slice(lv + 1).join('/'), f });
     else if (/\.(exe|bat|scr|msi|cmd)$/i.test(f.p)) i.x++;
     else if (/\.(url|txt|nfo|lnk|website|fdmdownload|part|!qb)$/i.test(f.p) || /\/\.unwanted\//.test(f.p)) i.j++;
   }
@@ -76,7 +77,7 @@ export async function buildCatalog(source, old, on, stop) {
     i.c ||= i.files.filter(v => episodeOf(v.rel)).length > i.files.length / 2 ? 'S' : 'F';
     const o = prev.get(i.id), seen = new Map((o?.files || []).map(e => [e[0], e]));
     i.files.sort((a, b) => a.rel.localeCompare(b.rel, 'pt', { numeric: true }));
-    const it = { id: i.id, top: i.top, c: i.c, r: i.r, n: o?.n || cleanName(i.r), d: o?.d || i.c, loose: i.loose ? 1 : 0, j: i.j, x: i.x, files: [] };
+    const it = { id: i.id, top: i.top, c: i.c, r: i.r, n: o?.n || cleanName(i.r), d: o?.d || (i.own ? 'x:' + i.own : i.c), loose: i.loose ? 1 : 0, j: i.j, x: i.x, files: [] };
     for (const k of ['o', 'z', 'f0', 'tv', 'm']) if (o?.[k]) it[k] = o[k];
     for (const v of i.files) {
       v.f.full = i.loose ? i.id : i.id + '/' + v.rel;

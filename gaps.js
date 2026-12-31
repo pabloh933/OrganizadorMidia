@@ -13,7 +13,7 @@ const text = L => {
 const list = L => { const r = ranges(L).map(([a, b]) => a === b ? `${a}ª` : `${a}ª ${b === a + 1 ? 'e' : 'a'} ${b}ª`); return r.join(', '); };
 
 export function study(i) {
-  const S = new Map(), first = new Map(), out = { gaps: [], twice: 0, wrong: 0, none: 0, src: '' };
+  const S = new Map(), first = new Map(), out = { gaps: [], miss: [], lost: [], twice: 0, wrong: 0, none: 0, src: '' };
   for (const [rel] of i.files) {
     const e = episodeOf(rel);
     if (!e) { out.none++; continue; }
@@ -48,6 +48,7 @@ export function study(i) {
       last = b;
     }
   }
+  out.miss = miss; out.lost = lost;
   if (lost.length) out.gaps.push(`${lost.length > 1 ? 'Temporadas' : 'Temporada'} ${list(lost)}`);
   for (const [s, L] of miss) out.gaps.push(`T${s}: ${text(L)}`);
   const all = miss.flatMap(([s, L]) => L.map(e => S.get(s).has(e - 1) && !L.includes(e + 1)));
