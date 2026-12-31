@@ -29,6 +29,7 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Lista os discos na lateral, com o tamanho de cada um. Compara com a pasta principal e copia o que falta, nos dois sentidos, conferindo cada cópia. Reconhece pelo conteúdo o que está lá com outro nome. Não apaga nem troca nada.
 - Marca com contorno verde o título que já está todo no padrão.
 - Converte vídeos MKV de H.264 para H.265 na placa de vídeo, sem mexer em áudios, legendas e capítulos. O convertido vai para uma pasta nova dentro do título, ou para o lugar do original, que nunca é apagado sozinho.
+- Mostra o uso da placa de vídeo, do processador e da memória, com um medidor opcional para Windows.
 - Busca capas e listas oficiais de episódios pelo título.
 
 ## Como usar
@@ -86,6 +87,7 @@ A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe 
 | `media.js` | lê codec, resolução e duração |
 | `intro.js` e `notice.js` | acha e tira a mensagem do início, e as telas dela |
 | `hevc.js`, `convert.js` | conversão para H.265 e troca segura do arquivo |
+| `monitor.js` | uso do computador |
 | `backup.js` | comparação e cópia para outro disco |
 | `server.js` | comandos em Python para rodar no servidor |
 | `gaps.js` | acha o que falta e o que se repete |

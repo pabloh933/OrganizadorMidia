@@ -19,6 +19,7 @@ import * as hidden from './hidden.js';
 import * as notice from './notice.js';
 import * as backup from './backup.js';
 import * as convert from './convert.js';
+import * as monitor from './monitor.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -88,7 +89,7 @@ function warn(t) { $('warn').hidden = !t; $('warnt').textContent = t || ''; }
 function say(t, p, canStop) {
   $('msg').hidden = !t; $('msgt').textContent = t || '';
   $('bar').hidden = !(p >= 0); if (p >= 0) $('bar').value = p;
-  $('stop').hidden = !canStop;
+  $('stop').hidden = !canStop; $('usb').hidden = !canStop || me.op !== 'converter';
 }
 
 /* ---------- resumo de cada título ---------- */
@@ -1000,7 +1001,8 @@ convert.setup({
   },
   both: (p, q) => { const old = (cat.held || []).find(h => h[0] === q) || size(q); if (!$('ply').open && document.visibilityState === 'visible') player.show([card(p, size(p)), card(q, old)], { title: 'Compare: o novo em H.265 e o original', get: live, kill }); },
 });
-$('fmt').onclick = e => { const d = e.target.dataset; if (d.hv) convert.open([I[d.hv]], `de "${cur(I[d.hv]).n}"`); else if ('hvall' in d) convert.open(I, 'na pasta toda'); };
+$('fmt').onclick = e => { const d = e.target.dataset; if (d.hv) convert.open([I[d.hv]], `de "${cur(I[d.hv]).n}"`); else if ('hvall' in d) convert.open(I, 'na pasta toda'); else if ('usb' in d) monitor.open(); };
+monitor.setup({ win: WIN, tell, save }); $('usb').onclick = monitor.open;
 notice.setup({ cat: () => cat, E, gb: vol, say, tell, copy, task, reach, begin, end, stopped: () => stop, saved: () => { I.forEach(digest); refresh(); store(); } });
 
 /* ---------- começo ---------- */

@@ -85,7 +85,7 @@ async function go(X) {
   await lamp(); document.addEventListener('visibilitychange', back);
   try {
     for (let n = 0; n < X.length && !c.stopped() && !full && !doubt; n++) {
-      const x = X[n], w = length(x), on = k => { const q = past + k * w, left = q > .3 ? (Date.now() - t0) / q * (sum - q) / 60000 : 0; c.say(`Convertendo ${num(n + 1)} de ${num(X.length)}: ${base(x.p)}, ${Math.round(k * 100)}%${left > .5 ? `. Faltam uns ${span(left)}` : ''}${before ? `. ${c.gb(before - after)} a menos até aqui` : ''}`, q / sum, true); }; on(0);
+      const x = X[n], w = length(x), on = k => { const q = past + k * w, left = q > .3 ? (Date.now() - t0) / q * (sum - q) / 60000 : 0; c.say(`Convertendo ${num(n + 1)} de ${num(X.length)}: ${base(x.p)}, ${Math.round(k * 100)}%${left > .5 ? `. Faltam uns ${span(left)}` : ''}${q > .3 ? `. ${(q * 60000 / (Date.now() - t0)).toFixed(1).replace('.', ',')}x a velocidade de assistir` : ''}${before ? `. ${c.gb(before - after)} a menos até aqui` : ''}`, q / sum, true); }; on(0);
       try {
         const r = await (swap ? one : beside)(root, F, x, on), was = x.e[1]; before += was; after += r.mb; done.push([r.at, r.kept]); row = 0;
         if (swap) c.swap(x, r.kept, r.mb); else c.add(x, r);
