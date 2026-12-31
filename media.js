@@ -92,3 +92,23 @@ export async function sample(file) {
   const all = new Uint8Array(a.length + b.length + c.length); all.set(a); all.set(b, a.length); all.set(c, a.length + b.length);
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', all))].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
 }
+
+// Faixas de som e legenda. Só para MKV e WebM; nos outros o player usa a biblioteca.
+export async function tracks(file) {
+  const read = b => {
+    const T = [];
+    for (const [a, i, e] of els(b, 0, b.length)) if (a === 0x18538067) for (const [c, j, f] of els(b, i, e)) if (c === 0x1654AE6B) for (const [d, x, y] of els(b, j, f)) {
+      if (d !== 0xAE) continue;
+      const t = { type: 0, codec: '', lang: '', name: '', ch: 0 }, str = (m, n) => new TextDecoder().decode(b.subarray(m, n)).replace(/\0/g, '');
+      for (const [q, m, n] of els(b, x, y)) {
+        if (q === 0x83) t.type = b[m]; else if (q === 0x86) t.codec = str(m, n); else if (q === 0x22B59C) t.lang ||= str(m, n); else if (q === 0x22B59D) t.lang = str(m, n); else if (q === 0x536E) t.name = str(m, n);
+        else if (q === 0xE1) for (const [r, o, z] of els(b, m, n)) if (r === 0x9F) t.ch = uint(b, o, z);
+      }
+      T.push(t);
+    }
+    return T;
+  };
+  let T = read(await part(file, 0, 262144));
+  if (!T.length) T = read(await part(file, 0, 4 << 20));
+  return { audio: T.filter(t => t.type === 2), subs: T.filter(t => t.type === 17) };
+}

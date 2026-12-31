@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=5","./media.js":"./media.js?v=5","./scan.js":"./scan.js?v=5","./online.js":"./online.js?v=5","./gaps.js":"./gaps.js?v=5","./tree.js":"./tree.js?v=5","./clean.js":"./clean.js?v=5","./remove.js":"./remove.js?v=5"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=6","./media.js":"./media.js?v=6","./scan.js":"./scan.js?v=6","./online.js":"./online.js?v=6","./gaps.js":"./gaps.js?v=6","./tree.js":"./tree.js?v=6","./clean.js":"./clean.js?v=6","./disk.js":"./disk.js?v=6","./player.js":"./player.js?v=6","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -40,7 +40,7 @@
   <div class="go"><button class="pri pick" id="pick">Escolher pasta</button><button class="ghost openc">Abrir catálogo salvo</button></div>
   <ul>
     <li>A leitura acontece no seu navegador. Nenhum vídeo é enviado.</li>
-    <li>Nada é alterado na pasta sem você confirmar. Excluir é a única ação que mexe nos arquivos.</li>
+    <li>Nada é alterado na pasta sem você confirmar.</li>
     <li>Só os títulos são consultados na internet, para achar capas e listas de episódios.</li>
     <li>Funciona melhor no Chrome ou no Edge de um computador.</li>
   </ul>
@@ -58,6 +58,7 @@
   <p>Com o TheTVDB conectado: metadata provided by <a href="https://thetvdb.com" target="_blank" rel="noopener">TheTVDB</a>. Please consider adding missing information or subscribing.</p>
   <p><button type="button" id="net">Buscar capas e episódios de novo</button></p>
 </details>
+<details id="fin" class="gls"><summary>Abrir na pasta: endereço no Finder</summary><form id="ff2"><input id="fa" placeholder="Ex.: smb://servidor/midia" aria-label="Endereço da pasta na rede" autocomplete="off"><button class="pri">Salvar</button></form><p>Com o endereço preenchido, "Abrir na pasta" chama o Finder direto no lugar do arquivo. No Finder, ele aparece em Ir, Conectar ao Servidor. Fica salvo só neste navegador.</p></details>
 <main>
 <section id="org" class="gls">
   <div class="bar"><input type="search" id="q" placeholder="Buscar título" aria-label="Buscar título"><select id="fc" aria-label="Pasta atual"></select><select id="ff" aria-label="Situação"></select>
@@ -87,13 +88,28 @@
 <section id="gap" class="gls" hidden><div id="gl"></div></section>
 <section id="fmt" class="gls" hidden><h2>Formato dos vídeos</h2><p class="sub">Lido dentro de cada arquivo, não pelo nome. H.265 (HEVC) costuma ocupar menos espaço que H.264 (AVC) com qualidade parecida.</p><div class="cb" id="fb"></div><h2>Onde o H.264 mais ocupa espaço</h2><p class="sub">São os títulos em que converter para H.265 renderia mais. Converter leva tempo e sempre perde um pouco de qualidade.</p><div id="f4"></div><h2>Maiores episódios</h2><p class="sub">Os 20 maiores arquivos de séries e desenhos.</p><div id="fe"></div></section>
 <section id="fim" class="gls" hidden><h2>Como isso vira pasta organizada</h2>
-  <ol><li>Marque o que aplicar, manter ou mandar para revisar. Fica salvo neste navegador.</li><li>Copie o resumo abaixo e cole no chat do Claude, com a pasta conectada.</li><li>Ele mostra a lista de "de, para" e move só depois do seu ok. O site não move arquivos sozinho; a única coisa que ele faz na pasta é excluir, quando você confirma.</li></ol>
+  <ol><li>Marque o que aplicar, manter ou mandar para revisar. Fica salvo neste navegador.</li><li>Copie o resumo abaixo e cole no chat do Claude, com a pasta conectada.</li><li>Ele mostra a lista de "de, para" e move só depois do seu ok. Na pasta, o site só exclui arquivos e cria pasta para vídeos soltos, sempre com a sua confirmação.</li></ol>
   <p>"Para revisar" separa o título em uma pasta à parte. Nada é apagado.</p>
   <div class="act"><h2>Resumo das escolhas</h2><button id="copy">Copiar</button></div><textarea id="out" readonly aria-label="Resumo das escolhas"></textarea></section>
 </main>
 </div>
 </div></div>
 <div id="dock" class="gls" hidden></div>
+<dialog id="ply" aria-labelledby="pt">
+  <div class="ph"><h2 id="pt"></h2><span id="pw"></span><button id="pp">Anterior</button><button id="pnx" class="pri">Próximo</button><button id="px">Fechar</button></div>
+  <div id="pg"></div>
+  <div class="pc"><button id="ppl" class="pri">Tocar</button><button id="pbk">-10 s</button><button id="pfw">+10 s</button><input type="range" id="psk" min="0" max="1" step="0.1" value="0" aria-label="Posição no vídeo"><span id="ptm">0:00</span></div>
+  <div class="pc" id="pjp"><span>Ir para</span><button data-j="0.1">Início</button><button data-j="25">25%</button><button data-j="50">50%</button><button data-j="75">75%</button><button data-j="96">Final</button><button id="pzo" aria-pressed="false">Ampliar o centro</button><label id="psl"><input type="checkbox" id="psy" checked> Tocar juntos</label><label>Volume <input type="range" id="pvl" min="0" max="1" step="0.05" value="1"></label></div>
+</dialog>
+<dialog id="mdl" aria-labelledby="mt">
+  <h2 id="mt"></h2>
+  <p id="mp"></p>
+  <label id="mnl">Nome da pasta <input id="mn" class="n" autocomplete="off"></label>
+  <label class="ck"><input type="checkbox" id="mr"> Dar ao vídeo o mesmo nome da pasta</label>
+  <div id="ml"></div>
+  <p id="mw" class="mis" hidden></p>
+  <div class="go"><button id="mc">Cancelar</button><button id="mk" hidden>Deixar no plano</button><button id="my" class="pri"></button></div>
+</dialog>
 <dialog id="dlg" aria-labelledby="dt">
   <h2 id="dt"></h2>
   <p id="dp"></p>
@@ -106,6 +122,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

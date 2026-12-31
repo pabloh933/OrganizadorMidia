@@ -115,3 +115,24 @@ dialog h2{font-size:24px;overflow-wrap:anywhere}dialog p{margin:10px 0}dialog .m
 #dl{max-height:200px;overflow:auto;border:1px solid var(--ln);border-radius:14px;padding:4px 14px;font-size:13px;color:var(--mut)}#dl div{padding:5px 0;border-top:1px solid var(--ln);overflow-wrap:anywhere}#dl div:first-child{border:0}
 .ck{display:flex;align-items:center;gap:10px;min-height:44px}.ck input{width:20px;height:20px;accent-color:var(--ac)}
 dialog .go{justify-content:flex-end;margin:12px 0 0}dialog .go button{border-radius:99px;padding:0 22px}.kill{background:#b3261e;border-color:#b3261e;color:#fff;font-weight:600}
+
+/* assistir, comparar, abrir na pasta */
+.see,.spot,.mk{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:36px;font-size:14px;border-radius:99px}.see svg,.spot svg,.tl svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;flex:none;pointer-events:none}.see svg{fill:currentColor}
+.see{color:var(--ac)}.mk{color:var(--S);border-color:currentColor}.inf>button{margin-top:8px}
+.tl{flex:none;display:inline-flex;gap:4px}.tl button{min-height:36px;width:36px;padding:0;display:grid;place-items:center;border-radius:12px;background:none;border-color:transparent;color:var(--mut)}.tl button:hover{background:var(--in);color:var(--ink)}.tl .del{color:light-dark(#a32a22,#ffa79f)}
+.er .tl{float:right;margin-left:10px}.er .tl .del{float:none;margin:0;min-height:36px}
+#fin{padding:14px 20px}#fin summary{cursor:pointer;font-weight:600;min-height:28px}#fin form{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#fin input{flex:1 1 240px;min-height:44px;border:1px solid var(--ln);border-radius:14px;background:var(--in);padding:0 14px}#fin p{margin:10px 0 0;font-size:15px;color:var(--mut);max-width:72ch}
+#ply{width:min(1320px,calc(100vw - 24px));max-height:96vh;padding:16px 20px}
+.ph{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}.ph h2{flex:1 1 200px;font-size:22px}.ph span{color:var(--mut);font-size:15px}.ph button,.pc button{border-radius:99px}
+#pg{display:grid;gap:16px}#pg.many{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+.pane{display:flex;flex-direction:column;gap:6px;border:1px solid var(--ln);border-radius:20px;padding:10px;font-size:14px;overflow-wrap:anywhere}.pane b{font-size:15px;font-weight:600}.pane small{color:var(--mut);font-size:13px}.pane.yes{border-color:var(--S);box-shadow:0 0 0 2px var(--S)}.pane.no .vw{opacity:.55}
+.vw{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}.vw video{width:100%;height:100%;object-fit:contain;cursor:pointer}.vw p{position:absolute;margin:0;padding:16px;color:#dbe4f5;text-align:center;max-width:44ch}
+#pg:not(.many) .vw{aspect-ratio:auto;height:min(62vh,720px)}.zoom .vw video{transform:scale(2.6)}
+.snd{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.snd select{flex:1 1 150px;min-height:38px}.snd button{min-height:38px;border-radius:99px;font-size:14px}.snd span{flex:1 1 100%;color:var(--mut);font-size:13px}
+.pane .yn{margin-top:auto}.pane .yn button{border-radius:99px;font-size:15px}.kil{color:light-dark(#a32a22,#ffa79f)}
+.pane [aria-pressed=true],.pc [aria-pressed=true]{background:light-dark(#1f62d6,#7fb0ff);color:light-dark(#fff,#0a0f1a);border-color:transparent;font-weight:600}
+.pc{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font-size:15px}.pc input[type=range]{flex:1 1 200px;accent-color:var(--ac);min-height:36px}#pjp input[type=range]{flex:0 1 110px}.pc label{display:flex;align-items:center;gap:8px;margin-left:auto}#psl+label{margin-left:0}.pc input[type=checkbox]{width:20px;height:20px;accent-color:var(--ac)}#ptm{font-variant-numeric:tabular-nums;min-width:104px;text-align:right}
+#pjp button{min-height:38px;font-size:14px}
+#ml{max-height:230px;overflow:auto;border:1px solid var(--ln);border-radius:14px;padding:4px 14px;font-size:13px;color:var(--mut);margin:8px 0}#ml div{padding:7px 0;border-top:1px solid var(--ln);overflow-wrap:anywhere}#ml div:first-child{border:0}#ml b{color:var(--ink);font-weight:550}#mnl{display:grid;gap:4px}
+.yn{flex-wrap:wrap}.gh .pri{padding:0 16px}
+#lim .gh .pri{margin:0}.gh button.pri{border-color:transparent}

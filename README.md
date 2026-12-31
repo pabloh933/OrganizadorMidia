@@ -12,6 +12,8 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Sugere nome e pasta de destino. Você decide: aplicar, manter ou revisar.
 - Mostra a árvore de pastas como está e como vai ficar. Dá para arrastar títulos, criar pastas e baixar a lista de mudanças.
 - Aponta cópias repetidas, episódios cortados, programas e sobras de download, e deixa você escolher qual cópia fica.
+- Toca os vídeos e compara cópias lado a lado, em sincronia, para você decidir qual fica.
+- Abre o lugar do arquivo no Finder e cria pasta para vídeos soltos.
 - Exclui da pasta o que você confirmar: um arquivo, um título, uma pasta ou tudo o que foi marcado.
 - Busca capas e listas oficiais de episódios pelo título.
 
@@ -35,7 +37,7 @@ O site reconhece pastas de primeiro nível com nomes como `Filmes`, `Series` e `
 
 ## Privacidade
 
-A leitura acontece no navegador. Os vídeos não são enviados. A única ação que mexe na pasta é excluir, sempre com confirmação. Só os títulos são consultados no TVMaze, na Wikipédia e, se você conectar, no TheTVDB. Catálogo e escolhas ficam no seu navegador.
+A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe na pasta para excluir ou para criar a pasta de um vídeo solto, sempre com confirmação. Só os títulos são consultados no TVMaze, na Wikipédia e, se você conectar, no TheTVDB. Catálogo e escolhas ficam no seu navegador.
 
 ## Arquivos
 
@@ -47,7 +49,9 @@ A leitura acontece no navegador. Os vídeos não são enviados. A única ação 
 | `gaps.js` | acha o que falta e o que se repete |
 | `tree.js` | calcula os destinos e monta a árvore de pastas |
 | `clean.js` | acha repetidos e arquivos fora do lugar |
-| `remove.js` | exclui da pasta depois da confirmação |
+| `disk.js` | exclui e cria pastas, depois da confirmação |
+| `player.js` | assiste e compara vídeos |
+| `lib/` | [Mediabunny](https://mediabunny.dev) e o decodificador AC-3 dela (MPL-2.0, com partes do FFmpeg em LGPL), usados só para o som que o navegador não toca |
 | `online.js` | capas e listas de episódios |
 | `app.js` | telas e escolhas |
 
