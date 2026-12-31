@@ -6,6 +6,7 @@ import { study } from './gaps.js';
 import { moves, grow, sorted, from, branch, owner, REVIEW, DUPS } from './tree.js';
 import { erase, folder, relocate, inOrder, joined } from './disk.js';
 import * as page from './title.js';
+import { describe } from './plan.js';
 import * as player from './player.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
@@ -98,7 +99,7 @@ function refresh() {
   const v = $('ff').value, on = Object.keys(T).filter(f => I.some(i => i.f.includes(f)));
   $('ff').innerHTML = '<option value="">Tudo</option><option value="x264">Tem vídeo em H.264</option>' + on.map(f => `<option value="${f}">${T[f]}</option>`).join('');
   $('ff').value = [...$('ff').options].some(o => o.value === v) ? v : '';
-  shelf(); list(); gaps(); formats(); tree(); tidy(); dupes(); page.draw();
+  shelf(); list(); gaps(); formats(); tree(); tidy(); dupes(); page.draw(); todo();
 }
 const slim = () => ({ ...cat, items: I.map(({ id, top, c, r, n, d, o, z, f0, tv, m, eq, loose, j, x, files }) => ({ id, top, c, r, n, d, o, z, f0, tv, m, eq, loose, j, x, files })) });
 const store = () => put('cat', slim());
@@ -150,7 +151,7 @@ function change(ch) { const old = []; for (const [m, k, v] of ch) { old.push([m,
 const decide = ch => change(ch.map(([i, p]) => ['P', i.id, { ...cur(i), ...p }]));
 const mark = ch => change(ch.map(([p, v]) => ['F', p, v]));
 const UNDO = ['undo', 'undo2', 'undo3', 'undo4'];
-function after() { for (const u of UNDO) $(u).disabled = !hist.length; keep(); sum(); tree(); tidy(); dupes(); page.draw(); }
+function after() { for (const u of UNDO) $(u).disabled = !hist.length; keep(); sum(); tree(); tidy(); dupes(); page.draw(); todo(); }
 
 /* ---------- o que falta ---------- */
 const wants = () => {
@@ -265,7 +266,7 @@ document.addEventListener('click', async e => {
 /* ---------- controles ---------- */
 const now = () => document.querySelector('#tabs [aria-pressed=true]').dataset.v;
 const VIEWS = ['org', 'pas', 'dup', 'lim', 'gap', 'fmt', 'fim'];
-const tab = v => { page.leave(true); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); };
+const tab = v => { page.leave(true); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); if (v === 'fim') todo(0); };
 $('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { tab(b.dataset.v); if (cat) $('work').scrollIntoView({ block: 'nearest' }); } };
 $('st').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; $('q').value = $('fc').value = $('ff').value = ''; $('fs').value = b.dataset.f; lim = 50; tab('org'); list(); };
 $('shelf').onclick = e => { page.open(I[e.target.dataset.k]); };
@@ -321,7 +322,7 @@ function tree() {
   $('tree').innerHTML = out.join('') || '<p>Nada encontrado.</p>';
 }
 const base = p => p.split('/').pop();
-const opt = (k, v) => { me.opt = { ...me.opt, [k]: v }; keep(); sum(); tree(); };
+const opt = (k, v) => { me.opt = { ...me.opt, [k]: v }; keep(); sum(); tree(); page.draw(); todo(); };
 document.querySelectorAll('[data-side]').forEach(b => { b.onclick = () => opt('side', +b.dataset.side); });
 $('os').onchange = e => opt('season', e.target.value);
 for (const k in KEYS) $(KEYS[k]).onchange = e => opt(k, e.target.checked);
@@ -635,7 +636,7 @@ let put_ = null;
 function carry(c) {
   if (busy) { tell('Espere a leitura terminar, ou clique em Parar, antes de mudar a pasta.'); return; }
   put_ = { copy: false, ...c };
-  $('mt').textContent = c.title; $('mp').textContent = c.text; $('mnl').hidden = !c.name; $('mr').parentElement.hidden = !c.names; $('mw').hidden = $('mk').hidden = true; $('my').textContent = c.go;
+  $('mt').textContent = c.title; $('mp').textContent = c.text; $('ms').innerHTML = c.sum || ''; $('mnl').hidden = !c.name; $('mr').parentElement.hidden = !c.names; $('mw').hidden = $('mk').hidden = true; $('my').textContent = c.go;
   if (c.name) $('mn').value = c.name;
   plan(); $('mdl').showModal();
 }
@@ -694,6 +695,25 @@ document.addEventListener('click', e => {
   if (d.ti) page.open(I[d.ti]); else if (d.see) watch(d.see); else if (d.dir) reveal(d.dir); else if (d.mkd) nest([I[d.mkd]]); else if ('mka' in d) nest(I.filter(i => i.loose));
 });
 
+/* ---------- o que será feito ---------- */
+// frases de describe() em lista, com o antes e depois embaixo
+const says = w => `<ul>${w.lines.map(l => `<li>${E(l.t)}${l.a ? `<small>${E(l.a)} <i>→</i> <b>${E(l.b)}</b></small>` : l.b ? `<small><b>${E(l.b)}</b></small>` : ''}</li>`).join('')}</ul>`;
+let due = 0;
+function todo(ms = 200) {
+  clearTimeout(due); due = setTimeout(() => {
+    if (!cat) return;
+    const M = moves(I, cur, label, me.opt, false, me.F, cat.extra, me.R), w = describe(M), t = w.titles.size, dup = marks('dup').length;
+    const head = w.n ? `${t ? `${t.toLocaleString('pt-BR')} ${t === 1 ? 'título' : 'títulos'}, ` : ''}${w.n.toLocaleString('pt-BR')} ${w.n === 1 ? 'arquivo muda' : 'arquivos mudam'}` : '';
+    $('todo').hidden = false; $('todo').innerHTML = `<b>O que será feito</b><span>${w.n ? `${head}${dup ? `, com ${dup.toLocaleString('pt-BR')} ${dup === 1 ? 'duplicata separada' : 'duplicatas separadas'}` : ''}. Nada mudou na pasta ainda.` : 'Nada no plano ainda. Abra um título e clique em Aplicar.'}</span>${w.n ? '<button data-todo>Ver detalhes</button>' : ''}`;
+    if ($('fim').hidden) return;
+    const by_ = new Map(); for (const m of M) if (m[3] && w.titles.has(m[3])) (by_.get(m[3]) || by_.set(m[3], []).get(m[3])).push(m);
+    const L = [...by_], n = more.todo || 40;
+    $('plan').innerHTML = w.n ? `<div class="wd"><h3>${head}</h3><p>Nada mudou na pasta ainda, e nenhum vídeo será apagado.</p>${t > 1 ? says(w) : ''}<button data-tsv>Baixar lista de mudanças</button></div><h2>Título por título</h2>${L.slice(0, n).map(([i, X]) => { const y = describe(X); return `<details class="wt"><summary><b>${E(cur(i).n)}</b><span>${y.n.toLocaleString('pt-BR')} ${y.n === 1 ? 'arquivo' : 'arquivos'}</span></summary>${says(y)}<button data-ti="${i.ix}">Abrir e ajustar</button></details>`; }).join('')}${L.length > n ? `<button class="more" data-moret>Mostrar mais ${Math.min(60, L.length - n)}</button>` : ''}` : '<p class="sub">Nada no plano ainda. Abra um título e clique em Aplicar, ou use "Aplicar sugestões simples" na aba Organizar.</p>';
+  }, ms);
+}
+$('todo').onclick = e => { if ('todo' in e.target.dataset) { tab('fim'); $('work').scrollIntoView({ block: 'nearest' }); } };
+$('plan').onclick = e => { const d = e.target.dataset; if ('moret' in d) { more.todo = (more.todo || 40) + 60; todo(0); } else if ('tsv' in d) $('tsv').onclick(); };
+
 /* ---------- página de um título ---------- */
 let queue = [];
 const solo = on => {
@@ -701,7 +721,7 @@ const solo = on => {
   document.body.classList.toggle('solo', on); $('tit').hidden = !on; if (on) for (const s of VIEWS) $(s).hidden = true;
 };
 page.setup({
-  by: () => by, items: () => { const L = queue.filter(i => by.get(i.id) === i), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare,
+  by: () => by, items: () => { const L = queue.filter(i => by.get(i.id) === i), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says,
   opt: () => me.opt, F: () => me.F, R: () => me.R, extra: () => cat.extra || [], kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
   onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
 });
@@ -710,7 +730,7 @@ function apply(i, P) {
   const L = P.filter(m => m[0] !== m[1]), tot = L.reduce((a, m) => a + Math.max(0, m[2][1]), 0);
   const jobs = inOrder(L.map(m => ({ from: m[0], to: m[1], mb: m[2][2] < 0 ? -1 : m[2][1] })));
   carry({
-    title: `Organizar "${cur(i).n}" na pasta`, text: `${L.length.toLocaleString('pt-BR')} ${L.length === 1 ? 'arquivo muda' : 'arquivos mudam'} de lugar ou de nome, ${gb(tot)}. Nada é apagado.`, go: 'Aplicar agora', verb: 'Organizando', jobs, after: ok => settle(i, P, ok),
+    title: `Organizar "${cur(i).n}" na pasta`, text: `${L.length.toLocaleString('pt-BR')} ${L.length === 1 ? 'arquivo muda' : 'arquivos mudam'} de lugar ou de nome, ${gb(tot)}. Nenhum vídeo é apagado.`, sum: says(describe(P)), go: 'Aplicar agora', verb: 'Organizando', jobs, after: ok => settle(i, P, ok),
     said: () => 'Pasta organizada. ', later: () => { decide([[i, { s: 'ok' }]]); tell('Ficou no plano. Baixe a lista de mudanças na aba Pastas e mande no chat do Claude.'); },
   });
 }

@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=9","./media.js":"./media.js?v=9","./scan.js":"./scan.js?v=9","./online.js":"./online.js?v=9","./gaps.js":"./gaps.js?v=9","./tree.js":"./tree.js?v=9","./clean.js":"./clean.js?v=9","./disk.js":"./disk.js?v=9","./player.js":"./player.js?v=9","./title.js":"./title.js?v=9","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=10","./media.js":"./media.js?v=10","./scan.js":"./scan.js?v=10","./online.js":"./online.js?v=10","./gaps.js":"./gaps.js?v=10","./tree.js":"./tree.js?v=10","./clean.js":"./clean.js?v=10","./disk.js":"./disk.js?v=10","./player.js":"./player.js?v=10","./title.js":"./title.js?v=10","./plan.js":"./plan.js?v=10","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -26,6 +26,7 @@
     <button data-v="fmt" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Formatos</button>
     <button data-v="fim" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 7 2 2 3-4M4 17l2 2 3-4M13 7h7M13 17h7"/></svg>Meu plano</button>
   </nav>
+  <div class="todo" id="todo" role="status" hidden></div>
   <div class="fold" id="fold" hidden>
     <button id="again">Reler a pasta</button>
     <button class="pick">Escolher outra pasta</button>
@@ -100,7 +101,7 @@
 </section>
 <section id="gap" class="gls" hidden><div id="gl"></div></section>
 <section id="fmt" class="gls" hidden><h2>Formato dos vídeos</h2><p class="sub">Lido dentro de cada arquivo, não pelo nome. H.265 (HEVC) costuma ocupar menos espaço que H.264 (AVC) com qualidade parecida.</p><div class="cb" id="fb"></div><h2>Onde o H.264 mais ocupa espaço</h2><p class="sub">São os títulos em que converter para H.265 renderia mais. Converter leva tempo e sempre perde um pouco de qualidade.</p><div id="f4"></div><h2>Maiores episódios</h2><p class="sub">Os 20 maiores arquivos de séries e desenhos.</p><div id="fe"></div></section>
-<section id="fim" class="gls" hidden><h2>Como isso vira pasta organizada</h2>
+<section id="fim" class="gls" hidden><h2>O que será feito</h2><div id="plan"></div><h2>Como isso vira pasta organizada</h2>
   <ol><li>Marque o que aplicar, manter ou mandar para revisar. Fica salvo neste navegador.</li><li>Copie o resumo abaixo e cole no chat do Claude, com a pasta conectada.</li><li>Ele mostra a lista de "de, para" e move só depois do seu ok. Se preferir, abra um título e use "Organizar esta pasta agora": o site mostra a lista e faz a mudança só dele.</li></ol>
   <p>"Para revisar" separa o título em uma pasta à parte. Nada é apagado.</p>
   <div class="act"><h2>Resumo das escolhas</h2><button id="copy">Copiar</button></div><textarea id="out" readonly aria-label="Resumo das escolhas"></textarea></section>
@@ -117,6 +118,7 @@
 <dialog id="mdl" aria-labelledby="mt">
   <h2 id="mt"></h2>
   <p id="mp"></p>
+  <div id="ms" class="wd"></div>
   <label id="mnl">Nome da pasta <input id="mn" class="n" autocomplete="off"></label>
   <label class="ck"><input type="checkbox" id="mr"> Dar ao vídeo o mesmo nome da pasta</label>
   <div id="ml"></div>
@@ -135,6 +137,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

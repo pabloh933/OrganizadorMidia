@@ -73,7 +73,8 @@ export function moves(items, cur, label, opt, all, ov = {}, extra = [], R = {}) 
     else if (sub) {
       // a legenda acompanha o vídeo de mesmo nome, ou o único vídeo da pasta
       const L = near.get(dir) || [], v = L.filter(x => src.startsWith(x[0])).sort((x, y) => y[0].length - x[0].length)[0] || (L.length === 1 && i ? L[0] : null);
-      if (v) { i = v[2]; to = v[1] + src.match(/(?:[._ -](?:pt-br|por|pob|pt|br|eng|en|spa|es|forced|for[cç]ada|sdh))*\.\w+$/i)[0]; }
+      if (v && v[0] === v[1] && state.get(v[2].id)[1].s === 'skip') i = v[2]; // o vídeo fica, a legenda também
+      else if (v) { i = v[2]; to = v[1] + src.match(/(?:[._ -](?:pt-br|por|pob|pt|br|eng|en|spa|es|forced|for[cç]ada|sdh))*\.\w+$/i)[0]; }
       else if (hit && hit[1].s !== 'skip') to = REVIEW + '/' + src;
     } else if (hit && hit[1].s !== 'skip' && ov[src] !== 'keep') to = REVIEW + '/' + src;
     else if (hit && hit[1].s === 'ok') to = `${hit[2]}/${safe(hit[1].n)}/${src.slice(i.id.length + 1)}`;
