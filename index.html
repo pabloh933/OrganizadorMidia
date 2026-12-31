@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Analisa uma pasta de filmes, séries e desenhos direto no navegador: tamanhos, H.264 ou H.265, repetidos e episódios que faltam.">
+<meta name="theme-color" content="#0d1422">
+<title>Organizador da mídia</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+<aside class="gls">
+  <div class="br"><img src="icon.svg" width="42" height="42" alt=""><div>Organizador da mídia<small id="where">Filmes, séries e desenhos</small></div></div>
+  <nav id="tabs" aria-label="Seções">
+    <button data-v="org" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Organizar</button>
+    <button data-v="gap" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>O que falta</button>
+    <button data-v="fmt" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Formatos</button>
+    <button data-v="fim" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 7 2 2 3-4M4 17l2 2 3-4M13 7h7M13 17h7"/></svg>Meu plano</button>
+  </nav>
+  <div class="fold" id="fold" hidden>
+    <button id="again">Reler a pasta</button>
+    <button class="pick">Escolher outra pasta</button>
+    <button id="savec">Salvar catálogo</button>
+    <button class="openc">Abrir catálogo</button>
+  </div>
+</aside>
+<div class="col">
+
+<header id="start">
+  <h1>Escolha a pasta da sua mídia</h1>
+  <p>Aponte para a pasta, inclusive uma pasta de rede. O site lista os títulos, mede os tamanhos, separa H.264 de H.265 e mostra o que está repetido ou faltando.</p>
+  <div class="go"><button class="pri pick" id="pick">Escolher pasta</button><button class="ghost openc">Abrir catálogo salvo</button></div>
+  <ul>
+    <li>A leitura acontece no seu navegador. Nenhum vídeo é enviado e nenhum arquivo é alterado.</li>
+    <li>Só os títulos são consultados na internet, para achar capas e listas de episódios.</li>
+    <li>Funciona melhor no Chrome ou no Edge de um computador.</li>
+  </ul>
+</header>
+
+<header id="hero" hidden><h1>Sua estante</h1><p>Cada barra é um título, e a largura é o espaço que ocupa. As acesas já têm decisão. Toque em uma para ir até ela.</p><div class="sh" id="shelf"></div></header>
+
+<div id="msg" class="gls" role="status" hidden><span id="msgt"></span><progress id="bar" max="1" hidden></progress><button id="stop" hidden>Parar</button></div>
+
+<div id="work" hidden>
+<div class="st" id="st"></div>
+<details id="src" class="gls"><summary id="srct">Capas e episódios: fontes</summary>
+  <form id="tvf"><input id="tvk" type="password" autocomplete="off" placeholder="Chave de API do TheTVDB" aria-label="Chave de API do TheTVDB"><input id="tvp" type="password" autocomplete="off" placeholder="PIN de assinante, se a chave pedir" aria-label="PIN de assinante"><button class="pri">Conectar</button><button type="button" id="tvx">Desconectar</button></form>
+  <p>O acesso fica salvo só neste navegador, e a chave não é guardada. Peça a sua em <a href="https://www.thetvdb.com/api-information/signup" target="_blank" rel="noopener">thetvdb.com</a>. Sem ela, as capas vêm do <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVMaze</a> e da Wikipédia. As listas de episódios vêm do TVMaze.</p>
+  <p>Com o TheTVDB conectado: metadata provided by <a href="https://thetvdb.com" target="_blank" rel="noopener">TheTVDB</a>. Please consider adding missing information or subscribing.</p>
+  <p><button type="button" id="net">Buscar capas e episódios de novo</button></p>
+</details>
+<main>
+<section id="org" class="gls">
+  <div class="bar"><input type="search" id="q" placeholder="Buscar título" aria-label="Buscar título"><select id="fc" aria-label="Pasta atual"></select><select id="ff" aria-label="Situação"></select>
+  <select id="fs" aria-label="Decisão"><option value="">Qualquer decisão</option><option value="p">Sem decisão</option><option value="ok">Aplicar</option><option value="skip">Manter</option><option value="rev">Para revisar</option></select></div>
+  <div class="act"><p id="cnt"></p><button id="view" aria-pressed="false">Ver em grade</button><button id="undo" disabled>Desfazer</button><button id="bulk" class="pri">Aplicar sugestões</button></div>
+  <div id="list"></div><button class="more" id="more">Mostrar mais</button>
+</section>
+<section id="gap" class="gls" hidden><div id="gl"></div></section>
+<section id="fmt" class="gls" hidden><h2>Formato dos vídeos</h2><p class="sub">Lido dentro de cada arquivo, não pelo nome. H.265 (HEVC) costuma ocupar menos espaço que H.264 (AVC) com qualidade parecida.</p><div class="cb" id="fb"></div><h2>Onde o H.264 mais ocupa espaço</h2><p class="sub">São os títulos em que converter para H.265 renderia mais. Converter leva tempo e sempre perde um pouco de qualidade.</p><div id="f4"></div><h2>Maiores episódios</h2><p class="sub">Os 20 maiores arquivos de séries e desenhos.</p><div id="fe"></div></section>
+<section id="fim" class="gls" hidden><h2>Como isso vira pasta organizada</h2>
+  <ol><li>Marque o que aplicar, manter ou mandar para revisar. Fica salvo neste navegador.</li><li>Copie o resumo abaixo e cole no chat do Claude, com a pasta conectada.</li><li>Ele mostra a lista de "de, para" e move só depois do seu ok. Este site sozinho não mexe nos arquivos.</li></ol>
+  <p>"Para revisar" separa o título em uma pasta à parte. Nada é apagado.</p>
+  <div class="act"><h2>Resumo das escolhas</h2><button id="copy">Copiar</button></div><textarea id="out" readonly aria-label="Resumo das escolhas"></textarea></section>
+</main>
+</div>
+</div></div>
+<input type="file" id="dir" webkitdirectory multiple hidden>
+<input type="file" id="catf" accept=".json,application/json" hidden>
+<noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

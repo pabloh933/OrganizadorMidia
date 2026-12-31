@@ -1,0 +1,48 @@
+# Organizador da mídia
+
+Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
+
+**Abrir:** https://pabloh933.github.io/OrganizadorMidia/
+
+## O que faz
+
+- Lista os títulos e mede o espaço de cada um e de cada episódio.
+- Lê o começo dos vídeos para dizer se são H.264, H.265 ou outro formato, com resolução e duração.
+- Mostra episódios e temporadas que faltam, repetidos, nomes fora do padrão e sobras de download.
+- Sugere nome e pasta de destino. Você decide: aplicar, manter ou revisar.
+- Busca capas e listas oficiais de episódios pelo título.
+
+## Como usar
+
+1. Abra o site no Chrome ou no Edge de um computador.
+2. Clique em **Escolher pasta** e aponte para a pasta da mídia. Pasta de rede também serve, desde que esteja conectada.
+3. Marque as decisões e copie o resumo em **Meu plano**.
+
+No Safari e no Firefox o navegador usa o seletor comum, e é preciso escolher a pasta de novo a cada leitura.
+
+A primeira leitura de uma biblioteca grande em rede pode demorar. As próximas aproveitam o que já foi lido. Em **Salvar catálogo** você guarda o resultado em um arquivo e abre em outro computador.
+
+## Pastas
+
+O site reconhece pastas de primeiro nível com nomes como `Filmes`, `Series` e `Desenhos e Animes`. Sem elas, decide pelo conteúdo: se os arquivos têm número de episódio, é série.
+
+## Privacidade
+
+A leitura acontece no navegador. Os vídeos não são enviados e nenhum arquivo é alterado. Só os títulos são consultados no TVMaze, na Wikipédia e, se você conectar, no TheTVDB. Catálogo e escolhas ficam no seu navegador.
+
+## Arquivos
+
+| Arquivo | Função |
+|---|---|
+| `names.js` | limpa nomes e acha temporada e episódio |
+| `scan.js` | percorre a pasta e monta o catálogo |
+| `media.js` | lê codec, resolução e duração |
+| `gaps.js` | acha o que falta e o que se repete |
+| `online.js` | capas e listas de episódios |
+| `app.js` | telas e escolhas |
+
+Não há etapa de build. Para testar localmente: `python3 -m http.server`.
+
+## Fontes
+
+Dados de séries do [TVMaze](https://www.tvmaze.com) (CC BY-SA). Imagens de filmes da Wikipédia. Com chave própria, metadata provided by [TheTVDB](https://thetvdb.com).

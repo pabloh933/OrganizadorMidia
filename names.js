@@ -1,0 +1,56 @@
+// Regras de nome: limpar títulos, achar temporada e episódio, descobrir a categoria da pasta.
+export const nm = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+export const yearOf = t => (t.match(/\((?:[^)]*?)(\d{4})\)/) || [])[1];
+export const VIDEO = /\.(mkv|mp4|m4v|avi|mov|wmv|ts|webm|mpg|mpeg)$/i;
+
+export function catOf(folder) {
+  const n = nm(folder);
+  if (/desenho|anime|cartoon|animac|infantil|kids/.test(n)) return 'D';
+  if (/filme|movie|cinema/.test(n)) return 'F';
+  if (/serie|\btv\b|shows?\b|novela/.test(n)) return 'S';
+  return '';
+}
+
+const CUT = /[\s([{-]+(?:s\d{2}(?:e\d+)?|\d{4}-\d{4}|(?:480|720|1080|2160)|\d{3,4}p|4k|web-?dl|web-?rip|b[rd]-?rip|blu-?ray|hdr\w*|hdtv|x26[45]|h ?26[45]|h256|hevc|dual|dublado|legendado|nacional|fullscreen|imax|repack|remux|finalizado|codificar|vers[aã]o estendida|www|\[?torrent\w*|dvd-?rip|tvrip)(?![a-zà-ú])/i;
+
+export function cleanName(raw) {
+  let s = raw.replace(VIDEO, '');
+  if (!s.includes(' ') || (s.match(/\./g) || []).length > 3) s = s.replace(/[._]+/g, ' ');
+  s = s.replace(/_/g, ' ').normalize('NFC');
+  const group = /cole[cç][aã]o|trilogia|saga|franquia|quadrilogia/i.test(s);
+  const max = new Date().getFullYear() + 1;
+  const years = [...s.matchAll(/(?<!\d|\d[-–])(19|20)\d{2}(?!\d|p| ?[-–] ?\d{4}(?!\d|p))/gi)].filter(m => m.index > 0 && +m[0] <= max);
+  const cut = s.search(CUT);
+  const inside = years.filter(m => /[([]/.test(s[m.index - 1] || ''));
+  const y = group ? null : (inside[0] || years.at(-1));
+  let end = s.length;
+  if (cut > 0) end = cut;
+  if (y && y.index < end) end = y.index;
+  let n = s.slice(0, end).replace(/[\s([{\-–,.]+$/, '').replace(/^[\s\-–.]+/, '').replace(/\s{2,}/g, ' ').replace(/[\/\\:*?"<>|]/g, '').trim();
+  if (!n) n = s.trim() || raw;
+  return y ? `${n} (${y[0]})` : n;
+}
+
+export function seasonOfFolder(path) {
+  const dirs = path.split('/').slice(0, -1).reverse();
+  for (const d of dirs) {
+    const m = d.match(/(\d{1,2})\s*[ªaº]?\s*temporada/i) || d.match(/temporada\s*(\d{1,2})/i) || d.match(/season\s*(\d{1,2})/i) || d.match(/^s(\d{1,2})\b/i);
+    if (m) return +m[1];
+  }
+  return 0;
+}
+
+// Devolve {s, e:[números], own} ou null. own=true quando a temporada está no próprio nome do arquivo.
+export function episodeOf(path) {
+  const file = path.split('/').pop();
+  let m = file.match(/(?:^|[^a-z])[ST](\d{1,4})[\s._-]*E(\d{1,4})(.*)$/i);
+  if (!m) m = file.match(/(?:^|[^\d])(\d{1,2})x(\d{1,3})(?!\d)(.*)$/i);
+  if (m) {
+    const e = [+m[2]], r = m[3].match(/^\s*(?:[-_+&]\s*E?|E)(\d{2,3})(?!\d|p)/i);
+    if (r && +r[1] > e[0] && +r[1] <= e[0] + 4) for (let k = e[0] + 1; k <= +r[1]; k++) e.push(k);
+    return { s: +m[1], e, own: true };
+  }
+  const s = seasonOfFolder(path), k = file.match(/^(\d{1,3})(?=[\s._-])/);
+  return s && k ? { s, e: [+k[1]], own: false } : null;
+}
