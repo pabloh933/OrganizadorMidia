@@ -20,6 +20,7 @@ import * as notice from './notice.js';
 import * as backup from './backup.js';
 import * as convert from './convert.js';
 import * as monitor from './monitor.js';
+import * as folders from './folders.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -197,8 +198,14 @@ function tile(i) {
   return `<article class="ft${p.s ? ' s-' + p.s : ''}${done(i) ? ' fim' : ''}" data-k="${i.ix}">${cov(i)}<div><h3>${nt(i, p.n)}</h3><small>${i.v.toLocaleString('pt-BR')} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</small><small>${[c, i.q.map(q => RES[q]).join(' e ')].filter(Boolean).join(', ')}</small>${i.d1 ? `<small class="when">Adicionado em ${day(i.d1)}</small>` : ''}${p.s ? `<em class="z-${said(p)[0]}">${p.s === 'ok' ? 'No plano' : (said(p)[0] === 'fim' ? '✓ ' : '') + said(p)[1]}</em>` : ''}${w.map(f => `<em>${T[f]}</em>`).join('')}${i.f.length > 2 ? `<em>e mais ${i.f.length - 2}</em>` : ''}</div></article>`;
 }
 const SORT = { n: (a, b) => cur(a).n.localeCompare(cur(b).n, 'pt', { numeric: true }), t: (a, b) => b.g - a.g, p: (a, b) => b.f.length - a.f.length || b.g - a.g, d: (a, b) => b.d1 - a.d1 || SORT.n(a, b) };
-function list() {
-  const h = hit(), tiles = room && !plain; if (room) h.sort(SORT[$('ford').value] || SORT.n);
+// a ordem escolhida, com o que já está organizado sempre no fim
+const rank = L => { const by_ = SORT[me.ord] || SORT.n, D = new Map(L.map(i => [i, done(i)])); return L.sort((a, b) => (room ? 0 : D.get(a) - D.get(b)) || by_(a, b)); };
+const VW = ['p', 'l', 'g'], vw = () => room ? plain ? 'l' : 'g' : VW.includes(me.vw) ? me.vw : 'p';
+function list(focus) {
+  const h = rank(hit()), tiles = room && !plain, tree_ = vw() === 'p';
+  for (const b of document.querySelectorAll('#view button')) { b.setAttribute('aria-pressed', b.dataset.w === vw()); b.hidden = !!room && b.dataset.w === 'p'; }
+  $('ford').value = SORT[me.ord] ? me.ord : 'n'; $('list').classList.toggle('gr', !room && vw() === 'g'); $('list').classList.toggle('tr', tree_);
+  if (tree_) { $('list').classList.remove('fts'); $('list').innerHTML = folders.html(h, !!($('q').value.trim() || $('fc').value || $('ff').value || $('fs').value)); $('more').hidden = true; sum(); inside_(); if (typeof focus === 'string') $('list').querySelector(focus)?.focus({ preventScroll: true }); return; }
   $('list').classList.toggle('fts', !!tiles);
   $('list').innerHTML = h.slice(0, tiles ? lim * 3 : lim).map(tiles ? tile : row).join('') || '<p>Nenhum título com esses filtros.</p>'; $('more').hidden = h.length <= (tiles ? lim * 3 : lim); sum(); inside_();
 }
@@ -218,13 +225,13 @@ function outside(quiet) {
   list(); if (!quiet) scrollTo(0, roomY);
 }
 function inside_() {
-  $('room').hidden = $('ford').hidden = !room; $('fc').hidden = !!room; $('view').textContent = room ? plain ? 'Ver como pasta' : 'Ver em lista' : $('list').classList.contains('gr') ? 'Ver em lista' : 'Ver em grade';
+  $('room').hidden = !room; $('fc').hidden = !!room;
   if (!room) return;
   const L = I.filter(i => i.c === room), n = f => L.filter(i => i.f.includes(f)).length, top = Object.keys(T).map(f => [f, n(f)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 6), free = L.filter(i => !cur(i).s).length, fim = L.filter(done).length;
   $('room').innerHTML = `<div class="ub"><button data-out>← Estante</button><span></span>${solo_ && catOf(cat.cats[room] || '') === room ? '<button data-again>Reler só esta pasta</button>' : ''}${['F', 'S', 'D'].filter(k => k !== room && I.some(i => i.c === k)).map(k => `<button data-cat="${k}">${E(label(k))}</button>`).join('')}</div><h2 class="rt">${E(label(room))}</h2><p class="fm">${L.length} ${L.length === 1 ? 'título' : 'títulos'}, ${L.reduce((a, i) => a + i.v, 0).toLocaleString('pt-BR')} vídeos, ${gb(L.reduce((a, i) => a + i.g, 0))}. ${free ? `${free} sem decisão.` : 'Todos com decisão.'}${fim ? ` <b class="okt">${fim} ${fim === 1 ? 'organizado' : 'organizados'}.</b>` : ''}</p>${top.length ? `<div class="chs">${top.map(([f, c]) => `<button data-ff="${f}" aria-pressed="${$('ff').value === f}">${T[f]} <small>${c}</small></button>`).join('')}</div>` : ''}`;
 }
 $('room').onclick = e => { const t = e.target.closest('button'), d = t?.dataset; if (!t) return; if ('out' in d) { if (history.state?.p) history.back(); else outside(); } else if ('again' in d) reread(room); else if (d.cat) enter(d.cat); else if (d.ff) { $('ff').value = $('ff').value === d.ff ? '' : d.ff; lim = 50; list(); } };
-$('ford').onchange = () => { list(); if ($('ford').value === 'd' && !I.some(i => i.d1)) tell('As datas aparecem depois de clicar uma vez em "Reler a pasta".'); };
+$('ford').oninput = () => { me.ord = $('ford').value; keep(); lim = 50; folders.less(); list(); };
 // endereço da página: #pasta:F é uma categoria, e o resto é um título
 function route() {
   const m = location.hash.match(/^#pasta:([FSD])$/);
@@ -245,6 +252,7 @@ function shelf() {
 function paint(i) {
   const p = cur(i); $('shelf').querySelector(`[data-k="${i.ix}"]`)?.classList.toggle('on', !!p.s); $('shelf').querySelector(`[data-k="${i.ix}"]`)?.classList.toggle('fim', done(i));
   const r = $('list').querySelector(`[data-k="${i.ix}"]`); if (!r) return;
+  if (r.matches('.tt')) { r.outerHTML = folders.row(i); return; }
   if (r.matches('.ft')) { r.outerHTML = tile(i); return; }
   r.classList.toggle('fim', done(i));
   r.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === p.s));
@@ -436,15 +444,17 @@ $('cfg').onclick = e => {
 };
 const visit = v => { if (v === 'pad') { config('pad'); return; } page.leave(true); outside(true); tab(v); if (cat) document.querySelector('.col').scrollIntoView(); };
 document.querySelector('aside').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) visit(b.dataset.v); const g = e.target.closest('[data-cfg]'); if (g) config(g.dataset.cfg); });
-$('st').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; $('q').value = $('fc').value = $('ff').value = ''; $('fs').value = b.dataset.f; lim = 50; tab('org'); list(); };
+$('st').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; $('q').value = $('fc').value = $('ff').value = ''; $('fs').value = b.dataset.f; lim = 50; folders.less(); tab('org'); list(); };
 $('shelf').onclick = e => { const k = e.target.closest('[data-cat]')?.dataset.cat; if (k) { enter(k); return; } page.open(I[e.target.dataset.k]); };
-for (const x of ['q', 'fc', 'ff', 'fs']) $(x).oninput = () => { lim = 50; list(); };
+for (const x of ['q', 'fc', 'ff', 'fs']) $(x).oninput = () => { lim = 50; folders.less(); list(); };
 $('more').onclick = () => { lim += 50; list(); };
-$('view').onclick = () => { if (room) { plain = !plain; list(); return; } const g = $('list').classList.toggle('gr'); $('view').textContent = g ? 'Ver em lista' : 'Ver em grade'; $('view').setAttribute('aria-pressed', g); };
+$('view').onclick = e => { const w = e.target.dataset.w; if (!w) return; if (room) plain = w === 'l'; else { me.vw = w; keep(); } lim = 50; list(); };
+folders.setup({ me, E, cur, done, label, cov, tools, cls, CODEC, RES, mb, gb, keep, list, states: Object.entries(ST), at: k => I[k], name: (i, p) => folderName(i, p, O(), me.F), simple: L => L.filter(easy).length, apply: k => { decide(hit().filter(i => i.c === k && easy(i)).map(i => [i, { s: 'ok' }])); list(); } });
 $('list').onclick = e => {
-  const a = e.target.closest('.it,.ft'); if (!a) return; const i = I[a.dataset.k], t = e.target;
+  if (vw() === 'p' && folders.click(e)) return;
+  const a = e.target.closest('.it,.ft,.tt'); if (!a) return; const i = I[a.dataset.k], t = e.target;
   if (t.dataset.s) decide([[i, { s: cur(i).s === t.dataset.s ? '' : t.dataset.s }]]);
-  else if (!t.closest('button,select,input') && !String(getSelection())) page.open(i);
+  else if (!a.matches('.tt') && !t.closest('button,select,input') && !String(getSelection())) page.open(i);
 };
 $('list').onchange = e => {
   const a = e.target.closest('.it'); if (!a) return; const i = I[a.dataset.k];
@@ -905,7 +915,7 @@ $('plan').onclick = e => { const d = e.target.dataset; if ('moret' in d) { more.
 /* ---------- página de um título ---------- */
 let queue = [];
 const solo = on => {
-  if (on && $('tit').hidden) queue = hit();
+  if (on && $('tit').hidden) queue = rank(hit());
   document.body.classList.toggle('solo', on); $('tit').hidden = !on; if (on) for (const s of VIEWS) $(s).hidden = true;
 };
 page.setup({

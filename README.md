@@ -30,6 +30,7 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Marca com contorno verde o título que já está todo no padrão.
 - Converte vídeos MKV de H.264 para H.265 na placa de vídeo, sem mexer em áudios, legendas e capítulos. O convertido vai para uma pasta nova dentro do título, ou para o lugar do original, que nunca é apagado sozinho.
 - Mostra o uso da placa de vídeo, do processador e da memória, com um medidor opcional para Windows.
+- Mostra os títulos em pastas, em lista ou em grade, com o que já está organizado no fim.
 - Busca capas e listas oficiais de episódios pelo título.
 - Ajustes na engrenagem, no rodapé da lateral, com o padrão dos nomes, a conversão, as capas e a lista de versões.
 
@@ -88,6 +89,7 @@ A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe 
 | `media.js` | lê codec, resolução e duração |
 | `intro.js` e `notice.js` | acha e tira a mensagem do início, e as telas dela |
 | `hevc.js`, `convert.js` | conversão para H.265 e troca segura do arquivo |
+| `folders.js` | visão de pastas em Organizar |
 | `monitor.js` | uso do computador |
 | `backup.js` | comparação e cópia para outro disco |
 | `server.js` | comandos em Python para rodar no servidor |
