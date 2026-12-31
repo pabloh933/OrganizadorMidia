@@ -1,26 +1,26 @@
 // Corta um MKV em partes sem converter: copia os blocos de vídeo, som e legenda e refaz só o cabeçalho e o índice.
 // Cada parte termina no ponto pedido e começa no quadro-chave anterior a ele, para não perder nada.
-const EBML = 0x1A45DFA3, SEG = 0x18538067, SEEK = 0x114D9B74, INFO = 0x1549A966, TRACKS = 0x1654AE6B, CLUSTER = 0x1F43B675, CUES = 0x1C53BB6B, ATT = 0x1941A469, CHAP = 0x1043A770;
-const bad = t => Object.assign(Error(t), { mkv: true });
-const rd = async (f, a, b) => new Uint8Array(await f.slice(a, Math.min(b, f.size)).arrayBuffer());
-const uint = (b, o, n) => { let v = 0; for (let k = 0; k < n; k++) v = v * 256 + b[o + k]; return v; };
-function idAt(b, o) { const f = b[o], n = f & 0x80 ? 1 : f & 0x40 ? 2 : f & 0x20 ? 3 : f & 0x10 ? 4 : 0; if (!n || o + n > b.length) throw bad('estrutura desconhecida'); return [uint(b, o, n), n]; }
-function sizeAt(b, o) {
+export const EBML = 0x1A45DFA3, SEG = 0x18538067, SEEK = 0x114D9B74, INFO = 0x1549A966, TRACKS = 0x1654AE6B, CLUSTER = 0x1F43B675, CUES = 0x1C53BB6B, ATT = 0x1941A469, CHAP = 0x1043A770;
+export const bad = t => Object.assign(Error(t), { mkv: true });
+export const rd = async (f, a, b) => new Uint8Array(await f.slice(a, Math.min(b, f.size)).arrayBuffer());
+export const uint = (b, o, n) => { let v = 0; for (let k = 0; k < n; k++) v = v * 256 + b[o + k]; return v; };
+export function idAt(b, o) { const f = b[o], n = f & 0x80 ? 1 : f & 0x40 ? 2 : f & 0x20 ? 3 : f & 0x10 ? 4 : 0; if (!n || o + n > b.length) throw bad('estrutura desconhecida'); return [uint(b, o, n), n]; }
+export function sizeAt(b, o) {
   const f = b[o]; let n = 1, m = 0x80; while (n <= 8 && !(f & m)) { n++; m >>= 1; } if (n > 8 || o + n > b.length) throw bad('estrutura desconhecida');
   let v = f & (m - 1), all = v === m - 1; for (let k = 1; k < n; k++) { v = v * 256 + b[o + k]; all &&= b[o + k] === 255; } return [all ? -1 : v, n];
 }
-function* kids(b, o = 0, end = b.length) { while (o < end) { const [i, n] = idAt(b, o), [s, m] = sizeAt(b, o + n), d = o + n + m; if (s < 0) throw bad('tamanho desconhecido'); yield { id: i, at: o, d, end: d + s, n: s }; o = d + s; } }
+export function* kids(b, o = 0, end = b.length) { while (o < end) { const [i, n] = idAt(b, o), [s, m] = sizeAt(b, o + n), d = o + n + m; if (s < 0) throw bad('tamanho desconhecido'); yield { id: i, at: o, d, end: d + s, n: s }; o = d + s; } }
 
 /* escrever */
-const cat = L => { const o = new Uint8Array(L.reduce((a, x) => a + x.length, 0)); let p = 0; for (const x of L) { o.set(x, p); p += x.length; } return o; };
-const be = (v, n) => { const o = new Uint8Array(n); for (let k = n - 1; k >= 0; k--) { o[k] = v % 256; v = Math.floor(v / 256); } return o; };
-const idb = i => be(i, i > 0xFFFFFF ? 4 : i > 0xFFFF ? 3 : i > 0xFF ? 2 : 1);
+export const cat = L => { const o = new Uint8Array(L.reduce((a, x) => a + x.length, 0)); let p = 0; for (const x of L) { o.set(x, p); p += x.length; } return o; };
+export const be = (v, n) => { const o = new Uint8Array(n); for (let k = n - 1; k >= 0; k--) { o[k] = v % 256; v = Math.floor(v / 256); } return o; };
+export const idb = i => be(i, i > 0xFFFFFF ? 4 : i > 0xFFFF ? 3 : i > 0xFF ? 2 : 1);
 const sz = v => { const o = be(v, 8); o[0] = 1; return o; };
-const el = (i, ...L) => { const p = cat(L); return cat([idb(i), sz(p.length), p]); };
+export const el = (i, ...L) => { const p = cat(L); return cat([idb(i), sz(p.length), p]); };
 const f64 = v => { const o = new Uint8Array(8); new DataView(o.buffer).setFloat64(0, v); return o; };
 
 /* ler elementos inteiros em sequência, em pedaços grandes, porque a pasta pode estar na rede */
-async function* elements(f, from, to, step = 8e6) {
+export async function* elements(f, from, to, step = 8e6) {
   let pos = from, buf = new Uint8Array(0);
   const fill = async need => { if (buf.length < need) { const more = await rd(f, pos + buf.length, Math.min(to, pos + Math.max(need, step))); buf = buf.length ? cat([buf, more]) : more; } };
   while (pos < to - 1) {
