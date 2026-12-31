@@ -141,8 +141,8 @@ function use(c) {
     for (const g of x.diff.concat(x.twin.filter(g => g.sure !== 'yes'))) for (const y of g) if (me.F[y.p]) { if (me.F[y.p] !== 'keep') n++; delete me.F[y.p]; }
     me.v7 = 1; keep(); if (n) setTimeout(() => tell(`Desmarquei ${n} ${n === 1 ? 'vídeo que tinha' : 'vídeos que tinham'} o mesmo número de outro, mas sem dar para confirmar que era cópia.`), 300);
   }
-  $('start').hidden = true; $('hero').hidden = $('work').hidden = $('fold').hidden = false;
-  $('where').textContent = `${c.root}, lida em ${new Date(c.at).toLocaleDateString('pt-BR')}`;
+  $('start').hidden = true; $('hero').hidden = $('work').hidden = false;
+  $('where').textContent = `Lida em ${new Date(c.at).toLocaleDateString('pt-BR')}`;
   const at = room || $('fc').value;
   $('fc').innerHTML = '<option value="">Todas as pastas</option>' + ['F', 'S', 'D'].filter(k => I.some(i => i.c === k)).map(k => `<option value="${k}">${E(label(k))}</option>`).join('');
   $('fc').value = [...$('fc').options].some(o => o.value === at) ? at : '';
@@ -981,7 +981,7 @@ async function task(f) {
 }
 const copy = async (t, name) => { try { await navigator.clipboard.writeText(t); tell('Comando copiado. Cole no Shell do TrueNAS.'); } catch { save(new Blob([t], { type: 'text/plain' }), name); } };
 hidden.setup({ cat: () => cat, E, tell, copy, task, redo: () => { use(cat); store(); } });
-backup.setup({ cat: () => cat, cur, E, vol, tell, task, reach, put, take, busy: () => busy });
+backup.setup({ cat: () => cat, cur, E, vol, tell, task, reach, put, take, busy: () => busy, open: visit });
 notice.setup({ cat: () => cat, E, gb: vol, say, tell, copy, task, reach, begin, end, stopped: () => stop, saved: () => { I.forEach(digest); refresh(); store(); } });
 
 /* ---------- começo ---------- */
@@ -1006,5 +1006,5 @@ else {
     use(saved); route();
     if (me.op) warn('A última mudança na pasta não terminou: a aba fechou no meio. Releia a pasta para conferir o que mudou.');
     online();
-  } catch (e) { console.error(e); cat = null; I = []; $('start').hidden = false; $('hero').hidden = $('work').hidden = $('fold').hidden = true; say('A última leitura guardada está com defeito. Escolha a pasta de novo.'); }
+  } catch (e) { console.error(e); cat = null; I = []; $('start').hidden = false; $('hero').hidden = $('work').hidden = $('discs').hidden = true; say('A última leitura guardada está com defeito. Escolha a pasta de novo.'); }
 }

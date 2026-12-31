@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=22","./media.js":"./media.js?v=22","./scan.js":"./scan.js?v=22","./online.js":"./online.js?v=22","./gaps.js":"./gaps.js?v=22","./tree.js":"./tree.js?v=22","./clean.js":"./clean.js?v=22","./disk.js":"./disk.js?v=22","./player.js":"./player.js?v=22","./title.js":"./title.js?v=22","./plan.js":"./plan.js?v=22","./pattern.js":"./pattern.js?v=22","./standard.js":"./standard.js?v=22","./dub.js":"./dub.js?v=22","./split.js":"./split.js?v=22","./cut.js":"./cut.js?v=22","./catalog.js":"./catalog.js?v=22","./hidden.js":"./hidden.js?v=22","./intro.js":"./intro.js?v=22","./notice.js":"./notice.js?v=22","./server.js":"./server.js?v=22","./backup.js":"./backup.js?v=22","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=23","./media.js":"./media.js?v=23","./scan.js":"./scan.js?v=23","./online.js":"./online.js?v=23","./gaps.js":"./gaps.js?v=23","./tree.js":"./tree.js?v=23","./clean.js":"./clean.js?v=23","./disk.js":"./disk.js?v=23","./player.js":"./player.js?v=23","./title.js":"./title.js?v=23","./plan.js":"./plan.js?v=23","./pattern.js":"./pattern.js?v=23","./standard.js":"./standard.js?v=23","./dub.js":"./dub.js?v=23","./split.js":"./split.js?v=23","./cut.js":"./cut.js?v=23","./catalog.js":"./catalog.js?v=23","./hidden.js":"./hidden.js?v=23","./intro.js":"./intro.js?v=23","./notice.js":"./notice.js?v=23","./server.js":"./server.js?v=23","./backup.js":"./backup.js?v=23","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -23,18 +23,12 @@
     <button data-v="pas" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 4v14a2 2 0 0 0 2 2h4M4 9h6M13 5h7v5h-7zM13 15h7v5h-7z"/></svg>Pastas</button>
     <button data-v="dup" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 8h11v11H8zM5 15V5h10"/></svg>Duplicatas</button>
     <button data-v="lim" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></svg>Limpeza</button>
-    <button data-v="bak" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 4h16v7H4zM4 13h16v7H4zM7 7.500h.01M7 16.500h.01M11 7.500h6M11 16.500h6"/></svg>Outro disco</button>
     <button data-v="gap" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>O que falta</button>
     <button data-v="fmt" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Formatos</button>
     <button data-v="fim" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 7 2 2 3-4M4 17l2 2 3-4M13 7h7M13 17h7"/></svg>Meu plano</button>
   </nav>
+  <div id="discs" role="group" aria-label="Discos" hidden></div>
   <div class="todo" id="todo" role="status" hidden></div>
-  <div class="fold" id="fold" hidden>
-    <button id="again">Reler a pasta</button>
-    <button class="pick">Trocar de pasta</button>
-    <button id="savec">Salvar catálogo</button>
-    <button class="openc">Abrir catálogo</button>
-  </div>
 </aside>
 <div class="col">
 
@@ -118,9 +112,11 @@
   <div id="ll"></div>
 </section>
 <section id="bak" class="gls" hidden>
-  <h2 class="h1">Outro disco</h2>
-  <p class="sub">Compare com um HD externo, pendrive ou outra pasta de rede, e copie para lá o que ainda não tem cópia. Nada é apagado nem trocado em nenhum dos dois lados.</p>
-  <p class="act" id="bact"><button id="bpick" class="pri">Escolher o outro disco</button><button id="bagain" hidden>Comparar de novo</button></p>
+  <h2 class="h1" id="bh">Discos</h2>
+  <p class="sub" id="bsub"></p>
+  <div class="bset" id="bset"></div>
+  <p class="act" id="bmain"><button id="again">Reler a pasta</button><button class="pick">Trocar de pasta</button><button id="savec">Salvar catálogo</button><button class="openc">Abrir catálogo</button></p>
+  <p class="act" id="bact" hidden><button id="bagain">Comparar de novo</button><button id="boff">Tirar da lista</button></p>
   <div id="bres"></div>
 </section>
 <section id="gap" class="gls" hidden><div id="gl"></div></section>
@@ -204,6 +200,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=22"></script>
+<script type="module" src="app.js?v=23"></script>
 </body>
 </html>

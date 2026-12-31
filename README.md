@@ -26,7 +26,7 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Relê só a pasta aberta, de um título ou de uma categoria, sem passar pelas outras.
 - Marca quanto a biblioteca ocupa hoje, quanto vai ocupar, quanto as mudanças economizam e quanto já foi apagado, no total e em cada título. O que você apaga direto na pasta entra na conta na próxima leitura.
 - Mostra quando cada vídeo foi adicionado, pela data do arquivo, e ordena pelos mais novos.
-- Compara com outro disco e copia o que falta, nos dois sentidos, conferindo cada cópia. Reconhece pelo conteúdo o que está lá com outro nome. Não apaga nem troca nada.
+- Lista os discos na lateral, com o tamanho de cada um. Compara com a pasta principal e copia o que falta, nos dois sentidos, conferindo cada cópia. Reconhece pelo conteúdo o que está lá com outro nome. Não apaga nem troca nada.
 - Marca com contorno verde o título que já está todo no padrão.
 - Busca capas e listas oficiais de episódios pelo título.
 
