@@ -87,7 +87,7 @@ export async function able(kind = KIND.hevc) {
 }
 
 // w é o arquivo aberto para gravar. Devolve o que serve para conferir. Erros com skip são motivos para deixar o vídeo como está.
-export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, on, stop, limit = 1 } = {}) {
+export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, on, stop, limit = 1, lanes = 1 } = {}) {
   const h = await rd(file, 0, 4096), [i0, n0] = idAt(h, 0); if (i0 !== EBML) throw no('não é um MKV');
   const [s0, m0] = sizeAt(h, n0), e0 = n0 + m0 + s0, [i1, n1] = idAt(h, e0), [s1, m1] = sizeAt(h, e0 + n1); if (i1 !== SEG) throw no('a estrutura do arquivo é desconhecida');
   const seg = e0 + n1 + m1, end = s1 < 0 ? file.size : seg + s1; if (end > file.size + 1) throw no('o arquivo está incompleto');
@@ -97,9 +97,13 @@ export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, 
   const flush = async () => { if (!held) return; const b = new Blob(parts); parts = []; held = 0; await w.write(b); };
   const put = async b => { parts.push(b); held += b.length; pos += b.length; if (held > 8e6) await flush(); };
 
-  let v = null, track = null, scale = 1e6, dec = null, enc = null, conf = null, fail = null, priv = null, look = null, fed = 0, got = 0, made = 0, lastKey = -Infinity, seen = -Infinity, ready = [], ten = false;
+  let v = null, track = null, scale = 1e6, conf = null, read_ = null, fail = null, priv = null, look = null, fed = 0, got = 0, made = 0, seen = -Infinity, ready = [], ten = false, wake = [];
+  // O vídeo vai em trechos que começam em um quadro independente. Cada via tem o próprio leitor e gravador na placa,
+  // e os trechos prontos voltam para a ordem antes de ir para o arquivo.
+  const line = [], ways = [];
   const pre = [], late = [], queue = [], T = new Map(), marks = [], us = t => Math.round(t * scale / 1000);
-  const die = e => { fail ||= e.skip || e.mkv ? e : Object.assign(bad('a placa de vídeo recusou este vídeo'), { cause: e, gpu: true }); };
+  const ring = () => { const L = wake; wake = []; L.forEach(f => f()); }, quiet = () => new Promise(ok => wake.push(ok));
+  const die = e => { fail ||= e.skip || e.mkv ? e : Object.assign(bad('a placa de vídeo recusou este vídeo'), { cause: e, gpu: true }); ring(); };
   let quant = true;
 
   async function begin() {
@@ -116,21 +120,42 @@ export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, 
     const best = { codec: kind.codec(width, height, fps, ten), width, height, framerate: fps, latencyMode: 'quality', hardwareAcceleration: kind === KIND.hevc ? 'prefer-hardware' : 'no-preference', ...kind.set };
     conf = { ...best, bitrateMode: 'quantizer' }; quant = (await VideoEncoder.isConfigSupported(conf).catch(() => ({}))).supported;
     if (!quant) { conf = { ...best, bitrateMode: 'variable', bitrate: Math.round(rate * level.rate) }; if (!(await VideoEncoder.isConfigSupported(conf)).supported) throw no('a placa de vídeo não grava este tamanho em H.265'); }
-    enc = new VideoEncoder({ error: die, output: (c, m) => {
-      if (m?.decoderConfig?.description && !priv) priv = new Uint8Array(ArrayBuffer.isView(m.decoderConfig.description) ? m.decoderConfig.description.buffer.slice(m.decoderConfig.description.byteOffset, m.decoderConfig.description.byteOffset + m.decoderConfig.description.byteLength) : m.decoderConfig.description);
-      const t = T.get(c.timestamp); if (t === undefined || t <= seen) { die(bad('os quadros saíram fora de ordem')); return; } T.delete(c.timestamp); seen = t; made++;
-      const d = new Uint8Array(c.byteLength); c.copyTo(d); ready.push({ t, key: c.type === 'key', d });
-    } }); enc.configure(conf);
-    dec = new VideoDecoder({ error: die, output: f => {
+    read_ = read;
+  }
+  const same = (a, b) => a.length === b.length && a.every((x, k) => x === b[k]);
+  function way() {
+    const o = { seg: null, busy: false, lastKey: -Infinity };
+    o.enc = new VideoEncoder({ error: die, output: (c, m) => {
+      const D = m?.decoderConfig?.description, seg = o.seg; if (D) { const x = new Uint8Array(ArrayBuffer.isView(D) ? D.buffer.slice(D.byteOffset, D.byteOffset + D.byteLength) : D.slice(0)); if (!priv) priv = x; else if (!same(priv, x)) { die(Object.assign(bad('as vias da placa não combinaram'), { single: true })); return; } }
+      const t = T.get(c.timestamp); if (t === undefined || t <= seg.last) { die(bad('os quadros saíram fora de ordem')); return; } T.delete(c.timestamp); seg.last = t; made++;
+      const d = new Uint8Array(c.byteLength); c.copyTo(d); seg.out.push({ t, key: c.type === 'key', d }); ring();
+    } }); o.enc.configure(conf);
+    o.dec = new VideoDecoder({ error: die, output: f => {
       try {
         if (fail) return; const r = f.visibleRect;
         if (!look) look = { w: r.width, h: r.height, dw: f.displayWidth, dh: f.displayHeight };
-        if (r.width !== width || r.height !== height) { die(no('a imagem muda de tamanho no meio do vídeo')); return; }
-        const key = f.timestamp - lastKey >= 5e6; if (key) { lastKey = f.timestamp; if (!marks.length || f.timestamp - marks.at(-1).us >= 2e7) marks.push({ us: f.timestamp, px: thumb(f) }); }
-        got++; enc.encode(f, { keyFrame: key, ...(quant ? kind.q(Math.max(1, level.q - (key ? 3 : 0))) : {}) });
+        if (r.width !== v.w || r.height !== v.h) { die(no('a imagem muda de tamanho no meio do vídeo')); return; }
+        const key = f.timestamp - o.lastKey >= 5e6; if (key) { o.lastKey = f.timestamp; if (!marks.some(m => Math.abs(m.us - f.timestamp) < 2e7)) marks.push({ us: f.timestamp, px: thumb(f) }); }
+        got++; o.enc.encode(f, { keyFrame: key, ...(quant ? kind.q(Math.max(1, level.q - (key ? 3 : 0))) : {}) });
       } catch (e) { die(e); } finally { f.close(); }
-    } }); dec.configure(read);
+    } }); o.dec.configure(read_); ways.push(o); return o;
   }
+  async function run(o, seg) {
+    o.busy = true; o.seg = seg; o.lastKey = -Infinity;
+    try {
+      while (!fail && !stop?.() && (!seg.full || seg.todo.length)) {
+        if (!seg.todo.length) { await quiet(); continue; }
+        o.dec.decode(new EncodedVideoChunk(seg.todo.shift())); ring();
+        while (!fail && !stop?.() && (o.dec.decodeQueueSize > 30 || o.enc.encodeQueueSize > 12)) await once(o.dec.decodeQueueSize > 30 ? o.dec : o.enc, 'dequeue');
+      }
+      if (!fail && !stop?.()) { await o.dec.flush(); if (!fail) await o.enc.flush(); }
+    } catch (e) { die(e); }
+    seg.done = true; o.busy = false; deal(); ring();
+  }
+  // o próximo trecho sem dono vai para uma via livre
+  function deal() { for (const seg of line) if (!seg.own && !fail) { const o = ways.find(w => !w.busy) || (ways.length < lanes ? way() : null); if (!o) return; seg.own = o; run(o, seg); } }
+  function collect() { while (line.length) { const s = line[0]; if (s.out.length) { ready = ready.concat(s.out); s.out = []; seen = ready.at(-1).t; } if (!s.done) return; line.shift(); } }
+  const idr = b => { const z = (v.priv[4] & 3) + 1; for (let p = 0; p + z < b.length;) { const n = uint(b, p, z), t = b[p + z] & 31; if (t === 5) return true; if (t === 1) return false; p += z + n; } return false; };
   const dur = () => { for (const p of pre) if (p.id === INFO) for (const k of kids(p.b, p.d)) if (k.id === 0x4489) { const x = new DataView(p.b.buffer, p.b.byteOffset + k.d); return (k.n === 8 ? x.getFloat64(0) : x.getFloat32(0)) * scale / 1e9; } return 0; };
   async function head() {
     await put(h.slice(0, e0)); await put(cat([idb(SEG), [1, 255, 255, 255, 255, 255, 255, 255]])); await put(new Uint8Array(ROOM));
@@ -142,6 +167,7 @@ export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, 
   }
   // grava os grupos cuja imagem já saiu inteira da placa. all: o vídeo acabou.
   async function drain(all) {
+    collect();
     while (queue.length && (all || queue.length > 1 && seen >= queue[1].t)) {
       if (!priv) { if (!all) return; throw bad('a placa não devolveu o vídeo'); } if (!pos) await head();
       const c = queue.shift(), next = queue.length ? queue[0].t : Infinity, V = []; while (V.length < ready.length && ready[V.length].t < next && (ready[V.length].t - c.t <= 32767 || !queue.length)) V.push(ready[V.length]); ready = ready.slice(V.length);
@@ -165,14 +191,18 @@ export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, 
         if (n !== v.no) { q.L.push({ t, b: c.b.slice(k.at, k.end) }); continue; }
         if (f & 6) throw no('os quadros estão agrupados de um jeito que o site não abre'); if (k.id === 0xA3) key = !!(f & 0x80);
         if (!fed && !key) continue; const s = us(t); if (T.has(s)) throw no('há quadros com o mesmo tempo'); T.set(s, t); fed++;
-        const body = c.b.subarray(r + 3, z); dec.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: s, data: v.pre.length ? cat([v.pre, body]) : body }));
-        while (!fail && !stop?.() && (dec.decodeQueueSize > 30 || enc.encodeQueueSize > 12)) await once(dec.decodeQueueSize > 30 ? dec : enc, 'dequeue');
+        const part = c.b.subarray(r + 3, z), body = v.pre.length ? cat([v.pre, part]) : part.slice();
+        let seg = line.at(-1); if (!seg || seg.full || lanes > 1 && key && s - seg.from >= 2e7 && idr(body)) { if (seg) seg.full = true; seg = { from: s, todo: [], out: [], last: -Infinity, full: false, done: false, own: null }; line.push(seg); deal(); ring(); }
+        seg.todo.push({ type: key ? 'key' : 'delta', timestamp: s, data: body });
+        if (seg.todo.length % 8 === 1) ring();
+        // lê só um pouco na frente das vias, para não encher a memória
+        while (!fail && !stop?.() && (line.length > lanes + 1 || line.length === ways.length && seg.own && seg.todo.length > 60 && lanes === 1)) { ring(); await quiet(); collect(); }
         if (fail) throw fail; if (fed % 48 === 0) { on?.((c.pos + k.at - seg) / (end - seg), fed); if (stop?.()) throw Error('parado'); }
       }
       queue.push(q); await drain();
     }
     if (!v) throw no('não achei o vídeo dentro do arquivo'); if (end - read > 1 && file.size - read > 1) throw no('o arquivo está incompleto');
-    await dec.flush(); if (fail) throw fail; await enc.flush(); if (fail) throw fail;
+    if (line.length) line.at(-1).full = true; ring(); while (line.length && !fail && !stop?.()) { await quiet(); collect(); } if (fail) throw fail; if (stop?.()) throw Error('parado');
     // dois ou três quadros quebrados no começo ou no fim são comuns; mais do que isso é imagem perdida
     if (fed - made > Math.max(3, fed * .0002) || got !== made) throw no(`o navegador não conseguiu ler ${fed - made} quadros`);
     await drain(1);
@@ -181,8 +211,8 @@ export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, 
     await flush(); const size = pos, seek = el(SEEK, ...where.map(([i, p]) => el(0x4DBB, el(0x53AB, idb(i)), el(0x53AC, be(p, 8))))), gap = ROOM - seek.length; if (gap < 2) throw bad('índice grande demais');
     const fill = new Uint8Array(gap); fill[0] = VOID; fill.set(gap < 100 ? [0x80 | gap - 2] : [0x40 | gap - 3 >> 8, gap - 3 & 255], 1);
     await w.write({ type: 'write', position: e0 + 4, data: cat([[1], be(size - base, 7), seek, fill]) });
-    return { size, frames: made, lost: fed - made, marks, quant, secs: us(seen) / 1e6, ten };
-  } finally { for (const x of [dec, enc]) if (x && x.state !== 'closed') x.close(); }
+    marks.sort((a, b) => a.us - b.us); return { size, frames: made, lost: fed - made, marks, quant, secs: us(seen) / 1e6, ten };
+  } finally { fail ||= Error('fim'); ring(); for (const o of ways) for (const x of [o.dec, o.enc]) if (x.state !== 'closed') x.close(); }
 }
 
 // Abre o arquivo gravado com outro leitor e compara a imagem em vários pontos com a do original.
