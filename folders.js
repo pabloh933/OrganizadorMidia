@@ -1,5 +1,5 @@
 // Visão de pastas em Organizar: categoria, título, temporada e arquivo, uma linha para cada, sem sair da lista.
-import { from, pairs } from './tree.js';
+import { from } from './tree.js';
 
 const STEP = 40, num = n => n.toLocaleString('pt-BR'), many = (n, a, b) => `${num(n)} ${n === 1 ? a : b}`;
 const FOLD = '<svg class="fic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>', FILM = '<svg class="fic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM10 9l5 3-5 3z"/></svg>';
@@ -22,7 +22,7 @@ function dir(i, at) {
 export function row(i) {
   const p = c.cur(i), on = inside.has(i.id), fim = c.done(i), to = c.name(i, p), new_ = p.s === 'ok' || !p.s ? to !== i.r || i.loose : false;
   const what = fim ? '' : p.s === 'rev' ? 'Vai para "Para revisar"' : new_ ? `${i.loose ? 'Ganha a pasta' : 'Vira'} ${c.E(to)}` : p.s === 'skip' ? 'Fica como está' : '';
-  return `<div class="tt${fim ? ' fim' : ''}${p.s ? ' s-' + p.s : ''}" data-k="${i.ix}"><div class="fr ft_"><button class="fx" data-in="${c.E(i.id)}" aria-expanded="${on}" aria-label="${on ? 'Fechar' : 'Ver dentro de'} ${c.E(p.n)}"></button>${c.cov(i)}<div class="fn"><button class="nt" data-ti="${i.ix}">${c.E(i.r)}</button>${what ? `<small>${what}</small>` : ''}</div>${pairs(i).length ? '<em class="z-ok">Convertido para comparar</em>' : ''}<span class="fkd">${Object.entries(i.k).filter(x => +x[0]).map(([k]) => `<b class="k${c.cls(+k)}">${c.CODEC[k]}</b>`).join(' ')}${i.v > 1 ? ` ${num(i.v)} vídeos` : ''}</span><span class="fg">${c.gb(i.g)}</span><span class="fb" role="group" aria-label="Decisão">${fim ? '<em class="z-fim">✓ Organizado</em>' : c.states.map(([k, t]) => `<button data-s="${k}" aria-pressed="${p.s === k}">${t}</button>`).join('')}</span></div>${on ? dir(i, '') : ''}</div>`;
+  return `<div class="tt${fim ? ' fim' : ''}${p.s ? ' s-' + p.s : ''}" data-k="${i.ix}"><div class="fr ft_"><button class="fx" data-in="${c.E(i.id)}" aria-expanded="${on}" aria-label="${on ? 'Fechar' : 'Ver dentro de'} ${c.E(p.n)}"></button>${c.cov(i)}<div class="fn"><button class="nt" data-ti="${i.ix}">${c.E(i.r)}</button>${what ? `<small>${what}</small>` : ''}</div>${c.duo(i).length ? '<em class="z-ok">Para comparar</em>' : ''}<span class="fkd">${Object.entries(i.k).filter(x => +x[0]).map(([k]) => `<b class="k${c.cls(+k)}">${c.CODEC[k]}</b>`).join(' ')}${i.v > 1 ? ` ${num(i.v)} vídeos` : ''}</span><span class="fg">${c.gb(i.g)}</span><span class="fb" role="group" aria-label="Decisão">${fim ? '<em class="z-fim">✓ Organizado</em>' : c.states.map(([k, t]) => `<button data-s="${k}" aria-pressed="${p.s === k}">${t}</button>`).join('')}</span></div>${on ? dir(i, '') : ''}</div>`;
 }
 // L já vem filtrada e na ordem. all: há busca ou filtro, então tudo que tem resultado aparece aberto.
 export function html(L, all) {

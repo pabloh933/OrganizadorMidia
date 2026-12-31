@@ -1,7 +1,7 @@
 // Converter para H.265: escolha, fila, troca segura do arquivo e aviso. A conversão em si está em hevc.js.
 import { KIND, LEVEL, able, convert, verify } from './hevc.js';
 import { HIDE, folder, oops, relocate, stopped, why } from './disk.js';
-import { VIDEO, barred, legal } from './names.js';
+import { VIDEO, barred, cleanName, episodeOf, legal } from './names.js';
 import { duplicate } from './backup.js';
 import { isSub } from './clean.js';
 import { CONV, from, pairs, REVIEW } from './tree.js';
@@ -20,11 +20,31 @@ const weight = R => R.reduce((a, x) => a + x.e[1], 0), length = x => x.e[4] || x
 const rate = x => x.e[1] / length(x);
 export const count = (i, only) => all([i]).filter(x => (!only || only.has(x.p)) && /\.mkv$/i.test(x.p)).length;
 // Pares para comparar: o original e o convertido, também quando o original é um vídeo solto e o convertido ganhou pasta própria.
+// Originais guardados em "Para revisar" que têm um novo no lugar: sem a intro, ou convertido no lugar do original.
+// A ligação fica anotada na hora da troca. Sem anotação, vale o mesmo caminho ou o mesmo episódio do mesmo título.
+function stored(i) {
+  const J = c.me.J || {}, name = p => cleanName(p.split('/')[1] || '').toLowerCase(), mine = name(i.id), out = []; let at = null;
+  for (const h of c.cat().held || []) {
+    if (!h[0].startsWith(REVIEW + '/') || !VIDEO.test(h[0])) continue; const link = J[h[0]], rel = h[0].slice(REVIEW.length + 1);
+    if (link ? !link.to.startsWith(i.id) : !rel.startsWith(i.id) && !(rel.split('/')[0] === i.id.split('/')[0] && name(rel) === mine)) continue;
+    at ||= new Map(i.files.filter(e => !e[0].startsWith(CONV + '/')).map(e => [from(i, e), e])); let p = link ? link.to : [...at.keys()].find(q => legal(q) === rel);
+    if (!link && !p && !i.loose) { const q = episodeOf(rel.split('/').slice(2).join('/')), S = q ? [...at].filter(([, e]) => { const z = episodeOf(e[0]); return z && z.s === q.s && z.e.join() === q.e.join() && (z.l || '') === (q.l || ''); }) : []; if (S.length === 1) p = S[0][0]; }
+    const e = at.get(p); if (e) out.push([{ p: h[0], e: h, held: true }, { p, e, k: link?.k || (h[2] === 4 && e[2] === 5 ? 'hevc' : e[4] < h[4] ? 'intro' : 'novo'), start: link?.k === 'intro' ? Math.max(0, (link.j || 0) - 4) : undefined }]);
+  }
+  return out;
+}
+// Tira o novo do lugar, traz o original de volta e só então apaga o novo.
+export async function undo(root, F, a, b) {
+  const tail = ' (trocando).tmp.mkv', tmp = b.p.replace(VIDEO, '') + tail, x = await relocate(root, [{ from: b.p, to: tmp, mb: b.e[1] }]); if (!x.ok.length) throw Object.assign(oops(x.bad[0]?.[1] || 'o vídeo novo não pôde sair do lugar'), { doubt: x.doubt });
+  const y = await relocate(root, [{ from: a.p, to: b.p, mb: a.e[1] }]);
+  if (!y.ok.length) { const z = await relocate(root, [{ from: tmp, to: b.p, mb: b.e[1] }]); throw Object.assign(oops(y.bad[0]?.[1] || 'o original não pôde voltar, então nada mudou'), { doubt: y.doubt || !z.ok.length }); }
+  const t = await F.file(tmp); if (t) await t.up.removeEntry(t.name);
+}
 export function duo(i, items) {
   const row = (t, e) => ({ p: from(t, e), e }), L = pairs(i).map(([a, b]) => [row(i, a), row(i, b)]);
   if (i.loose) { const to = spot({ i, e: i.files[0], p: i.id }), t = items.find(x => !x.loose && to.startsWith(x.id + '/')), e = t?.files.find(f => from(t, f) === to); if (e) L.push([row(i, i.files[0]), row(t, e)]); }
   else if (/ - H265$/.test(i.id)) for (const o of items) if (o.loose && o.top === i.top) { const to = spot({ i: o, e: o.files[0], p: o.id }), e = to.startsWith(i.id + '/') && i.files.find(f => from(i, f) === to); if (e) L.push([row(o, o.files[0]), row(i, e)]); }
-  return L;
+  return L.concat(stored(i));
 }
 const span = m => m < 1.5 ? '1 min' : m < 90 ? `${Math.round(m)} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} dias`;
 
@@ -109,7 +129,7 @@ async function go(X) {
     }
   } finally { document.removeEventListener('visibilitychange', back); wake?.release?.().catch(() => {}); c.end(doubt); }
   if (done.length) c.fresh(); const n = done.length, left = X.length - n - vain - bad.length;
-  c.tell((n ? `${vids(n)} em H.265: de ${c.gb(before)} para ${c.gb(after)}. ${swap ? `${n === 1 ? 'O original está' : 'Os originais estão'} em "${REVIEW}". Confira e exclua em Duplicatas, "Já separadas no servidor", para liberar o espaço.` : `${n === 1 ? 'Está' : 'Estão'} na pasta "${base(dirOf(done[0][0]).split('/').includes(CONV) ? CONV : dirOf(done[0][0]))}", e ${n === 1 ? 'o original continua' : 'os originais continuam'} no lugar.`} ` : 'Nenhum vídeo foi convertido. ')
+  c.tell((n ? `${vids(n)} em H.265: de ${c.gb(before)} para ${c.gb(after)}. ${swap ? `${n === 1 ? 'O original está' : 'Os originais estão'} em "${REVIEW}". Compare na página do título, em "Para comparar", e escolha qual fica.` : `${n === 1 ? 'Está' : 'Estão'} na pasta "${base(dirOf(done[0][0]).split('/').includes(CONV) ? CONV : dirOf(done[0][0]))}", e ${n === 1 ? 'o original continua' : 'os originais continuam'} no lugar.`} ` : 'Nenhum vídeo foi convertido. ')
     + (vain ? `${vids(vain)} não ${vain === 1 ? 'ficaria' : 'ficariam'} bem ${vain === 1 ? 'menor, então ficou como estava' : 'menores, então ficaram como estavam'}. ` : '') + (bad.length ? `${num(bad.length)} não ${bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(bad)].join('; ')}. ` : '') + (left > 0 && (n || c.stopped()) ? `Faltaram ${num(left)}: abra de novo para continuar. ` : '') + (denied ? 'Confira se o seu usuário pode gravar nessa pasta de rede.' : ''));
   if (n === 1) c.both(done[0][0], done[0][1]);
 }

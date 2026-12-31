@@ -161,24 +161,25 @@ export async function make(x, f, h, on, stop) {
     const one = async (s, t) => { const v = await viewer({ f: s, src: '' }).catch(() => null), z = v && await v.small.getCanvas(t); if (!z) return null; const k = new OffscreenCanvas(W, H).getContext('2d'); k.drawImage(z.canvas, 0, 0, W, H); return [...k.getImageData(0, 0, W, H).data]; };
     for (const t of [.5, 5]) { if (p.next + t > over - 1) break; const A = await one(f, p.next + t), B = await one(g, p.joint + t); if (!A) break; if (!B || A.reduce((s, y, k) => s + Math.abs(y - B[k]), 0) / A.length > 12) throw wrong('a imagem depois da emenda não confere'); }
   }
-  on(1); return { mb: Math.round(g.size / 1e6), min: Math.round(p.seconds / 60) };
+  on(1); return { mb: Math.round(g.size / 1e6), min: Math.round(p.seconds / 60), joint: p.joint };
 }
 
 async function go(i, L) {
   const root = await c.reach('readwrite'); if (!root) return;
-  c.begin('intro'); const F = folder(root), bad = []; let n = 0, cut = 0, row = 0, doubt = false, denied = false, wake = null;
+  c.begin('intro'); const F = folder(root), bad = []; let last = null, n = 0, cut = 0, row = 0, doubt = false, denied = false, wake = null;
   try {
     wake = await navigator.wakeLock?.request('screen').catch(() => null);
     for (let k = 0; k < L.length && !c.stopped() && !doubt; k++) {
       const x = L[k], on = p => c.say(`Tirando a intro: ${k + 1} de ${L.length}, ${base(x.src)}, ${Math.round(p * 100)}%. Deixe esta aba aberta.`, (k + p) / L.length, true); on(0);
       try {
         const r = await trade(root, F, { p: x.src, e: x.e }, ' (sem intro).tmp.mkv', (f, h) => make(x, f, h, on, c.stopped));
-        n++; row = 0; cut += x.b - x.a - x.left; c.swap({ i, e: x.e, p: x.src }, r.kept, r.mb, r.min);
+        n++; row = 0; cut += x.b - x.a - x.left; c.swap({ i, e: x.e, p: x.src }, r.kept, r.mb, r.min, r.joint || 0); last = [x.src, r.kept];
       } catch (e) {
         if (e.message === 'parado') break; if (!e.mkv && !e.said) console.error(e); bad.push(e.mkv ? e.message : why(e)); denied ||= stopped(e); doubt ||= !!e.doubt; if (e.name === 'QuotaExceededError' || ++row >= (stopped(e) ? 2 : 4)) break;
       }
     }
   } finally { wake?.release?.().catch(() => {}); c.end(doubt); }
   if (n) c.fresh(); const left = L.length - n - bad.length;
-  c.tell((n ? `Intro tirada de ${vids(n)}${cut > 90 ? `, ${Math.round(cut / 60)} min no total` : ''}. ${n === 1 ? 'O original está' : 'Os originais estão'} em "Para revisar". Confira e exclua em Duplicatas, "Já separadas no servidor". ` : 'Nenhum vídeo mudou. ') + (bad.length ? `${vids(bad.length)} não ${bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(bad)].join('; ')}. ` : '') + (left > 0 ? `Faltaram ${left}. ` : '') + (denied ? 'Confira se o seu usuário pode gravar nessa pasta de rede.' : ''));
+  if (n === 1) c.both(...last);
+  c.tell((n ? `Intro tirada de ${vids(n)}${cut > 90 ? `, ${Math.round(cut / 60)} min no total` : ''}. ${n === 1 ? 'O original está' : 'Os originais estão'} em "Para revisar". Compare na página do título, em "Para comparar", e escolha qual fica. ` : 'Nenhum vídeo mudou. ') + (bad.length ? `${vids(bad.length)} não ${bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(bad)].join('; ')}. ` : '') + (left > 0 ? `Faltaram ${left}. ` : '') + (denied ? 'Confira se o seu usuário pode gravar nessa pasta de rede.' : ''));
 }

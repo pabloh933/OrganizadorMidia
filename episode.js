@@ -1,6 +1,6 @@
 // Ficha de um vídeo: imagem, dados e tudo o que dá para fazer com ele em um lugar só.
 import { episodeOf, epTitle } from './names.js';
-import { from, pairs } from './tree.js';
+import { from } from './tree.js';
 import { tracks } from './media.js';
 
 const $ = i => document.getElementById(i), base = p => p.split('/').pop(), dirOf = p => p.slice(0, Math.max(0, p.lastIndexOf('/'))), MKV = /\.mkv$/i, bare = p => base(p).replace(/\.\w+$/, ''), clean = v => v.replace(/[/\\:*?"<>|]/g, '').trim();
@@ -14,13 +14,13 @@ const near = x => { const d = dirOf(x.p); return x.i.files.map(e => from(x.i, e)
 export function open(p) { const x = row(p); if (!x) return; now = x; $('epm').textContent = ''; draw(); if (!$('epi').open) $('epi').showModal(); $('epi').scrollTop = 0; look(x); }
 export const showing = () => $('epi').open;
 function draw() {
-  const { E } = c, { i, e, p } = now, L = near(now), at = L.indexOf(p), q = i.c === 'F' ? null : episodeOf(e[0]), r = c.R()[p] || {}, F = c.F()[p], mkv = MKV.test(p), twin = pairs(i).find(z => z[0] === e || z[1] === e), to = c.dest(i, p);
+  const { E } = c, { i, e, p } = now, L = near(now), at = L.indexOf(p), q = i.c === 'F' ? null : episodeOf(e[0]), r = c.R()[p] || {}, F = c.F()[p], mkv = MKV.test(p), twin = c.duo(i).find(z => z[0].p === p || z[1].p === p), to = c.dest(i, p);
   $('ept').textContent = q ? `Temporada ${r.s ?? q.s}, episódio ${r.e ?? q.e.join(' e ')}` : c.cur(i).n; $('epn').textContent = base(p);
   $('epc').textContent = `${at + 1} de ${L.length}`; $('epa').disabled = at < 1; $('epz').disabled = at > L.length - 2; $('epnav').hidden = L.length < 2;
   $('epd').innerHTML = [['Imagem', `<b class="k${c.cls(e[2])}">${c.CODEC[e[2]]}</b>${e[3] ? `, ${c.RES[e[3]]}` : ''}`], ['Tamanho', `${c.mb(e[1])}${e[4] ? `, ${Math.round(e[1] / e[4])} MB por minuto` : ''}`], ['Duração', e[4] ? `${e[4]} min` : 'não informada'], ['Áudios', '<span id="epau">…</span>'], ['Legendas', '<span id="epsu">…</span>'], ['Adicionado', e[6] ? c.day(e[6]) : 'não informado'], ['Pasta', E(dirOf(p))]].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
   const A = [], add = (k, t, s, why) => A.push(`<button data-act="${k}" ${why ? 'disabled' : ''}><b>${t}</b><span>${why || s}</span></button>`);
-  if (twin) add('face', 'Comparar', `O original e o convertido lado a lado, e escolher qual fica.`);
-  else add('hevc', 'Converter para H.265', 'Diminui o tamanho, com pouca perda de qualidade.', e[2] === 5 ? 'Já está em H.265.' : e[2] !== 4 ? 'Só converte vídeos em H.264.' : mkv ? '' : 'Por enquanto, só MKV.');
+  if (twin) { const [a, b] = twin; add('face', 'Comparar', `O novo e o original lado a lado${b.k === 'intro' ? ', perto de onde a intro saiu' : ''}.`); add('win', 'Ficar com o novo', `Exclui o original, de ${c.mb(a.e[1])}.`); add('lose', 'Ficar com o original', `Exclui o novo, de ${c.mb(b.e[1])}.`); }
+  if (!twin || twin[0].held) add('hevc', 'Converter para H.265', 'Diminui o tamanho, com pouca perda de qualidade.', e[2] === 5 ? 'Já está em H.265.' : e[2] !== 4 ? 'Só converte vídeos em H.264.' : mkv ? '' : 'Por enquanto, só MKV.');
   add('vin', 'Tirar intro', L.length > 1 ? 'Marca neste e procura nos outros da pasta, se quiser.' : 'Marca o começo e o fim da vinheta ou abertura.', mkv ? '' : 'Por enquanto, só MKV.');
   if (i.c !== 'F') add('cut', 'Dividir em episódios', 'Quando há dois ou mais no mesmo arquivo.', mkv ? '' : 'Por enquanto, só MKV.');
   if (c.notes(i, new Set([p]))) add('msg', 'Tirar mensagem do início', 'O texto que o VLC mostra quando o vídeo começa.');
@@ -51,11 +51,11 @@ $('epi').onclose = () => { turn++; c.closed(); };
 $('epi').addEventListener('keydown', e => { if (e.target.matches('input')) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
 $('epi').addEventListener('click', e => {
   if (e.target === $('epi')) { const r = $('epi').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) shut(); return; }
-  const b = e.target.closest('button'), d = b?.dataset; if (!d) return; const { i, e: f, p } = now, one = new Set([p]);
+  const b = e.target.closest('button'), d = b?.dataset; if (!d) return; const { i, p } = now, one = new Set([p]);
   if (d.mk !== undefined) { c.mark([[p, d.mk || undefined]]); draw(); return; }
   if (b.id === 'eporig') { c.change([['R', p, undefined]]); draw(); return; }
   if (!d.act) return; if (d.act !== 'see') shut();
-  if (d.act === 'see') c.see(p); else if (d.act === 'dir') c.reveal(p); else if (d.act === 'del') c.ask('Excluir este arquivo da pasta?', [p]); else if (d.act === 'hevc') c.hevc(i, one); else if (d.act === 'vin') c.opening(i, new Set(near(now)), p); else if (d.act === 'cut') c.cut(i, [p]); else if (d.act === 'msg') c.intro(i, one); else if (d.act === 'face') { const z = pairs(i).find(y => y.includes(f)); if (z) c.face(...z.map(y => ({ p: from(i, y), e: y }))); }
+  if (d.act === 'see') c.see(p); else if (d.act === 'dir') c.reveal(p); else if (d.act === 'del') c.ask('Excluir este arquivo da pasta?', [p]); else if (d.act === 'hevc') c.hevc(i, one); else if (d.act === 'vin') c.opening(i, new Set(near(now)), p); else if (d.act === 'cut') c.cut(i, [p]); else if (d.act === 'msg') c.intro(i, one); else if (['face', 'win', 'lose'].includes(d.act)) { const z = c.duo(i).find(y => y[0].p === p || y[1].p === p); if (!z) return; if (d.act === 'face') c.face(...z); else if (d.act === 'win') c.ask('Ficar com o novo e excluir o original?', [z[0].p]); else c.keepOld(i, ...z); }
 });
 $('epf').onchange = e => {
   const k = e.target.dataset.r, v = clean(e.target.value), { i, e: f, p } = now, q = episodeOf(f[0]), r = { ...(c.R()[p] || {}) };
