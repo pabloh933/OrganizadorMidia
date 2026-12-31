@@ -12,7 +12,7 @@ export function catOf(folder) {
   return '';
 }
 
-const CUT = /[\s([{-]+(?:s\d{2}(?:e\d+)?|\d{4}-\d{4}|(?:480|720|1080|2160)|\d{3,4}p|4k|web-?dl|web-?rip|b[rd]-?rip|blu-?ray|hdr\w*|hdtv|x26[45]|h ?26[45]|h256|hevc|dual|dublado|legendado|nacional|fullscreen|imax|repack|remux|finalizado|codificar|vers[aã]o estendida|www|\[?torrent\w*|dvd-?rip|tvrip)(?![a-zà-ú])/i;
+const CUT = /[\s([{-]+(?:s\d{2}(?:e\d+)?|\d{4}-\d{4}|(?:480|720|1080|2160)|\d{3,4}p|4k|web-?dl|web-?rip|b[rd]-?rip|blu-?ray|hdr\w*|hdtv|x26[45]|h[ .]?26[45]|h256|hevc|avc|mpeg4|dual|dublado|legendado|nacional|fullscreen|imax|repack|remux|finalizado|codificar|vers[aã]o estendida|www|\[?torrent\w*|dvd-?rip|tvrip)(?![a-zà-ú])/i;
 
 export function cleanName(raw) {
   let s = raw.replace(VIDEO, '');
@@ -47,7 +47,7 @@ export function episodeOf(path) {
   let m = file.match(/(?:^|[^a-z])[ST](\d{1,4})[\s._-]*EP?\.?(\d{1,4})([a-d](?![a-z]))?(.*)$/i);
   if (!m) m = file.match(/(?:^|[^\d])(\d{1,2})x(\d{1,3})(?!\d)([a-d](?![a-z]))?(.*)$/i);
   if (m) {
-    const e = [+m[2]], r = m[4].match(/^\s*(?:[-_+&]\s*E?|E)(\d{2,3})(?!\d|p)/i);
+    const e = [+m[2]], r = m[4].match(/^(?:\s*[-_+&]?\s*E|[-_+&])(\d{2,3})(?!\d|p)/i);
     if (r && +r[1] > e[0] && +r[1] <= e[0] + 4) for (let k = e[0] + 1; k <= +r[1]; k++) e.push(k);
     return { s: +m[1], e, own: true, l: (m[3] || '').toLowerCase(), t: m[4] };
   }

@@ -1,8 +1,9 @@
 // Página de um título só: a pasta dele, com temporadas, episódios, cópias e sobras.
-import { episodeOf, safe, seasonOfFolder } from './names.js';
+import { episodeOf, epTitle, seasonOfFolder } from './names.js';
+import { canTranslate, english, find, translate } from './dub.js';
 import { study } from './gaps.js';
 import { describe } from './plan.js';
-import { moves, from, REVIEW, DUPS } from './tree.js';
+import { moves, from, folderName, REVIEW, DUPS } from './tree.js';
 
 const $ = i => document.getElementById(i);
 const base = p => p.split('/').pop(), dirOf = p => p.slice(0, Math.max(0, p.lastIndexOf('/')));
@@ -24,7 +25,7 @@ export function open(i, prev, d = null) {
   if (id !== i.id) full = false;
   if (id !== i.id || dir !== d) { pick = new Set(); pen = ''; }
   id = i.id; dir = d;
-  if (prev !== 'hash') history[prev === 'swap' ? 'replaceState' : 'pushState']({ t: id }, '', tag());
+  if (prev !== 'hash') { if (prev === 'swap') history.replaceState({ t: id, in: history.state?.in }, '', tag()); else history.pushState({ t: id, in: 1 }, '', tag()); }
   c.solo(true); draw(); scrollTo(0, up ? topY : 0);
 }
 // entra em uma subpasta, passa para a vizinha ou volta para o título
@@ -33,11 +34,11 @@ function beside(d) { dir = d; pick = new Set(); pen = ''; history.replaceState(h
 function rise() { if (history.state?.up) history.back(); else open(it(), 'swap'); }
 // o título mudou de lugar na pasta
 export function moved(to) { if (!id) return; id = to; pen = ''; pick = new Set(); history.replaceState(history.state, '', tag()); }
-export function leave(quiet) { if (!id) return; id = ''; dir = null; c.solo(false); if (!quiet) { c.tab(back?.tab || 'org'); scrollTo(0, back?.y || 0); } if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
+export function leave(quiet) { if (!id) return; id = ''; dir = null; c.solo(false); if (!quiet) { c.tab(back?.tab || 'org'); scrollTo(0, back?.y || 0); } if (location.hash) history.replaceState(null, '', c.base()); }
 export function fromHash() { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* endereço inválido */ } const [t, d] = h.split('::'), i = t && c.by().get(t); if (i) open(i, 'hash', d ?? null); else if (id) leave(); }
 
 const plan = i => { const p = c.cur(i), as = () => ({ ...p, s: p.s || 'ok' }); return moves([i], as, c.label, c.opt(), true, c.F(), c.extra().filter(x => x.startsWith(i.id + '/') || i.loose && dirOf(x) === dirOf(i.id)), c.R()).filter(m => m[3] === i || !i.loose); };
-const home = i => { const p = c.cur(i); return p.s === 'skip' ? (i.loose ? dirOf(i.id) : i.id) : p.s === 'rev' ? REVIEW + '/' + i.id : c.label(p.d) + '/' + (safe(p.n) || i.r); };
+const home = i => { const p = c.cur(i); return p.s === 'skip' ? (i.loose ? dirOf(i.id) : i.id) : p.s === 'rev' ? REVIEW + '/' + i.id : c.label(p.d) + '/' + folderName(i, p, c.opt()); };
 const bare = p => base(p).replace(/\.\w+$/, '');
 const cut = (p, h) => p.startsWith(h + '/') ? p.slice(h.length + 1) : p;
 const away = p => p.startsWith(REVIEW + '/') || p.startsWith(DUPS + '/');
@@ -51,7 +52,7 @@ function file(i, m, h) {
   const row = `<div class="fi${on ? ' on' : ''}${mark && mark !== 'keep' ? ' out' : ''}" data-p="${E(src)}" draggable="true">${sub ? '<span class="ckp"></span>' : `<input type="checkbox" class="ckp" ${on ? 'checked' : ''} aria-label="Selecionar ${E(base(src))}">`}<span class="num">${code(ep)}</span><div><span>${E(base(now_))}</span>${side && base(src) !== base(to) ? `<small>hoje: ${E(base(src))}</small>` : ''}<small>${sub ? c.kind(src) : info(e)}</small></div>${tag}${sub ? '' : `<span class="tl"><button data-pen title="Ajustar" aria-label="Ajustar" aria-expanded="${pen === src}">${PEN}</button></span>`}${tools(src)}</div>`;
   if (pen !== src) return row;
   const q = episodeOf(e[0]), S = r.s ?? q?.s ?? (seasonOfFolder(e[0]) || ''), N = r.e ?? q?.e[0] ?? '';
-  return row + `<div class="fe" data-p="${E(src)}">${i.c === 'F' ? '' : `<label>Temporada <input type="number" min="0" max="999" id="pes" value="${S}"></label><label>Episódio <input type="number" min="0" max="9999" id="pee" value="${N}"></label>`}<label class="wide">Nome do arquivo <input id="pen" value="${E(bare(to))}"></label><label class="wide">Pasta dentro do título <input id="ped" value="${E(away(to) ? '' : dirOf(cut(to, home(i))))}" placeholder="na própria pasta do título"></label><button data-orig>Voltar ao automático</button></div>`;
+  return row + `<div class="fe" data-p="${E(src)}">${i.c === 'F' ? '' : `<label>Temporada <input type="number" min="0" max="999" id="pes" value="${S}"></label><label>Episódio <input type="number" min="0" max="9999" id="pee" value="${N}"></label>${q ? `<label class="wide">Título do episódio <input id="pet" value="${E(r.t || epTitle(q.t))}"></label>` : ''}`}<label class="wide">Nome do arquivo <input id="pen" value="${E(bare(to))}"></label><label class="wide">Pasta dentro do título <input id="ped" value="${E(away(to) ? '' : dirOf(cut(to, home(i))))}" placeholder="na própria pasta do título"></label><button data-orig>Voltar ao automático</button></div>`;
 }
 
 export function draw() {
@@ -60,7 +61,7 @@ export function draw() {
   const same = c.groups(i), junk = c.extra().filter(x => x.startsWith(i.id + '/') && !c.isSub(x)), ch = M.filter(m => m[0] !== m[1]).length;
   const cards = new Map();
   for (const m of M) { if (m[2][2] < 0 && !c.isSub(m[0])) continue; const d = card(m[side], h); (cards.get(d) || cards.set(d, []).get(d)).push(m); }
-  if (side) for (const d of more) if (!cards.has(d)) cards.set(d, []);
+  if (side) for (const d of more) if (![...cards.keys()].some(k => seasonNo(k) === seasonNo(d))) cards.set(d, []);
   // o que falta, já contando os ajustes feitos aqui
   const st = side && i.c !== 'F' ? study({ ...i, files: V.filter(m => !away(m[1])).map(m => [cut(m[1], h), ...m[2].slice(1)]) }) : i.st;
   const lack = new Map(st.miss), num = seasonNo;
@@ -80,10 +81,12 @@ export function draw() {
   const at2 = S.indexOf(dir);
   if (pen && !M.some(m => m[0] === pen)) pen = '';
   const old = document.activeElement, act = old?.id, spot = [old?.value, old?.selectionStart, old?.selectionEnd], A = $('u1'), typed = ['bs', 'be', 'bd'].map(k => [k, $(k)?.value]);
-  const bar = (n, of, what) => `<div class="ub"><button data-u="back">← ${dir === null ? 'Voltar' : E(p.n)}</button><span>${n + 1} de ${of}</span><button data-u="prev" ${n < 1 ? 'disabled' : ''}>${what} anterior</button><button data-u="next" ${n >= of - 1 ? 'disabled' : ''}>Próxim${what === 'Título' ? 'o título' : 'a pasta'}</button><button id="undo5" data-u="undo" ${c.canUndo() ? '' : 'disabled'}>Desfazer</button></div>`;
+  const bar = (n, of, what) => `<div class="ub"><button data-u="back">← ${dir === null ? E(c.above() || 'Voltar') : E(p.n)}</button><span>${n + 1} de ${of}</span><button data-u="prev" ${n < 1 ? 'disabled' : ''}>${what} anterior</button><button data-u="next" ${n >= of - 1 ? 'disabled' : ''}>Próxim${what === 'Título' ? 'o título' : 'a pasta'}</button><button id="undo5" data-u="undo" ${c.canUndo() ? '' : 'disabled'}>Desfazer</button></div>`;
   const view = `<div class="seg" role="group" aria-label="Visão da pasta"><button data-side1="0" aria-pressed="${!side}">Como está</button><button data-side1="1" aria-pressed="${!!side}">Como vai ficar</button></div><label>Ordem <select id="us"><option value="n">por nome</option><option value="t"${sort === 't' ? ' selected' : ''}>maiores primeiro</option></select></label>`;
   const bulk = `<div class="us" ${pick.size ? '' : 'hidden'}><b>${pick.size} ${pick.size === 1 ? 'selecionado' : 'selecionados'}</b>${i.c === 'F' ? '' : `<label>Temporada <input type="number" id="bs" min="0" max="999"></label><button data-b="s">Mudar</button><label>Numerar a partir de <input type="number" id="be" min="0" max="9999" value="1"></label><button data-b="e">Numerar</button>`}<label>Pasta <input id="bd" placeholder="Ex.: Extras"></label><button data-b="d">Colocar</button><button data-b="dup">Marcar como duplicata</button><button data-b="rev">Para revisar</button><button data-b="orig">Voltar ao automático</button><button class="kil" data-b="del">Excluir</button></div>`;
   const all_ = `<button data-u="all">${pick.size ? 'Limpar seleção' : 'Selecionar tudo'}</button>`;
+  const src_ = dir === null ? null : new Set(cards.get(dir).map(m => m[0])), foreign = english(i, c.R()).filter(x => !src_ || src_.has(x.src)).length;
+  const pt_ = foreign ? `<button data-u="dub">Nomes em português <small>${foreign}</small></button>` : '';
   const dupl = L => L.length ? `<h2>Duplicatas ${dir === null ? 'deste título' : 'nesta pasta'} <small>${L.length}</small></h2>${L.map(c.group).join('')}` : '';
   // o que será feito, em frases, e a lista completa se pedirem
   const told = (L, whole) => {
@@ -94,20 +97,20 @@ export function draw() {
     const src = new Set(cards.get(dir).map(m => m[0]));
     A.innerHTML = `${bar(at2, S.length, 'Pasta')}
 <h2 class="cr"><button class="nt" data-u="up">${E(p.n)}</button><i>/</i>${E(dir)}</h2>
-<div class="uf">${view}${all_}${side ? '' : c.spot((i.loose ? dirOf(i.id) : i.id) + '/' + dir + '/')}</div>
+<div class="uf">${view}${pt_}${all_}${side ? '' : c.spot((i.loose ? dirOf(i.id) : i.id) + '/' + dir + '/')}</div>
 ${bulk}${told(cards.get(dir), false)}${box(dir)}${dupl(same.filter(g => g.some(x => src.has(x.p))))}`;
   } else A.innerHTML = `${bar(at, all.length, 'Título')}
 <div class="uh"><div class="uc"><div class="cv" data-cv="${i.ix}">${c.pic(i)}</div><button data-c="${i.ix}">Trocar capa</button></div>
-<div class="ui"><label class="ul">Nome da pasta<input class="n" id="un" value="${E(p.n)}"></label>
+<div class="ui"><label class="ul">Nome do título<input class="n" id="un" value="${E(p.n)}"></label>
 <div class="ur"><select id="ud" aria-label="Pasta de destino">${c.pickD(p)}</select>${c.pickS(p)}</div>
-<p class="up"><span>Hoje</span> ${E(i.id)}<br><span>Vai ficar</span> <b>${E(home(i))}</b></p>
+<p class="up"><span>Hoje</span> ${E(i.id)}<br><span>Vai ficar</span> <b>${E(home(i))}</b> <button class="lk" data-u="pad">Mudar padrão</button></p>
 <p class="fm">${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}. ${c.fm(i)}</p>
 ${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${c.T[f]}</span>`).join('')}</div>` : ''}
 ${[i.o, ...i.auto].filter(Boolean).map(n => `<p class="note">${E(n)}</p>`).join('')}
 <div class="ug"><button class="pri" data-u="apply" ${ch ? '' : 'disabled'}>Organizar esta pasta agora</button>${i.v === 1 ? c.see(from(i, i.files[0])) : ''}${c.spot(i.loose ? i.id : i.id + '/')}<button class="del" data-delt="${i.ix}">Excluir título</button></div></div></div>
 <div class="duo">${told(M, true)}
 ${st.gaps.length || i.m?.length ? `<div class="mis um"><b>Falta</b><ul>${[...st.gaps, ...(i.m || []).map(x => x.replace(/^Falta: /, ''))].map(g => `<li>${E(g)}</li>`).join('')}</ul></div>` : ''}</div>
-<div class="uf">${view}${i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>'}${all_}</div>
+<div class="uf">${view}${i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>'}${pt_}${all_}</div>
 ${bulk}
 ${grid.length ? `<div class="fds">${grid.map(x => x[2]).join('')}</div>` : ''}
 ${st.lost.length > lostT.length ? `<p class="gx fo">Temporadas que não estão na pasta: ${st.lost.slice(lostT.length).map(n => `<i>${n}ª</i>`).join(' ')}</p>` : ''}
@@ -119,7 +122,7 @@ ${junk.length ? `<h2>Outros arquivos na pasta <small>${junk.length}</small></h2>
 }
 
 const adjust = (P, f) => { const R = c.R(), i = it(), ch = P.map(p => { const v = f({ ...(R[p] || {}) }, p); return ['R', p, v && Object.keys(v).length ? v : undefined]; }); if (c.cur(i).s !== 'ok') ch.push(['P', i.id, { ...c.cur(i), s: 'ok' }]); c.change(ch); };
-const into = (Q, d) => { const i = it(), h = home(i), at = new Map(plan(i).map(m => [m[0], card(m[1], h)])), P = Q.filter(p => at.get(p) !== d); if (!P.length) return; const m = d.match(/^(?:Temporada|Season) (\d+)$/i); if (d === REVIEW || d === DUPS) c.mark(P.map(p => [p, d === DUPS ? 'dup' : 'rev'])); else { const F = P.filter(p => ['dup', 'rev'].includes(c.F()[p])); if (F.length) c.mark(F.map(p => [p, undefined])); adjust(P, r => { delete r.d; delete r.s; if (m) r.s = +m[1]; else r.d = d; return r; }); } };
+const into = (Q, d) => { const i = it(), h = home(i), at = new Map(plan(i).map(m => [m[0], card(m[1], h)])), P = Q.filter(p => at.get(p) !== d); if (!P.length) return; const no = d.includes('/') ? 0 : seasonNo(d); if (d === REVIEW || d === DUPS) c.mark(P.map(p => [p, d === DUPS ? 'dup' : 'rev'])); else { const F = P.filter(p => ['dup', 'rev'].includes(c.F()[p])); if (F.length) c.mark(F.map(p => [p, undefined])); adjust(P, r => { delete r.d; delete r.s; if (no) r.s = no; else r.d = d; return r; }); } };
 const inside = d => (shown.get(d) || []).filter(m => m[2][2] >= 0).map(m => m[0]);
 const int = x => { const v = parseInt($(x)?.value, 10); return Number.isFinite(v) && v >= 0 ? v : null; };
 const clean = v => v.split('/').map(x => x.replace(/[\\:*?"<>|]/g, '').trim().replace(/^\.+|\.+$/g, '')).filter(Boolean).join('/');
@@ -139,10 +142,10 @@ $('u1').addEventListener('click', e => {
     const L = c.items(), at = L.indexOf(i);
     const S = dirs.filter(x => x), n = S.indexOf(dir);
     if (d.u === 'up' || d.u === 'back' && dir !== null) rise(); else if (dir !== null && (d.u === 'prev' || d.u === 'next')) beside(S[n + (d.u === 'prev' ? -1 : 1)]);
-    else if (d.u === 'back') leave(); else if (d.u === 'prev') open(L[at - 1], 'swap'); else if (d.u === 'next') open(L[at + 1], 'swap');
-    else if (d.u === 'undo') c.undo(); else if (d.u === 'full') { full = !full; draw(); } else if (d.u === 'apply') c.apply(i, plan(i));
+    else if (d.u === 'back') { if (history.state?.in) history.back(); else leave(); } else if (d.u === 'prev') open(L[at - 1], 'swap'); else if (d.u === 'next') open(L[at + 1], 'swap');
+    else if (d.u === 'pad') c.tab('pad'); else if (d.u === 'dub') dub(); else if (d.u === 'undo') c.undo(); else if (d.u === 'full') { full = !full; draw(); } else if (d.u === 'apply') c.apply(i, plan(i));
     else if (d.u === 'all') { pick = pick.size ? new Set() : new Set(dir === null ? order(i) : inside(dir)); draw(); }
-    else if (d.u === 'season') { const have = [...plan(i).map(m => (m[1].match(/\/(?:Temporada|Season) (\d+)\//i) || [])[1]), ...[...more].map(x => (x.match(/(\d+)$/) || [])[1])].filter(Boolean).map(Number); side = 1; more.add(`${c.opt().season} ${String(Math.max(0, ...have) + 1).padStart(2, '0')}`); draw(); c.tell('Temporada criada. Arraste os episódios para ela, ou marque os episódios e mude a temporada.'); }
+    else if (d.u === 'season') { const have = [...dirs, ...more].map(seasonNo); side = 1; more.add(`${c.opt().season} ${String(Math.max(0, ...have) + 1).padStart(2, '0')}`); draw(); c.tell('Temporada criada. Arraste os episódios para ela, ou marque os episódios e mude a temporada.'); }
   } else if (d.sub) enter(d.sub);
   else if (d.side1) { side = +d.side1; draw(); }
   else if (d.s && t.closest('.ur')) c.decide([[i, { s: c.cur(i).s === d.s ? '' : d.s }]]);
@@ -167,6 +170,7 @@ $('u1').addEventListener('change', e => {
   else if (t.matches('.ckp')) { if (t.checked) pick.add(p); else pick.delete(p); draw(); }
   else if ('allin' in t.dataset) { for (const q of inside(t.closest('[data-card]').dataset.card)) if (t.checked) pick.add(q); else pick.delete(q); draw(); }
   else if (t.id === 'pes' || t.id === 'pee') { const k = t.id === 'pes' ? 's' : 'e', v = int(t.id); later(() => adjust([p], r => { if (v == null) delete r[k]; else r[k] = v; if (k === 's') delete r.d; return r; })); }
+  else if (t.id === 'pet') { const v = t.value.replace(/[/\\:*?"<>|]/g, '').trim(), now_ = epTitle(episodeOf(p)?.t || ''); later(() => adjust([p], r => { if (v && v !== now_) r.t = v; else delete r.t; return r; })); }
   else if (t.id === 'pen') { const v = t.value.replace(/[/\\:*?"<>|]/g, '').trim(); later(() => adjust([p], r => { if (v) r.n = v; else delete r.n; return r; })); }
   else if (t.id === 'ped') { const v = clean(t.value); later(() => adjust([p], r => { r.d = v; delete r.s; return r; })); }
 });
@@ -176,4 +180,39 @@ $('dock').addEventListener('drop', e => { const x = e.target.closest?.('[data-in
 $('u1').addEventListener('dragover', e => { const o = dragged && side && e.target.closest?.('[data-card]'); $('u1').querySelector('.over')?.classList.remove('over'); if (o) { e.preventDefault(); o.classList.add('over'); } });
 $('u1').addEventListener('drop', e => { const o = dragged && side && e.target.closest?.('[data-card]'), P = dragged; dragged = null; $('dock').hidden = true; if (!o) return; e.preventDefault(); into(P, o.dataset.card); });
 document.addEventListener('dragend', () => { dragged = null; $('u1').querySelector('.over')?.classList.remove('over'); });
-addEventListener('popstate', () => c && fromHash());
+addEventListener('popstate', () => c && c.route());
+
+/* ---------- nomes em português ---------- */
+let words = [], turn = 0;
+export function dub() {
+  const i = it(); if (!i) return;
+  const only = dir === null ? null : new Set((shown.get(dir) || []).map(m => m[0]));
+  words = english(i, c.R()).filter(x => !only || only.has(x.src)).sort((a, b) => a.q.s - b.q.s || a.q.e[0] - b.q.e[0]); words.forEach(x => { x.on = !!x.pt; });
+  $('bt').textContent = `Nomes em português: ${c.cur(i).n}`; $('bmsg').textContent = words.some(x => !x.pt) ? 'Busque os títulos oficiais, ou escreva você mesmo.' : 'O português já está no nome do arquivo. Aplicar deixa só ele.';
+  $('bau').hidden = !canTranslate(); rows(); $('dub').showModal();
+}
+function rows() {
+  const { E } = c, n = words.filter(x => x.on && x.pt).length, left = words.filter(x => !x.pt).length;
+  $('bl').innerHTML = words.map((x, k) => `<div class="bw" data-n="${k}"><input type="checkbox" class="ckp" ${x.on ? 'checked' : ''} ${x.pt ? '' : 'disabled'} aria-label="Trocar o nome de ${E(x.t)}"><span class="num">T${x.q.s} E${x.q.e.join('-')}${x.q.l || ''}</span><div><small>${E(x.t)}</small><input class="bi" value="${E(x.pt)}" placeholder="sem título em português ainda" aria-label="Título em português"></div>${x.by ? `<em class="${x.by === 'automático' ? 'z-rev' : 'z-ok'}">${E(x.by)}</em>` : ''}</div>`).join('');
+  $('bok').disabled = !n; $('bok').textContent = n ? `Usar ${n === 1 ? '1 nome' : `${n} nomes`}` : 'Usar os nomes'; $('bgo').hidden = !left; $('bau').disabled = !left; $('bau').textContent = `Traduzir ${left === 1 ? '1 que falta' : `os ${left} que faltam`} (automático)`;
+}
+const work = async f => { const me2 = ++turn, say = t => { if (me2 === turn) $('bmsg').textContent = t; }; $('bgo').disabled = $('bau').disabled = true; try { await f(say, () => me2 === turn); } finally { $('bgo').disabled = false; if (me2 === turn) rows(); } };
+$('bgo').onclick = () => work(async (say, live) => {
+  const was = new Set(words.filter(x => x.pt)), err = await find(it(), words, say); if (!live()) return;
+  const n = words.filter(x => x.pt && !was.has(x)); n.forEach(x => { x.on = true; }); const left = words.filter(x => !x.pt).length;
+  say(err.length ? `${err.join(' e ')} não respondeu. Tente de novo.` : `${n.length ? `Achei ${n.length} ${n.length === 1 ? 'título oficial' : 'títulos oficiais'}.` : 'Não achei títulos oficiais para estes.'}${left ? ` Faltam ${left}.${tvdbHint()}` : ''} Confira antes de usar.`);
+});
+const tvdbHint = () => c.me.tv ? '' : ' Com o TheTVDB conectado, em "Capas e episódios: fontes", pode achar mais.';
+$('bau').onclick = () => work(async (say, live) => {
+  const L = words.filter(x => !x.pt);
+  try { await translate(L, say); if (!live()) return; L.forEach(x => { x.on = true; }); say('Tradução feita pelo navegador, ao pé da letra. Não é o título oficial, então confira.'); }
+  catch { say('O tradutor deste navegador não está disponível. Funciona no Chrome de computador.'); }
+});
+$('bl').onchange = e => { const x = words[e.target.closest('.bw')?.dataset.n]; if (!x) return; if (e.target.matches('.ckp')) x.on = e.target.checked; else { x.pt = e.target.value.replace(/[/\\:*?"<>|]/g, '').trim(); x.on = !!x.pt; x.by = x.pt ? 'seu' : ''; } rows(); };
+$('bn').onclick = () => $('dub').close();
+$('dub').onclose = () => { turn++; };
+$('bok').onclick = () => {
+  const L = words.filter(x => x.on && x.pt), M = new Map(L.map(x => [x.src, x.pt.replace(/[/\\:*?"<>|]/g, '').trim()])); $('dub').close();
+  adjust([...M.keys()], (r, p) => { r.t = M.get(p); return r; }); c.redo(it());
+  c.tell(`${M.size} ${M.size === 1 ? 'nome trocado' : 'nomes trocados'} no plano. Nada mudou na pasta ainda.`);
+};

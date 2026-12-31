@@ -3,25 +3,29 @@ import { CODEC } from './media.js';
 import { buildCatalog, readFormats } from './scan.js';
 import { lookup, login, tvdb, nap } from './online.js';
 import { study } from './gaps.js';
-import { moves, grow, sorted, from, branch, owner, REVIEW, DUPS } from './tree.js';
+import { moves, grow, sorted, from, branch, owner, folderName, REVIEW, DUPS } from './tree.js';
+import { BASE } from './pattern.js';
+import * as standard from './standard.js';
 import { erase, folder, relocate, inOrder, joined } from './disk.js';
 import * as page from './title.js';
 import { describe } from './plan.js';
+import { english } from './dub.js';
 import * as player from './player.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const STD = { F: 'Filmes', S: 'Series', D: 'Desenhos e Animes' }, HUE = { F: '#f59a3c', S: '#34b877', D: '#5b9bff' };
 const RES = { 2160: '4K', 1080: '1080p', 720: '720p', 480: '480p ou menos', 0: '?' }, ST = { ok: 'Aplicar', skip: 'Manter', rev: 'Para revisar' };
-const T = { fal: 'Faltam episódios', col: 'Coleção incompleta', rep: 'Repetido ou duas versões', mis: 'Temporada na pasta errada', ser: 'É série, está em Desenhos', des: 'É desenho, está em Séries', mix: 'Formatos misturados', men: 'Nome diz H.265, mas não é todo', sol: 'Filme solto, sem pasta', ano: 'Falta o ano', num: 'Episódios sem número padrão', sob: 'Sobras de download', exe: 'Contém um programa', d3: 'Versão 3D' };
+const T = { fal: 'Faltam episódios', col: 'Coleção incompleta', rep: 'Repetido ou duas versões', mis: 'Temporada na pasta errada', ser: 'É série, está em Desenhos', des: 'É desenho, está em Séries', mix: 'Formatos misturados', men: 'Nome diz H.265, mas não é todo', sol: 'Filme solto, sem pasta', ano: 'Falta o ano', num: 'Episódios sem número padrão', sob: 'Sobras de download', exe: 'Contém um programa', d3: 'Versão 3D', ing: 'Episódios com nome em inglês' };
 const cls = c => [5, 4].includes(c) ? c : c ? 3 : 0;
 const gb = m => m >= 1e6 ? (m / 1e6).toFixed(2).replace('.', ',') + ' TB' : (m / 1e3).toFixed(1).replace('.', ',') + ' GB';
 const mb = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' GB' : m + ' MB';
 
 /* ---------- memória do navegador ---------- */
 const KEY = 'organizador-midia';
-let me = { P: {}, W: {}, V: {}, U: {}, F: {}, R: {}, D: [], tv: '', at: '', X: [], opt: { season: 'Temporada', ren: true, all: true, side: 1 } };
+let me = { P: {}, W: {}, V: {}, U: {}, F: {}, R: {}, D: [], tv: '', at: '', X: [], opt: { season: 'Temporada', ren: true, dir: true, sea: true, all: true, side: 1, fmt: 'H265', k4: false, tpl: {} } };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); me = { ...me, ...o, opt: { ...me.opt, ...o.opt } }; } catch { /* começa vazio */ }
+me.opt.tpl = { ...BASE, ...me.opt.tpl };
 tvdb.token = me.tv;
 const keep = () => { try { me.tv = tvdb.token; localStorage.setItem(KEY, JSON.stringify(me)); } catch { say('O navegador não deixou salvar as escolhas. Copie o resumo antes de fechar.'); } };
 const idb = new Promise(ok => { try { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } });
@@ -61,6 +65,7 @@ function digest(i) {
   if (i.c === 'F' && !yearOf(cur(i).n) && !/^cole[cç][aã]o/i.test(cur(i).n)) F.add('ano'); else F.delete('ano');
   if (i.j) F.add('sob');
   if (i.x) F.add('exe');
+  i.en = english(i, me.R).length; if (i.en > 2) F.add('ing'); else F.delete('ing');
   i.tip = '';
   if (i.tv && i.c === 'D' && !i.tv.a) { F.add('ser'); i.tip = 'S'; }
   if (i.tv && i.c === 'S' && i.tv.a) { F.add('des'); i.tip = 'D'; }
@@ -99,7 +104,7 @@ function refresh() {
   const v = $('ff').value, on = Object.keys(T).filter(f => I.some(i => i.f.includes(f)));
   $('ff').innerHTML = '<option value="">Tudo</option><option value="x264">Tem vídeo em H.264</option>' + on.map(f => `<option value="${f}">${T[f]}</option>`).join('');
   $('ff').value = [...$('ff').options].some(o => o.value === v) ? v : '';
-  shelf(); list(); gaps(); formats(); tree(); tidy(); dupes(); page.draw(); todo();
+  shelf(); list(); gaps(); formats(); tree(); tidy(); dupes(); page.draw(); todo(); standard.draw();
 }
 const slim = () => ({ ...cat, items: I.map(({ id, top, c, r, n, d, o, z, f0, tv, m, eq, loose, j, x, files }) => ({ id, top, c, r, n, d, o, z, f0, tv, m, eq, loose, j, x, files })) });
 const store = () => put('cat', slim());
@@ -127,22 +132,61 @@ function row(i) {
 }
 const pickD = p => dests().map(k => `<option value="${E(k)}"${p.d === k ? ' selected' : ''}>Vai para ${E(label(k))}</option>`).join('');
 const pickS = p => Object.entries(ST).map(([k, v]) => `<button data-s="${k}" aria-pressed="${p.s === k}">${v}</button>`).join('');
-function list() { const h = hit(); $('list').innerHTML = h.slice(0, lim).map(row).join('') || '<p>Nenhum título com esses filtros.</p>'; $('more').hidden = h.length <= lim; sum(); }
+// título como pasta, na visão de dentro de uma categoria
+function tile(i) {
+  const p = cur(i), w = i.f.slice(0, 2), c = Object.keys(i.k).filter(k => +k).map(k => CODEC[k]).join(' e ');
+  return `<article class="ft${p.s ? ' s-' + p.s : ''}" data-k="${i.ix}">${cov(i)}<div><h3>${nt(i, p.n)}</h3><small>${i.v.toLocaleString('pt-BR')} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</small><small>${[c, i.q.map(q => RES[q]).join(' e ')].filter(Boolean).join(', ')}</small>${p.s ? `<em class="z-${p.s}">${p.s === 'ok' ? 'No plano' : ST[p.s]}</em>` : ''}${w.map(f => `<em>${T[f]}</em>`).join('')}${i.f.length > 2 ? `<em>e mais ${i.f.length - 2}</em>` : ''}</div></article>`;
+}
+const SORT = { n: (a, b) => cur(a).n.localeCompare(cur(b).n, 'pt', { numeric: true }), t: (a, b) => b.g - a.g, p: (a, b) => b.f.length - a.f.length || b.g - a.g };
+function list() {
+  const h = hit(), tiles = room && !plain; if (room) h.sort(SORT[$('ford').value] || SORT.n);
+  $('list').classList.toggle('fts', !!tiles);
+  $('list').innerHTML = h.slice(0, tiles ? lim * 3 : lim).map(tiles ? tile : row).join('') || '<p>Nenhum título com esses filtros.</p>'; $('more').hidden = h.length <= (tiles ? lim * 3 : lim); sum(); inside_();
+}
+
+/* ---------- dentro de uma categoria ---------- */
+let room = '', plain = false, roomY = 0;
+function enter(k, prev) {
+  if (!I.some(i => i.c === k)) return;
+  if (!room) roomY = scrollY;
+  if (room !== k) lim = 50;
+  room = k; $('fc').value = k; if (prev !== 'hash') { $('q').value = $('ff').value = $('fs').value = ''; history.pushState({ p: k }, '', '#pasta:' + k); }
+  document.body.classList.add('room'); tab('org'); list(); if (prev !== 'hash') scrollTo(0, 0);
+}
+function outside(quiet) {
+  if (!room) return; room = ''; document.body.classList.remove('room'); $('fc').value = $('q').value = $('ff').value = $('fs').value = ''; lim = 50;
+  if (!page.now()) history.replaceState(null, '', location.pathname + location.search);
+  list(); if (!quiet) scrollTo(0, roomY);
+}
+function inside_() {
+  $('room').hidden = $('ford').hidden = !room; $('fc').hidden = !!room; $('view').textContent = room ? plain ? 'Ver como pasta' : 'Ver em lista' : $('list').classList.contains('gr') ? 'Ver em lista' : 'Ver em grade';
+  if (!room) return;
+  const L = I.filter(i => i.c === room), n = f => L.filter(i => i.f.includes(f)).length, top = Object.keys(T).map(f => [f, n(f)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 6), free = L.filter(i => !cur(i).s).length;
+  $('room').innerHTML = `<div class="ub"><button data-out>← Estante</button><span></span>${['F', 'S', 'D'].filter(k => k !== room && I.some(i => i.c === k)).map(k => `<button data-cat="${k}">${E(label(k))}</button>`).join('')}</div><h2 class="rt">${E(label(room))}</h2><p class="fm">${L.length} ${L.length === 1 ? 'título' : 'títulos'}, ${L.reduce((a, i) => a + i.v, 0).toLocaleString('pt-BR')} vídeos, ${gb(L.reduce((a, i) => a + i.g, 0))}. ${free ? `${free} sem decisão.` : 'Todos com decisão.'}</p>${top.length ? `<div class="chs">${top.map(([f, c]) => `<button data-ff="${f}" aria-pressed="${$('ff').value === f}">${T[f]} <small>${c}</small></button>`).join('')}</div>` : ''}`;
+}
+$('room').onclick = e => { const t = e.target.closest('button'), d = t?.dataset; if (!t) return; if ('out' in d) { if (history.state?.p) history.back(); else outside(); } else if (d.cat) enter(d.cat); else if (d.ff) { $('ff').value = $('ff').value === d.ff ? '' : d.ff; lim = 50; list(); } };
+$('ford').onchange = () => list();
+// endereço da página: #pasta:F é uma categoria, e o resto é um título
+function route() {
+  const m = location.hash.match(/^#pasta:([FSD])$/);
+  if (m) { if (page.now()) page.leave(); enter(m[1], 'hash'); } else if (location.hash) page.fromHash(); else { if (page.now()) page.leave(); outside(); }
+}
 const easy = i => !cur(i).s && !i.f.includes('rep') && !i.f.includes('ano');
 function sum() {
   const h = hit(), e = h.filter(easy).length, n = k => I.filter(i => cur(i).s === k).length;
   $('cnt').textContent = `${h.length} ${h.length === 1 ? 'título' : 'títulos'} aqui. ${I.length - n('')} de ${I.length} com decisão.`;
   $('bulk').textContent = e === 1 ? 'Aplicar 1 sugestão simples' : `Aplicar ${e} sugestões simples`; $('bulk').disabled = !e;
   $('st').innerHTML = [['Sem decisão', n(''), 'p'], ['Aplicar', n('ok'), 'ok'], ['Manter', n('skip'), 'skip'], ['Para revisar', n('rev'), 'rev']].map(([a, b, k]) => `<button class="gls" data-f="${k}"><b>${b}</b>${a}</button>`).join('');
-  $('out').value = I.filter(i => cur(i).s).map(i => { const p = cur(i); return ST[p.s] + ': ' + i.id + (p.s === 'ok' ? '  →  ' + label(p.d) + '/' + p.n : ''); })
+  $('out').value = I.filter(i => cur(i).s).map(i => { const p = cur(i); return ST[p.s] + ': ' + i.id + (p.s === 'ok' ? '  →  ' + label(p.d) + '/' + folderName(i, p, me.opt) : ''); })
     .concat(Object.keys(me.F).filter(p => me.F[p] === 'rev').sort().map(p => 'Para revisar (arquivo): ' + p)).concat(marks('dup').sort().map(p => 'Duplicata (arquivo): ' + p)).concat(me.D.map(([d, p]) => `Já excluído em ${d.split('-').reverse().join('/')}: ${p}`)).concat(I.some(i => cur(i).s === 'ok') ? [`Pastas de temporada: ${me.opt.season} 01. Padronizar nomes dos arquivos: ${me.opt.ren ? 'sim' : 'não'}.`] : []).concat(wants().filter(g => me.W[g.id] === 'q').map(g => `Quero completar: ${g.t}, ${g.w}`)).join('\n') || 'Nenhuma escolha ainda.';
 }
 function shelf() {
-  $('shelf').innerHTML = ['F', 'S', 'D'].map(c => { const x = I.filter(i => i.c === c); return x.length ? `<div class="sr" style="--c:${HUE[c]}"><b>${E(label(c))}</b> <span>${x.length} ${x.length > 1 ? 'títulos' : 'título'}, ${gb(x.reduce((a, i) => a + i.g, 0))}</span><div class="sp">${x.map((i, k) => `<button data-k="${i.ix}" class="${cur(i).s ? 'on' : ''}" tabindex="-1" title="${E(i.n)}, ${gb(i.g)}" aria-label="${E(i.n)}" style="flex:${Math.max(i.g, 400)} 1 0;height:${78 + (k * 7) % 22}%"></button>`).join('')}</div></div>` : ''; }).join('');
+  $('shelf').innerHTML = ['F', 'S', 'D'].map(c => { const x = I.filter(i => i.c === c); return x.length ? `<div class="sr" style="--c:${HUE[c]}"><button class="cat" data-cat="${c}"><b>${E(label(c))}</b> <span>${x.length} ${x.length > 1 ? 'títulos' : 'título'}, ${gb(x.reduce((a, i) => a + i.g, 0))}</span><i>Abrir</i></button><div class="sp">${x.map((i, k) => `<button data-k="${i.ix}" class="${cur(i).s ? 'on' : ''}" tabindex="-1" title="${E(i.n)}, ${gb(i.g)}" aria-label="${E(i.n)}" style="flex:${Math.max(i.g, 400)} 1 0;height:${78 + (k * 7) % 22}%"></button>`).join('')}</div></div>` : ''; }).join('');
 }
 function paint(i) {
   const p = cur(i); $('shelf').querySelector(`[data-k="${i.ix}"]`)?.classList.toggle('on', !!p.s);
   const r = $('list').querySelector(`[data-k="${i.ix}"]`); if (!r) return;
+  if (r.matches('.ft')) { r.outerHTML = tile(i); return; }
   r.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === p.s));
   r.querySelector('.nt').textContent = p.n;
   r.querySelector('select').value = p.d;
@@ -206,7 +250,7 @@ $('again').onclick = async () => {
   if (!handle?.requestPermission) return pick();
   try { if (await handle.requestPermission({ mode: 'read' }) === 'granted') run({ handle }); } catch { pick(); }
 };
-$('stop').onclick = () => { stop = true; netRun++; say('Parando…'); };
+$('stop').onclick = () => { stop = true; netRun++; say(busy ? 'Parando…' : ''); };
 
 /* ---------- catálogo em arquivo ---------- */
 const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
@@ -265,16 +309,16 @@ document.addEventListener('click', async e => {
 
 /* ---------- controles ---------- */
 const now = () => document.querySelector('#tabs [aria-pressed=true]').dataset.v;
-const VIEWS = ['org', 'pas', 'dup', 'lim', 'gap', 'fmt', 'fim'];
-const tab = v => { page.leave(true); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); if (v === 'fim') todo(0); };
-$('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { tab(b.dataset.v); if (cat) $('work').scrollIntoView({ block: 'nearest' }); } };
+const VIEWS = ['org', 'pad', 'pas', 'dup', 'lim', 'gap', 'fmt', 'fim'];
+const tab = v => { page.leave(true); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); if (v === 'fim') todo(0); if (v === 'pad') standard.draw(); };
+$('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { page.leave(true); outside(true); tab(b.dataset.v); if (cat) $('work').scrollIntoView({ block: 'nearest' }); } };
 $('st').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; $('q').value = $('fc').value = $('ff').value = ''; $('fs').value = b.dataset.f; lim = 50; tab('org'); list(); };
-$('shelf').onclick = e => { page.open(I[e.target.dataset.k]); };
+$('shelf').onclick = e => { const k = e.target.closest('[data-cat]')?.dataset.cat; if (k) { enter(k); return; } page.open(I[e.target.dataset.k]); };
 for (const x of ['q', 'fc', 'ff', 'fs']) $(x).oninput = () => { lim = 50; list(); };
 $('more').onclick = () => { lim += 50; list(); };
-$('view').onclick = () => { const g = $('list').classList.toggle('gr'); $('view').textContent = g ? 'Ver em lista' : 'Ver em grade'; $('view').setAttribute('aria-pressed', g); };
+$('view').onclick = () => { if (room) { plain = !plain; list(); return; } const g = $('list').classList.toggle('gr'); $('view').textContent = g ? 'Ver em lista' : 'Ver em grade'; $('view').setAttribute('aria-pressed', g); };
 $('list').onclick = e => {
-  const a = e.target.closest('.it'); if (!a) return; const i = I[a.dataset.k], t = e.target;
+  const a = e.target.closest('.it,.ft'); if (!a) return; const i = I[a.dataset.k], t = e.target;
   if (t.dataset.s) decide([[i, { s: cur(i).s === t.dataset.s ? '' : t.dataset.s }]]);
   else if (!t.closest('button,select,input') && !String(getSelection())) page.open(i);
 };
@@ -322,7 +366,7 @@ function tree() {
   $('tree').innerHTML = out.join('') || '<p>Nada encontrado.</p>';
 }
 const base = p => p.split('/').pop();
-const opt = (k, v) => { me.opt = { ...me.opt, [k]: v }; keep(); sum(); tree(); page.draw(); todo(); };
+const opt = (k, v) => { me.opt = { ...me.opt, [k]: v }; keep(); sum(); tree(); page.draw(); todo(); if (k !== 'side') standard.draw(); };
 document.querySelectorAll('[data-side]').forEach(b => { b.onclick = () => opt('side', +b.dataset.side); });
 $('os').onchange = e => opt('season', e.target.value);
 for (const k in KEYS) $(KEYS[k]).onchange = e => opt(k, e.target.checked);
@@ -385,7 +429,7 @@ function tidy() {
   $('lsum').textContent = (rev.length ? `${rev.length} arquivos marcados para revisar, somando ${gb(rev.reduce((a, p) => a + (size.get(p) || 0), 0))}. ` : '') + (me.D.length ? `${me.D.length} já excluídos por aqui. ` : '') + 'O que você marcar vai para a pasta "Para revisar" quando o plano for aplicado, ou pode ser excluído agora.';
   $('lkill').hidden = !rev.length; $('lkill').firstChild.textContent = `Excluir ${rev.length === 1 ? 'o arquivo marcado' : `os ${rev.length.toLocaleString('pt-BR')} marcados`} da pasta`;
   $('ll').innerHTML =
-    crowd('bare', 'Vídeos sem pasta', 'Estão soltos na pasta principal. O botão cria uma pasta com o nome do título e coloca o vídeo e a legenda dentro.', bare, i => `<div class="cp"><div><b>${E(base(i.id))}</b><small>${E(i.id)}</small><span>Pasta nova: ${E(label(cur(i).d) + '/' + cur(i).n)}</span></div><button class="mk" data-mkd="${i.ix}">Criar pasta e colocar dentro</button>${see(i.id)}${spot(i.id)}</div>`, bare.length > 1 ? `<p><button class="pri" data-mka>Criar pasta para os ${bare.length}</button></p>` : '') +
+    crowd('bare', 'Vídeos sem pasta', 'Estão soltos na pasta principal. O botão cria uma pasta com o nome do título e coloca o vídeo e a legenda dentro.', bare, i => `<div class="cp"><div><b>${E(base(i.id))}</b><small>${E(i.id)}</small><span>Pasta nova: ${E(label(cur(i).d) + '/' + folderName(i, cur(i), me.opt))}</span></div><button class="mk" data-mkd="${i.ix}">Criar pasta e colocar dentro</button>${see(i.id)}${spot(i.id)}</div>`, bare.length > 1 ? `<p><button class="pri" data-mka>Criar pasta para os ${bare.length}</button></p>` : '') +
     crowd('odd', 'Vídeos que não combinam com a pasta', 'Propaganda, amostras, episódios cortados ou arquivos fora do padrão dos vizinhos.', INS.odd, x => `<div class="cp" data-f="${E(x.p)}"><div><b>${E(base(x.p))}</b><small>${E(dirOf(x.p))}</small><span>${E(x.why)}. ${info(x.e)}</span></div>${two(x.p)}</div>`) +
     crowd('lost', 'Episódios na pasta de outra temporada', 'Vão para a temporada certa quando você aplicar o título.', INS.lost, x => { const p = cur(x.i); return `<div class="cp"><div>${nt(x.i)}<span>${x.n} ${x.n > 1 ? 'episódios' : 'episódio'} da temporada ${x.s} na pasta da ${x.f}</span></div><button data-ok="${x.i.ix}" aria-pressed="${p.s === 'ok'}">Aplicar título</button></div>`; }) +
     crowd('wrong', 'Títulos na categoria errada', 'Série com atores na pasta de desenhos, ou o contrário.', wrong, i => { const t = i.f.includes('ser') ? 'S' : 'D', p = cur(i); return `<div class="cp"><div>${nt(i)}<small>${E(i.id)}</small></div><button data-mv="${i.ix}/${t}" aria-pressed="${p.s === 'ok' && p.d === t}">Mover para ${E(label(t))}</button></div>`; }) +
@@ -684,7 +728,7 @@ function moved(ok) {
     e[0] = file; delete me.P[old]; delete me.R[old]; if (me.F[old]) { me.F[to] = me.F[old]; delete me.F[old]; }
     if (there) { there.files.push(e); cat.items = cat.items.filter(o => o !== i); continue; }
     for (const k of ['V', 'U']) if (me[k][old] !== undefined) { me[k][id] = me[k][old]; delete me[k][old]; }
-    i.id = id; i.top = a.slice(0, -1).join('/'); i.r = i.n = a.at(-1); i.loose = 0; i.f0 = (i.f0 || []).filter(f => f !== 'sol');
+    i.id = id; i.top = a.slice(0, -1).join('/'); i.r = a.at(-1); i.n = cleanName(i.r); i.loose = 0; i.f0 = (i.f0 || []).filter(f => f !== 'sol');
   }
   cat.extra = (cat.extra || []).map(p => M.get(p) || p); cat.same = (cat.same || []).map(g => g.map(p => M.get(p) || p));
   for (const [f] of ok) LIVE.delete(f);
@@ -721,7 +765,7 @@ const solo = on => {
   document.body.classList.toggle('solo', on); $('tit').hidden = !on; if (on) for (const s of VIEWS) $(s).hidden = true;
 };
 page.setup({
-  by: () => by, items: () => { const L = queue.filter(i => by.get(i.id) === i), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says,
+  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.filter(i => by.get(i.id) === i), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, redo: i => { digest(i); store(); page.draw(); },
   opt: () => me.opt, F: () => me.F, R: () => me.R, extra: () => cat.extra || [], kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
   onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
 });
@@ -748,7 +792,7 @@ function settle(i, P, ok) {
   const there = cat.items.find(o => o !== i && o.id === home), whole = !stay.length;
   for (const [q, e] of go) e[0] = q.slice(home.length + 1);
   if (go.length && home !== old || i.loose && go.length) {
-    const a = home.split('/'), top = a.slice(0, -1).join('/'), fresh = { id: home, top, c: catOf(top) || i.c, r: a.at(-1), n: a.at(-1), d: p.d, loose: 0, files: go.map(x => x[1]) };
+    const a = home.split('/'), top = a.slice(0, -1).join('/'), fresh = { id: home, top, c: catOf(top) || i.c, r: a.at(-1), n: p.n, d: p.d, loose: 0, files: go.map(x => x[1]) };
     if (there) there.files.push(...fresh.files);
     else if (whole) { for (const k of ['V', 'U']) if (me[k][old] !== undefined) { me[k][home] = me[k][old]; delete me[k][old]; } delete me.P[old]; for (const g of cat.gaps || []) if (g.i === old) g.i = home; Object.assign(i, fresh); }
     else { cat.items.push({ ...i, ...fresh }); if (me.V[old] !== undefined) me.V[home] = me.V[old]; }
@@ -766,7 +810,9 @@ function settle(i, P, ok) {
   hist = []; use(cat); for (const u of UNDO) $(u).disabled = true; keep(); store();
 }
 
+standard.setup({ items: () => I, cur, label, E, me, opt, moves: L => moves(L, i => { const p = cur(i); return { ...p, s: p.s || 'ok' }; }, label, me.opt, true, me.F, [], me.R), decide, easy, tell, tab, dub: i => { page.open(i); page.dub(); }, hidden: () => !cat || $('pad').hidden });
+
 /* ---------- começo ---------- */
 srcT();
 const saved = await take('cat');
-if (saved?.v === 1 && saved.items?.length && !cat && !busy) { use(saved); page.fromHash(); online(); }
+if (saved?.v === 1 && saved.items?.length && !cat && !busy) { use(saved); route(); online(); }

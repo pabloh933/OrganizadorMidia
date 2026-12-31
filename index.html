@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=10","./media.js":"./media.js?v=10","./scan.js":"./scan.js?v=10","./online.js":"./online.js?v=10","./gaps.js":"./gaps.js?v=10","./tree.js":"./tree.js?v=10","./clean.js":"./clean.js?v=10","./disk.js":"./disk.js?v=10","./player.js":"./player.js?v=10","./title.js":"./title.js?v=10","./plan.js":"./plan.js?v=10","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=11","./media.js":"./media.js?v=11","./scan.js":"./scan.js?v=11","./online.js":"./online.js?v=11","./gaps.js":"./gaps.js?v=11","./tree.js":"./tree.js?v=11","./clean.js":"./clean.js?v=11","./disk.js":"./disk.js?v=11","./player.js":"./player.js?v=11","./title.js":"./title.js?v=11","./plan.js":"./plan.js?v=11","./pattern.js":"./pattern.js?v=11","./standard.js":"./standard.js?v=11","./dub.js":"./dub.js?v=11","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -19,6 +19,7 @@
   <div class="br"><img src="icon.svg" width="42" height="42" alt=""><div>Organizador da mídia<small id="where">Filmes, séries e desenhos</small></div></div>
   <nav id="tabs" aria-label="Seções">
     <button data-v="org" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Organizar</button>
+    <button data-v="pad" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg>Padrão</button>
     <button data-v="pas" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 4v14a2 2 0 0 0 2 2h4M4 9h6M13 5h7v5h-7zM13 15h7v5h-7z"/></svg>Pastas</button>
     <button data-v="dup" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 8h11v11H8zM5 15V5h10"/></svg>Duplicatas</button>
     <button data-v="lim" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></svg>Limpeza</button>
@@ -48,7 +49,7 @@
   </ul>
 </header>
 
-<header id="hero" hidden><h1>Sua estante</h1><p>Cada barra é um título, e a largura é o espaço que ocupa. As acesas já têm decisão. Toque em uma para abrir o título.</p><div class="sh" id="shelf"></div></header>
+<header id="hero" hidden><h1>Sua estante</h1><p>Cada barra é um título, e a largura é o espaço que ocupa. As acesas já têm decisão. Toque em uma para abrir o título, ou no nome para abrir a pasta inteira.</p><div class="sh" id="shelf"></div></header>
 
 <div id="msg" class="gls" role="status" hidden><span id="msgt"></span><progress id="bar" max="1" hidden></progress><button id="stop" hidden>Parar</button></div>
 
@@ -63,12 +64,18 @@
 <details id="fin" class="gls"><summary>Abrir na pasta: endereço no Finder</summary><form id="ff2"><input id="fa" placeholder="Ex.: smb://servidor/midia" aria-label="Endereço da pasta na rede" autocomplete="off"><button class="pri">Salvar</button></form><p>Com o endereço preenchido, "Abrir na pasta" chama o Finder direto no lugar do arquivo. No Finder, ele aparece em Ir, Conectar ao Servidor. Fica salvo só neste navegador.</p></details>
 <main>
 <section id="org" class="gls">
+  <div id="room" hidden></div>
   <div class="bar"><input type="search" id="q" placeholder="Buscar título" aria-label="Buscar título"><select id="fc" aria-label="Pasta atual"></select><select id="ff" aria-label="Situação"></select>
-  <select id="fs" aria-label="Decisão"><option value="">Qualquer decisão</option><option value="p">Sem decisão</option><option value="ok">Aplicar</option><option value="skip">Manter</option><option value="rev">Para revisar</option></select></div>
+  <select id="fs" aria-label="Decisão"><option value="">Qualquer decisão</option><option value="p">Sem decisão</option><option value="ok">Aplicar</option><option value="skip">Manter</option><option value="rev">Para revisar</option></select><select id="ford" aria-label="Ordem" hidden><option value="n">Por nome</option><option value="t">Maiores primeiro</option><option value="p">Mais pendências primeiro</option></select></div>
   <div class="act"><p id="cnt"></p><button id="view" aria-pressed="false">Ver em grade</button><button id="undo" disabled>Desfazer</button><button id="bulk" class="pri">Aplicar sugestões</button></div>
   <div id="list"></div><button class="more" id="more">Mostrar mais</button>
 </section>
 <section id="tit" class="gls" hidden><div id="u1"></div></section>
+<section id="pad" class="gls" hidden>
+  <h2 class="h1">Padrão dos nomes</h2>
+  <p class="sub">Escolha o que aparece em cada nome. Os exemplos são dos seus títulos, e nada muda na pasta até você mandar.</p>
+  <div id="pdl"></div>
+</section>
 <section id="pas" class="gls" hidden>
   <div class="seg" role="group" aria-label="Qual visão das pastas"><button data-side="0" aria-pressed="false">Como está</button><button data-side="1" aria-pressed="true">Como vai ficar</button></div>
   <p class="sub" id="psub"></p>
@@ -115,6 +122,13 @@
   <div class="pc"><button id="ppl" class="pri">Tocar</button><button id="pbk">-10 s</button><button id="pfw">+10 s</button><input type="range" id="psk" min="0" max="1" step="0.1" value="0" aria-label="Posição no vídeo"><span id="ptm">0:00</span></div>
   <div class="pc" id="pjp"><span>Ir para</span><button data-j="0.1">Início</button><button data-j="25">25%</button><button data-j="50">50%</button><button data-j="75">75%</button><button data-j="96">Final</button><button id="pzo" aria-pressed="false">Ampliar o centro</button><label id="psl"><input type="checkbox" id="psy" checked> Tocar juntos</label><label>Volume <input type="range" id="pvl" min="0" max="1" step="0.05" value="1"></label></div>
 </dialog>
+<dialog id="dub" aria-labelledby="bt">
+  <h2 id="bt"></h2>
+  <p id="bmsg" role="status"></p>
+  <div class="act"><button id="bgo" class="pri">Buscar títulos oficiais</button><button id="bau" hidden></button></div>
+  <div id="bl"></div>
+  <div class="go"><button id="bn">Cancelar</button><button id="bok" class="pri"></button></div>
+</dialog>
 <dialog id="mdl" aria-labelledby="mt">
   <h2 id="mt"></h2>
   <p id="mp"></p>
@@ -137,6 +151,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>

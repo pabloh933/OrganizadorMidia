@@ -12,6 +12,8 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Sugere nome e pasta de destino. Você decide: aplicar, manter ou revisar.
 - Abre cada título em uma página só dele: temporadas como subpastas em que se entra com um clique, episódios que faltam no lugar, e ajuste de temporada, número, nome e pasta de cada arquivo, um a um ou vários de uma vez. O botão **Organizar esta pasta agora** aplica só aquele título.
 - Explica em frases o que será feito, com antes e depois: em cada título, no total do plano e na tela de confirmação.
+- Tem um padrão de nomes editável: nome, ano, qualidade, formato e origem, por categoria, com exemplos dos próprios títulos.
+- Troca nomes de episódio em inglês pelo título em português, buscado no TheTVDB e na Wikipédia, com a tradução do navegador como último recurso.
 - Mostra a árvore de pastas como está e como vai ficar. Dá para arrastar títulos, criar pastas e baixar a lista de mudanças.
 - Reúne as duplicatas por título, com escolha automática só quando título e duração batem, e pode separá-las em uma pasta `Duplicatas` em vez de apagar.
 - Aponta cópias repetidas, episódios cortados, programas e sobras de download, e deixa você escolher qual cópia fica.
@@ -54,6 +56,8 @@ A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe 
 | `clean.js` | acha repetidos e arquivos fora do lugar |
 | `disk.js` | exclui, move e cria pastas, depois da confirmação |
 | `title.js` | página de um título |
+| `pattern.js` e `standard.js` | modelo dos nomes e a aba Padrão |
+| `dub.js` | nomes de episódio em português |
 | `plan.js` | explica em frases o que o plano vai fazer |
 | `player.js` | assiste e compara vídeos |
 | `lib/` | [Mediabunny](https://mediabunny.dev) e o decodificador AC-3 dela (MPL-2.0, com partes do FFmpeg em LGPL), usados só para o som que o navegador não toca |

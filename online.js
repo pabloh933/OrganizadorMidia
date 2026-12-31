@@ -86,4 +86,4 @@ export async function lookup(i, q) {
   if (!r.img) r.img = (w || await wiki(name, year, 'série')).img;
   return r;
 }
-export { nap };
+export { nap, get };
