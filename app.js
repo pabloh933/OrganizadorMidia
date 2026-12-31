@@ -17,6 +17,7 @@ import * as split from './split.js';
 import * as player from './player.js';
 import * as hidden from './hidden.js';
 import * as notice from './notice.js';
+import * as backup from './backup.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -155,7 +156,7 @@ function refresh() {
   const v = $('ff').value, on = Object.keys(T).filter(f => I.some(i => i.f.includes(f)));
   $('ff').innerHTML = '<option value="">Tudo</option><option value="x264">Tem vídeo em H.264</option>' + on.map(f => `<option value="${f}">${T[f]}</option>`).join('');
   $('ff').value = [...$('ff').options].some(o => o.value === v) ? v : '';
-  shelf(); list(); gaps(); formats(); tree(); tidy(); dupes(); page.draw(); todo(); standard.draw();
+  shelf(); list(); gaps(); formats(); tree(); tidy(); dupes(); page.draw(); todo(); standard.draw(); backup.draw();
 }
 const slim = () => ({ ...cat, items: I.map(({ id, top, c, r, n, d, o, z, f0, tv, m, eq, loose, j, x, files }) => ({ id, top, c, r, n, d, o, z, f0, tv, m, eq, loose, j, x, files })) });
 const store = () => put('cat', slim());
@@ -411,8 +412,8 @@ document.addEventListener('click', async e => {
 
 /* ---------- controles ---------- */
 const now = () => document.querySelector('#tabs [aria-pressed=true]').dataset.v;
-const VIEWS = ['org', 'pad', 'pas', 'dup', 'lim', 'gap', 'fmt', 'fim'];
-const tab = v => { page.leave(true); document.body.classList.toggle('noshelf', v !== 'org'); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); if (v === 'fim') todo(0); if (v === 'pad') standard.draw(); };
+const VIEWS = ['org', 'pad', 'pas', 'dup', 'lim', 'bak', 'gap', 'fmt', 'fim'];
+const tab = v => { page.leave(true); document.body.classList.toggle('noshelf', v !== 'org'); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); backup.draw(); if (v === 'fim') todo(0); if (v === 'pad') standard.draw(); };
 // Abre uma aba sempre do começo: Organizar mostra a estante, e as outras já mostram o conteúdo delas. No celular o menu fica em cima, então a página desce até ele acabar.
 const visit = v => { page.leave(true); outside(true); tab(v); if (cat) document.querySelector('.col').scrollIntoView(); };
 $('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) visit(b.dataset.v); };
@@ -744,7 +745,7 @@ function arrive(ok, names, then) {
     if (whole && me.G[a] && a !== b) { me.G[b] = (me.G[b] || 0) + me.G[a]; delete me.G[a]; }
     if (whole) { const w = me.W['e:' + a]; for (const [k, x] of [['V', a], ['U', a], ['P', a], ['W', 'e:' + a]]) delete me[k][x]; if (w) me.W['e:' + b] = w; }
   }
-  then?.(went); fresh();
+  then?.(went); backup.moved(ok); fresh();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest?.('.del'); if (!b || !cat) return; const d = b.dataset; e.stopPropagation();
@@ -976,6 +977,7 @@ async function task(f) {
 }
 const copy = async (t, name) => { try { await navigator.clipboard.writeText(t); tell('Comando copiado. Cole no Shell do TrueNAS.'); } catch { save(new Blob([t], { type: 'text/plain' }), name); } };
 hidden.setup({ cat: () => cat, E, tell, copy, task, redo: () => { use(cat); store(); } });
+backup.setup({ cat: () => cat, cur, E, vol, tell, task, reach, put, take, busy: () => busy });
 notice.setup({ cat: () => cat, E, gb: vol, say, tell, copy, task, reach, begin, end, stopped: () => stop, saved: () => { I.forEach(digest); refresh(); store(); } });
 
 /* ---------- começo ---------- */

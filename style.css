@@ -196,7 +196,7 @@ aside{overflow-y:auto;scrollbar-width:thin}
 dialog .wd{padding:10px 14px;margin:8px 0;max-height:240px;overflow:auto}dialog .wd ul{margin:0}
 @media(min-width:901px) and (max-height:1000px){aside{gap:12px;padding-block:14px}#tabs{gap:2px}#tabs button{min-height:36px}.fold{gap:4px}.fold button{min-height:34px;font-size:14px}.todo{padding:10px 14px}}
 /* janela baixa: o menu inteiro cabe sem rolar */
-@media(min-width:901px) and (max-height:780px){aside{gap:7px;padding-block:11px}#tabs{gap:1px}#tabs button{min-height:31px;border-radius:11px}.fold{grid-template-columns:1fr 1fr}.fold button{min-height:32px;font-size:12.5px;padding:0 2px;border-radius:11px;white-space:nowrap}.todo{gap:2px;padding:8px 12px}.todo i{display:none}.todo .esp i{display:block}.esp{margin-top:3px}}
+@media(min-width:901px) and (max-height:780px){aside{gap:7px;padding-block:11px}#tabs{gap:1px}#tabs button{min-height:28px;border-radius:11px}.fold{grid-template-columns:1fr 1fr}.fold button{min-height:32px;font-size:12.5px;padding:0 2px;border-radius:11px;white-space:nowrap}.todo{gap:2px;padding:8px 12px}.todo i{display:none}.todo .esp i{display:block}.esp{margin-top:3px}}
 
 /* padrão dos nomes */
 #pad h2{font-size:clamp(20px,2.2vw,26px);margin:26px 0 10px}#pad h2.h1{margin:0 0 6px;font-size:clamp(24px,2.8vw,32px)}
@@ -249,3 +249,6 @@ dialog .wd{padding:10px 14px;margin:8px 0;max-height:240px;overflow:auto}dialog 
 .esp i,.br2{display:block;height:7px;border-radius:9px;background:var(--S);margin-top:6px;overflow:hidden}.esp u,.br2 u{display:block;height:100%;background:light-dark(#1f62d6,#7fb0ff)}.br2{height:12px;margin:0 0 14px}
 .wd .esp{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:4px 16px;margin:8px 0;max-width:520px}.wd .esp p{display:block;font-size:13px}.wd .esp b{display:block;font-size:19px;font-weight:650;letter-spacing:-.02em}.wd .esp i{grid-column:1/-1}
 #fim .dn{margin:10px 0 14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+
+/* outro disco */
+#bak h2.h1{font-size:clamp(24px,2.8vw,32px);margin:0 0 6px}#bak .act button{border-radius:99px}#bak .wt summary input{width:20px;height:20px;accent-color:var(--ac)}.bk{background:var(--ln)}.bk u{background:var(--S)}#bkl{margin:8px 0;max-height:200px}#bak .seg{flex-wrap:wrap}

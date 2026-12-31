@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { disk } from './servidor.mjs';
-import { erase, relocate } from '../disk.js';
+import { erase, folder, relocate } from '../disk.js';
+globalThis.document = { getElementById: () => ({}) };
+const { duplicate, match, seek } = await import('../backup.js');
 import { recount, remap, sane } from '../catalog.js';
 import { barred, cleanName, epTitle, legal, safe, seasonDir, seasonOfFolder } from '../names.js';
 import { moves, alike } from '../tree.js';
@@ -57,6 +59,16 @@ test('nomes que o Chrome recusa', () => {
   for (const n of ['a?.mkv', 'a: b', 'fim ', 'fim.', ' ini', '~a', '..x', 'x\u200by', 'con', 'NUL.mkv', 'desktop.ini', 'a.url']) assert(barred(n), n);
   for (const n of ['.oculto', 'fim .mkv', 'p..mkv', 'a~b.mkv', 'conto.mkv', 'com10.mkv', '100% ok!.mkv']) assert(!barred(n), n);
   assert.equal(legal('Filmes/Quem é? /A: B.mkv'), 'Filmes/Quem é/A B.mkv');
+});
+test('outro disco: acha pelo conteúdo, copia o que falta e não troca o que existe', async () => {
+  const big = k => new Blob([new Uint8Array(3e6).fill(k)]), A = disk({ 'Filmes/A/a.mkv': big(1), 'Filmes/B/b.mkv': big(2), 'Filmes/C/c.mkv': big(3), 'Filmes/D/d.mkv': big(4) }), B = disk({ 'Filmes/Velho/x.mkv': big(1), 'Filmes/C/c.mkv': v('outro'), 'Filmes/D/d.mkv': v(''), 'Filmes/Extra/e.mkv': big(9) });
+  const files = [['Filmes/Velho/x.mkv', 3e6], ['Filmes/C/c.mkv', 5], ['Filmes/D/d.mkv', 0], ['Filmes/Extra/e.mkv', 3e6]], links = {}, M = 'ABCD'.split('').map(x => ({ p: `Filmes/${x}/${x.toLowerCase()}.mkv`, mb: 3 })), o = S => async p => (await folder(S.root).file(p)).h.getFile();
+  await seek(match(M, files, links).miss, files, links, o(A), o(B)); assert.deepEqual(links, { 'Filmes/A/a.mkv': 'Filmes/Velho/x.mkv' });
+  const r = match(M, files, links); assert.deepEqual(r.miss.map(x => x.p), ['Filmes/B/b.mkv', 'Filmes/D/d.mkv']); assert.deepEqual(r.more.map(f => f[0]), ['Filmes/Extra/e.mkv']); assert.equal(r.diff.length, 1);
+  const q = await duplicate(A.root, B.root, M.map(x => ({ from: x.p, to: x.p }))); assert.deepEqual(q.ok.map(x => x[0]), ['Filmes/A/a.mkv', 'Filmes/B/b.mkv', 'Filmes/D/d.mkv']); assert.equal(await text(B, 'Filmes/C/c.mkv'), 'outro'); assert.equal(A.list().length, 4); assert.equal(B.size('Filmes/D/d.mkv'), 3e6);
+});
+test('outro disco cheio, com erro ou parado não deixa pedaço', async () => {
+  for (const [fail, stop] of [[o => o === 'write' ? 'QuotaExceededError' : null], [o => o === 'close' ? 'UnknownError' : null], [() => null, (k => () => k++ > 0)(0)]]) { const A = disk({ 'Filmes/A/a.mkv': v('a') }), B = disk({ 'z.txt': v('z') }, { fail }), r = await duplicate(A.root, B.root, [{ from: 'Filmes/A/a.mkv', to: 'Filmes/A/a.mkv' }], null, stop); assert.equal(r.ok.length, 0); assert.deepEqual(B.list(), ['z.txt']); assert.deepEqual(A.list(), ['Filmes/A/a.mkv']); }
 });
 test('sinais que o Windows mostra trocados saem do nome novo', () => {
   assert.equal(safe('Quem Vai\uf025 1080p'), 'Quem Vai 1080p'); assert.equal(cleanName('Longa O Rei\uf028'), 'Longa O Rei'); assert.equal(epTitle(' - Jer\uf022 O Verme \uf020Amigo\uf020 1080P.mkv'), 'Jer O Verme Amigo'); assert.equal(legal('Filmes/A\uf022 B/c\uf025.mkv'), 'Filmes/A B/c.mkv');

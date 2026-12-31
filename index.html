@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=20","./media.js":"./media.js?v=20","./scan.js":"./scan.js?v=20","./online.js":"./online.js?v=20","./gaps.js":"./gaps.js?v=20","./tree.js":"./tree.js?v=20","./clean.js":"./clean.js?v=20","./disk.js":"./disk.js?v=20","./player.js":"./player.js?v=20","./title.js":"./title.js?v=20","./plan.js":"./plan.js?v=20","./pattern.js":"./pattern.js?v=20","./standard.js":"./standard.js?v=20","./dub.js":"./dub.js?v=20","./split.js":"./split.js?v=20","./cut.js":"./cut.js?v=20","./catalog.js":"./catalog.js?v=20","./hidden.js":"./hidden.js?v=20","./intro.js":"./intro.js?v=20","./notice.js":"./notice.js?v=20","./server.js":"./server.js?v=20","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=21","./media.js":"./media.js?v=21","./scan.js":"./scan.js?v=21","./online.js":"./online.js?v=21","./gaps.js":"./gaps.js?v=21","./tree.js":"./tree.js?v=21","./clean.js":"./clean.js?v=21","./disk.js":"./disk.js?v=21","./player.js":"./player.js?v=21","./title.js":"./title.js?v=21","./plan.js":"./plan.js?v=21","./pattern.js":"./pattern.js?v=21","./standard.js":"./standard.js?v=21","./dub.js":"./dub.js?v=21","./split.js":"./split.js?v=21","./cut.js":"./cut.js?v=21","./catalog.js":"./catalog.js?v=21","./hidden.js":"./hidden.js?v=21","./intro.js":"./intro.js?v=21","./notice.js":"./notice.js?v=21","./server.js":"./server.js?v=21","./backup.js":"./backup.js?v=21","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -23,6 +23,7 @@
     <button data-v="pas" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 4v14a2 2 0 0 0 2 2h4M4 9h6M13 5h7v5h-7zM13 15h7v5h-7z"/></svg>Pastas</button>
     <button data-v="dup" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 8h11v11H8zM5 15V5h10"/></svg>Duplicatas</button>
     <button data-v="lim" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></svg>Limpeza</button>
+    <button data-v="bak" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 4h16v7H4zM4 13h16v7H4zM7 7.500h.01M7 16.500h.01M11 7.500h6M11 16.500h6"/></svg>Outro disco</button>
     <button data-v="gap" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>O que falta</button>
     <button data-v="fmt" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Formatos</button>
     <button data-v="fim" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 7 2 2 3-4M4 17l2 2 3-4M13 7h7M13 17h7"/></svg>Meu plano</button>
@@ -116,6 +117,12 @@
   </details>
   <div id="ll"></div>
 </section>
+<section id="bak" class="gls" hidden>
+  <h2 class="h1">Outro disco</h2>
+  <p class="sub">Compare com um HD externo, pendrive ou outra pasta de rede, e copie para lá o que ainda não tem cópia. Nada é apagado nem trocado em nenhum dos dois lados.</p>
+  <p class="act" id="bact"><button id="bpick" class="pri">Escolher o outro disco</button><button id="bagain" hidden>Comparar de novo</button></p>
+  <div id="bres"></div>
+</section>
 <section id="gap" class="gls" hidden><div id="gl"></div></section>
 <section id="fmt" class="gls" hidden><h2>Formato dos vídeos</h2><p class="sub">Lido dentro de cada arquivo, não pelo nome. H.265 (HEVC) costuma ocupar menos espaço que H.264 (AVC) com qualidade parecida.</p><div class="cb" id="fb"></div><h2>Onde o H.264 mais ocupa espaço</h2><p class="sub">São os títulos em que converter para H.265 renderia mais. Converter leva tempo e sempre perde um pouco de qualidade.</p><div id="f4"></div><h2>Maiores episódios</h2><p class="sub">Os 20 maiores arquivos de séries e desenhos.</p><div id="fe"></div></section>
 <section id="fim" class="gls" hidden><h2>Espaço</h2><div id="esp"></div><h2>O que será feito</h2><div id="plan"></div><h2>Como isso vira pasta organizada</h2>
@@ -172,6 +179,14 @@
   <p class="sub">No lugar do texto, o VLC mostra o nome do arquivo. Para não mostrar nada, abra Preferências no VLC, clique em Exibir Todos, depois Vídeo, e desmarque "Exibir título da mídia no vídeo".</p>
   <div class="go"><button id="nx">Cancelar</button><button id="nk">Copiar comando</button><button id="ny" class="pri"></button></div>
 </dialog>
+<dialog id="bkd" aria-labelledby="bkt">
+  <h2 id="bkt"></h2>
+  <p id="bkp"></p>
+  <div id="bkl" class="wl"></div>
+  <p>Cada cópia é conferida. Arquivo que já existe no destino não é trocado. O navegador não vê o espaço livre do disco, então confira antes se cabe.</p>
+  <p class="sub">Dá para parar e continuar depois. Deixe a aba aberta e o computador ligado.</p>
+  <div class="go"><button id="bkn">Cancelar</button><button id="bky" class="pri">Copiar</button></div>
+</dialog>
 <dialog id="two" aria-labelledby="twt">
   <h2 id="twt">O organizador já está aberto em outra aba</h2>
   <p id="twop">Duas abas gravariam uma por cima da outra. Continue na outra aba, ou use esta.</p>
@@ -189,6 +204,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=21"></script>
 </body>
 </html>
