@@ -37,6 +37,15 @@ export function common(A, B, least) {
   }
   return best;
 }
+// A abertura pode ter uma parte que muda a cada episódio. Junta os outros trechos iguais que estão na mesma distância, com até 25 s entre eles.
+// Devolve o começo em A e o modelo, com vazio onde os dois não batem.
+export function widen(A, B, m) {
+  const lag = m[0] - m[1], ok = k => k >= 0 && k < A.length && k - lag >= 0 && k - lag < B.length && alike(A[k], B[k - lag]) === true; let a = m[0], b = m[0] + m[2];
+  // 2 segundos seguidos iguais já contam como parte da abertura
+  const run = (from, dir) => { let n = 0; for (let g = 0; g < 100 + n; g++) { const k = from + dir * g; if (k < 0 || k >= A.length) return null; if (ok(k)) { if (++n >= 8) return k; } else if (alike(A[k], B[k - lag]) === false) n = 0; } return null; };
+  for (let k; (k = run(a - 1, -1)) !== null;) { a = k; while (ok(a - 1)) a--; } for (let k; (k = run(b, 1)) !== null;) { b = k + 1; while (ok(b)) b++; }
+  return [a, Array.from({ length: b - a }, (_, z) => ok(a + z) ? A[a + z] : null)];
+}
 // Onde um trecho conhecido aparece em outro episódio.
 export function find(T, B) {
   const real = T.filter(Boolean).length; let best = null; if (real < 6) return null;
@@ -62,7 +71,7 @@ const ready = async x => { x.m ||= await split.open(await file(x)); };
 // o fim cola no quadro-chave mais perto, que costuma ser a troca de cena
 function set(x, a, b, sure) {
   const near = x.m.keys.filter(k => Math.abs(k - b) <= 1.1).sort((p, q) => Math.abs(p - b) - Math.abs(q - b))[0];
-  x.a = a < 1.2 ? 0 : a; x.b = sure ? b : near ?? b; x.left = Math.max(0, x.b - split.startOf(x.m, x.b)); if (x.left < .15) x.left = 0;
+  x.a = !sure && a < 2.5 || a < .3 ? 0 : a; x.b = sure ? b : near ?? b; x.left = Math.max(0, x.b - split.startOf(x.m, x.b)); if (x.left < .15) x.left = 0;
   const gain = x.b - x.a - x.left; x.note = x.left > 1.5 ? `sobram ${x.left.toFixed(1).replace('.', ',')} s da intro` : ''; x.on = gain >= 1.5; if (!x.on) x.note = 'não dá para tirar esse trecho sem converter';
 }
 async function shots(x) {
@@ -95,8 +104,8 @@ $('ogo').onclick = () => work(async (say, live) => {
     for (const x of L) {
       n++; const P = await learn(x, say, live, n, rows.length); if (!live()) return; if (!P) { x.note ||= 'este navegador não abre a imagem'; paint(); continue; }
       if (!T) { // o modelo sai dos primeiros episódios que têm um trecho em comum
-        let best = null; for (const y of seen.slice(-4)) { const m = common(P, y.P, 10); if (m && m[3] > (best?.[3] || 0)) best = m; }
-        if (best) T = P.slice(best[0], best[0] + best[2]);
+        let best = null, mate = null; for (const y of seen.slice(-4)) { const m = common(P, y.P, 10); if (m && m[3] > (best?.[3] || 0)) { best = m; mate = y; } }
+        if (best) T = widen(P, mate.P, best)[1];
         seen.push(x); if (!T) { x.note = 'não achei'; paint(); continue; }
         for (const y of seen) { const at = find(T, y.P); if (at === null) continue; set(y, at * STEP, (at + T.length) * STEP); if (y.on) found++; await shots(y); } paint(); continue;
       }
