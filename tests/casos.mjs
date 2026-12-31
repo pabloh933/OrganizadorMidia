@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { disk } from './servidor.mjs';
 import { erase, relocate } from '../disk.js';
 import { recount, remap, sane } from '../catalog.js';
-import { barred, cleanName, epTitle, legal } from '../names.js';
+import { barred, cleanName, epTitle, legal, seasonDir, seasonOfFolder } from '../names.js';
 import { moves, alike } from '../tree.js';
 import { buildCatalog } from '../scan.js';
 import { study } from '../gaps.js';
@@ -71,6 +71,11 @@ test('organizar duas vezes não muda mais nada, e o catálogo atualizado é igua
   const files = [...c.items.flatMap(i => i.files.map(e => [i.id + '/' + e[0], e[1] * 1e6])), ...c.extra.map(p => [p, 1]), ...c.held.map(h => [h[0], h[1] * 1e6])].map(([p, size]) => ({ webkitRelativePath: 'midia/' + p, size }));
   const { cat: d, work } = await buildCatalog({ files }, c, () => {}, () => false), see = x => x.items.map(i => [i.id, i.c, i.n, i.d, i.j, i.files]); assert.deepEqual(see(d), see(c)); assert.equal(work.length, 0); assert.deepEqual(plan(d).filter(x => x[0] !== x[1]), []);
 });
+test('pasta de temporada como "1 Temporada", e quem tinha outro jeito passa para ele', () => {
+  const c = cat([['Desenhos/Show', 'D', ['Temporada 01/Show - S01E01 - Um.mkv', 'Season 02/Show - S02E01 - Dois.mkv', '3 Temporada/Show - S03E01 - Tres.mkv', '10ª Temporada/Show - S10E01 - Dez.mkv', 'Show - S11E01.mkv']]]); opt.season = '1'; const P = plan(c); opt.season = 'Temporada';
+  assert.deepEqual(P.map(x => x[1].split('/')[2]), ['1 Temporada', '2 Temporada', '3 Temporada', '10 Temporada', '11 Temporada']); assert.deepEqual([1, 10, 0].map(n => seasonOfFolder(seasonDir('1', n) + '/x')), [1, 10, 0]);
+  assert.deepEqual(['1', 'Temporada', 'Season'].map(k => seasonDir(k, 3)), ['3 Temporada', 'Temporada 03', 'Season 03']);
+});
 test('legenda não troca de dono', () => {
   const c = cat([['Series/Casa', 'S', ['S01E01.mkv', 'S01E10.mkv']]]); c.extra = ['Series/Casa/S01E10.srt', 'Series/Casa/S01E01.en.srt', 'Series/Casa/S01E1.srt']; const P = new Map(plan(c));
   assert.equal(P.get('Series/Casa/S01E10.srt'), 'Series/Casa/Temporada 01/Casa - S01E10.srt'); assert.equal(P.get('Series/Casa/S01E01.en.srt'), 'Series/Casa/Temporada 01/Casa - S01E01.en.srt'); assert(P.get('Series/Casa/S01E1.srt').startsWith('Para revisar/'));
@@ -82,6 +87,11 @@ test('subpasta que não abre mantém a leitura anterior', async () => {
 });
 test('episódio escondido não conta como faltando', () => {
   const i = { c: 'S', id: 'Series/Casa', files: [['S01E01.mkv'], ['S01E03.mkv']] }; assert.deepEqual(study(i).miss, [[1, [2]]]); assert.deepEqual(study({ ...i, hid: ['Series/Casa/S01E02 - Quem?.mkv'] }).miss, []);
+});
+test('título gravado e data continuam no catálogo depois de guardar e mover', () => {
+  const c = sane(JSON.parse(JSON.stringify({ v: 1, items: [{ id: 'Filmes/A', c: 'F', files: [['a.mkv', 5, 5, 1080, 90, 'SITE', 1.7e9], ['b.mkv', 5, 5, 1080, 90, undefined, 1.6e9], ['c.mkv', 5, 5, 1080, 90, '']] }] })));
+  assert.equal(c.items[0].files[0][5], 'SITE'); assert.equal(c.items[0].files[1][5], undefined); assert.equal(c.items[0].files[1][6], 1.6e9); assert.equal(c.items[0].files[2].length, 6);
+  remap(c, [['Filmes/A/b.mkv', 'Filmes/B (2001)/B.mkv']]); assert.equal(c.items.find(i => i.id === 'Filmes/B (2001)').files[0][6], 1.6e9);
 });
 test('catálogo estranho não entra', () => {
   assert.throws(() => sane({ v: 1, items: [{ id: 5 }] })); assert.throws(() => sane(null)); assert.throws(() => sane({ v: 1, items: [] }));

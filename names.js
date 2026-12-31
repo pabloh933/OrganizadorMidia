@@ -47,6 +47,9 @@ export function seasonOfFolder(path) {
   return 0;
 }
 
+// Nome da pasta de uma temporada, em um destes jeitos: "1 Temporada", "Temporada 01" ou "Season 01". O Jellyfin entende os três.
+export const seasonDir = (kind, n) => ['Temporada', 'Season'].includes(kind) ? `${kind} ${String(n).padStart(2, '0')}` : `${n} Temporada`;
+
 // Para buscar sem depender de acento nem de maiúsculas.
 export const fold = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 

@@ -1,4 +1,4 @@
-import { VIDEO, barred, catOf, episodeOf, cleanName, fold, legal, safe, yearOf } from './names.js';
+import { VIDEO, barred, catOf, episodeOf, cleanName, fold, legal, safe, seasonDir, yearOf } from './names.js';
 import { CODEC } from './media.js';
 import { foreign } from './intro.js';
 import { buildCatalog, heir, piece, readFormats } from './scan.js';
@@ -29,19 +29,23 @@ const cls = c => [5, 4].includes(c) ? c : c ? 3 : 0;
 const gb = m => m >= 1e6 ? (m / 1e6).toFixed(2).replace('.', ',') + ' TB' : (m / 1e3).toFixed(1).replace('.', ',') + ' GB';
 const mb = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' GB' : m + ' MB', vol = m => m < 1000 ? mb(m) : gb(m);
 
+const DAY = new Intl.DateTimeFormat('pt-BR'), day = s => DAY.format(s * 1000);
+
 /* ---------- memória do navegador ---------- */
 const KEY = 'organizador-midia';
-let me = { P: {}, W: {}, V: {}, U: {}, F: {}, R: {}, N: {}, D: [], tv: '', at: '', X: [], opt: { season: 'Temporada', ren: true, dir: true, sea: true, all: true, side: 1, fmt: 'H265', k4: false, tpl: {} } };
+let me = { P: {}, W: {}, V: {}, U: {}, F: {}, R: {}, N: {}, G: {}, free: 0, D: [], tv: '', at: '', X: [], opt: { season: '1', ren: true, dir: true, sea: true, all: true, side: 1, fmt: 'H265', k4: false, tpl: {} } };
 const plain_ = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 try {
   const o = plain_(JSON.parse(localStorage.getItem(KEY) || '{}'));
   me = { ...me, ...o, opt: { ...me.opt, ...plain_(o.opt) } };
   // só entra o que tem a forma certa: um dado estragado não pode impedir o site de abrir
-  for (const k of 'PWVUFRN') me[k] = plain_(o[k]);
+  for (const k of 'PWVUFRNG') me[k] = plain_(o[k]);
   for (const m of [me.P, me.R]) for (const k in m) if (m[k] !== plain_(m[k])) delete m[k];
   for (const k in me.N) if (!Array.isArray(me.N[k])) delete me.N[k];
+  for (const k in me.G) if (!(me.G[k] > 0)) delete me.G[k];
   me.D = (Array.isArray(o.D) ? o.D : []).filter(d => typeof d?.[0] === 'string' && typeof d[1] === 'string'); me.X = (Array.isArray(o.X) ? o.X : []).filter(x => typeof x === 'string' && x);
   for (const k of ['tv', 'at']) if (typeof me[k] !== 'string') me[k] = '';
+  me.free = o.free >= 0 ? +o.free : me.D.reduce((a, d) => a + (+d[2] || 0), 0);
 } catch { /* começa vazio */ }
 me.opt.tpl = { ...BASE, ...Object.fromEntries(Object.entries(plain_(me.opt.tpl)).filter(([k, v]) => k in BASE && typeof v === 'string' && v)) };
 tvdb.token = me.tv;
@@ -85,6 +89,7 @@ function digest(i) {
   const s = i.st = study(i), k = i.k = {}, F = new Set(i.f0 || []);
   i.g = 0;
   for (const e of i.files) { i.g += e[1]; const v = k[e[2]] ??= [0, 0]; v[0]++; v[1] += e[1]; }
+  const D = i.files.map(e => e[6]).filter(Boolean); i.d0 = D.length ? Math.min(...D) : 0; i.d1 = D.length ? Math.max(...D) : 0;
   i.v = i.files.length; i.q = [...new Set(i.files.map(e => e[3]).filter(Boolean))].sort((a, b) => b - a);
   const real = Object.keys(k).filter(c => +c), n = i.r.normalize('NFC');
   if (s.gaps.length) F.add('fal'); else F.delete('fal');
@@ -119,6 +124,8 @@ function use(c) {
   cat = c; I = c.items; by = new Map(I.map(i => [i.id, i])); two_ = lot = null; I.forEach((i, k) => { i.ix = k; delete i.hid; });
   for (const p of c.hid || []) { const i = owner(by, p); if (i) (i.hid ||= []).push(p); }
   pairs(); I.forEach(digest);
+  // o padrão das pastas de temporada passou a ser "1 Temporada"
+  if (!me.v19) { me.v19 = 1; if (me.opt.season === 'Temporada') me.opt.season = '1'; news(); }
   // marcações de versões antigas do site, acertadas uma vez só
   if (!me.v15) { if (Object.values(me.F).includes('rev')) { const x = inspect(cat, I); for (const g of [...x.same, ...x.twin]) for (const y of g) if (me.F[y.p] === 'rev') me.F[y.p] = 'dup'; } me.v15 = 1; keep(); }
   if (!me.v7) {
@@ -154,7 +161,7 @@ const pic = i => { const u = me.V[i.id]; return `<span>${E((i.n[0] || '?').toUpp
 const cov = i => `<button class="cv" data-cv="${i.ix}" data-ti="${i.ix}" title="Abrir ${E(i.n)}" aria-label="Abrir ${E(i.n)}">${pic(i)}</button>`;
 // nome que abre a página do título
 const nt = (i, t) => `<button class="nt" data-ti="${i.ix}">${E(t ?? i.n)}</button>`;
-const fm = i => { const L = Object.entries(i.k).sort((a, b) => b[1][0] - a[1][0]); return L.map(([k, v]) => `<b class="k${cls(+k)}">${CODEC[k]}</b>${i.v > 1 ? ` em ${v[0]}` : ''}`).join(', ') + (i.q.length ? '. ' + i.q.map(q => RES[q]).join(' e ') : '') + (i.v > 1 ? `. Média de ${mb(Math.round(i.g / i.v))} por arquivo.` : '.'); };
+const fm = i => { const L = Object.entries(i.k).sort((a, b) => b[1][0] - a[1][0]); return L.map(([k, v]) => `<b class="k${cls(+k)}">${CODEC[k]}</b>${i.v > 1 ? ` em ${v[0]}` : ''}`).join(', ') + (i.q.length ? '. ' + i.q.map(q => RES[q]).join(' e ') : '') + (i.v > 1 ? `. Média de ${mb(Math.round(i.g / i.v))} por arquivo.` : '.') + (i.d1 ? ` <span title="É a data do arquivo no servidor">Adicionado ${day(i.d0) === day(i.d1) ? `em ${day(i.d1)}` : `de ${day(i.d0)} a ${day(i.d1)}`}.</span>` : ''); };
 const IC = { see: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>', dir: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM10 14h6m-2.5-2.5L16 14l-2.5 2.5"/></svg>', del: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>' };
 const VID = /\.(mkv|mp4|m4v|avi|mov|wmv|ts|webm|mpg|mpeg)$/i;
 const see = p => VID.test(p) ? `<button class="see" data-see="${E(p)}">${IC.see}Assistir</button>` : '';
@@ -176,9 +183,9 @@ const pickS = p => Object.entries(ST).map(([k, v]) => `<button data-s="${k}" ari
 // título como pasta, na visão de dentro de uma categoria
 function tile(i) {
   const p = cur(i), w = i.f.slice(0, 2), c = Object.keys(i.k).filter(k => +k).map(k => CODEC[k]).join(' e ');
-  return `<article class="ft${p.s ? ' s-' + p.s : ''}" data-k="${i.ix}">${cov(i)}<div><h3>${nt(i, p.n)}</h3><small>${i.v.toLocaleString('pt-BR')} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</small><small>${[c, i.q.map(q => RES[q]).join(' e ')].filter(Boolean).join(', ')}</small>${p.s ? `<em class="z-${said(p)[0]}">${p.s === 'ok' ? 'No plano' : said(p)[1]}</em>` : ''}${w.map(f => `<em>${T[f]}</em>`).join('')}${i.f.length > 2 ? `<em>e mais ${i.f.length - 2}</em>` : ''}</div></article>`;
+  return `<article class="ft${p.s ? ' s-' + p.s : ''}" data-k="${i.ix}">${cov(i)}<div><h3>${nt(i, p.n)}</h3><small>${i.v.toLocaleString('pt-BR')} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</small><small>${[c, i.q.map(q => RES[q]).join(' e ')].filter(Boolean).join(', ')}</small>${i.d1 ? `<small class="when">Adicionado em ${day(i.d1)}</small>` : ''}${p.s ? `<em class="z-${said(p)[0]}">${p.s === 'ok' ? 'No plano' : said(p)[1]}</em>` : ''}${w.map(f => `<em>${T[f]}</em>`).join('')}${i.f.length > 2 ? `<em>e mais ${i.f.length - 2}</em>` : ''}</div></article>`;
 }
-const SORT = { n: (a, b) => cur(a).n.localeCompare(cur(b).n, 'pt', { numeric: true }), t: (a, b) => b.g - a.g, p: (a, b) => b.f.length - a.f.length || b.g - a.g };
+const SORT = { n: (a, b) => cur(a).n.localeCompare(cur(b).n, 'pt', { numeric: true }), t: (a, b) => b.g - a.g, p: (a, b) => b.f.length - a.f.length || b.g - a.g, d: (a, b) => b.d1 - a.d1 || SORT.n(a, b) };
 function list() {
   const h = hit(), tiles = room && !plain; if (room) h.sort(SORT[$('ford').value] || SORT.n);
   $('list').classList.toggle('fts', !!tiles);
@@ -206,7 +213,7 @@ function inside_() {
   $('room').innerHTML = `<div class="ub"><button data-out>← Estante</button><span></span>${solo_ && catOf(cat.cats[room] || '') === room ? '<button data-again>Reler só esta pasta</button>' : ''}${['F', 'S', 'D'].filter(k => k !== room && I.some(i => i.c === k)).map(k => `<button data-cat="${k}">${E(label(k))}</button>`).join('')}</div><h2 class="rt">${E(label(room))}</h2><p class="fm">${L.length} ${L.length === 1 ? 'título' : 'títulos'}, ${L.reduce((a, i) => a + i.v, 0).toLocaleString('pt-BR')} vídeos, ${gb(L.reduce((a, i) => a + i.g, 0))}. ${free ? `${free} sem decisão.` : 'Todos com decisão.'}</p>${top.length ? `<div class="chs">${top.map(([f, c]) => `<button data-ff="${f}" aria-pressed="${$('ff').value === f}">${T[f]} <small>${c}</small></button>`).join('')}</div>` : ''}`;
 }
 $('room').onclick = e => { const t = e.target.closest('button'), d = t?.dataset; if (!t) return; if ('out' in d) { if (history.state?.p) history.back(); else outside(); } else if ('again' in d) reread(room); else if (d.cat) enter(d.cat); else if (d.ff) { $('ff').value = $('ff').value === d.ff ? '' : d.ff; lim = 50; list(); } };
-$('ford').onchange = () => list();
+$('ford').onchange = () => { list(); if ($('ford').value === 'd' && !I.some(i => i.d1)) tell('As datas aparecem depois de clicar uma vez em "Reler a pasta".'); };
 // endereço da página: #pasta:F é uma categoria, e o resto é um título
 function route() {
   const m = location.hash.match(/^#pasta:([FSD])$/);
@@ -219,7 +226,7 @@ function sum() {
   $('bulk').textContent = e === 1 ? 'Aplicar 1 sugestão simples' : `Aplicar ${e} sugestões simples`; $('bulk').disabled = !e;
   $('st').innerHTML = [['Sem decisão', n(''), 'p'], ['Aplicar', n('ok'), 'ok'], ['Manter', n('skip'), 'skip'], ['Para revisar', n('rev'), 'rev']].map(([a, b, k]) => `<button class="gls" data-f="${k}"><b>${b}</b>${a}</button>`).join('');
   $('out').value = I.filter(i => cur(i).s).map(i => { const p = cur(i); return said(p)[1] + ': ' + i.id + (p.s === 'ok' ? '  →  ' + label(p.d) + '/' + folderName(i, p, O(), me.F) : ''); })
-    .concat(Object.keys(me.F).filter(p => me.F[p] === 'rev').sort().map(p => 'Para revisar (arquivo): ' + p)).concat(marks('dup').sort().map(p => 'Duplicata (arquivo): ' + p)).concat(me.D.map(([d, p]) => `Já excluído em ${d.split('-').reverse().join('/')}: ${p}`)).concat(I.some(i => cur(i).s === 'ok') ? [`Pastas de temporada: ${me.opt.season} 01. Padronizar nomes dos arquivos: ${me.opt.ren ? 'sim' : 'não'}.`] : []).concat(wants().filter(g => me.W[g.id] === 'q').map(g => `Quero completar: ${g.t}, ${g.w}`)).join('\n') || 'Nenhuma escolha ainda.';
+    .concat(Object.keys(me.F).filter(p => me.F[p] === 'rev').sort().map(p => 'Para revisar (arquivo): ' + p)).concat(marks('dup').sort().map(p => 'Duplicata (arquivo): ' + p)).concat(me.D.map(([d, p]) => `Já excluído em ${d.split('-').reverse().join('/')}: ${p}`)).concat(I.some(i => cur(i).s === 'ok') ? [`Pastas de temporada: ${seasonDir(me.opt.season, 1)}. Padronizar nomes dos arquivos: ${me.opt.ren ? 'sim' : 'não'}.`] : []).concat(wants().filter(g => me.W[g.id] === 'q').map(g => `Quero completar: ${g.t}, ${g.w}`)).join('\n') || 'Nenhuma escolha ainda.';
 }
 function shelf() {
   $('shelf').innerHTML = ['F', 'S', 'D'].map(c => { const x = I.filter(i => i.c === c); return x.length ? `<div class="sr" style="--c:${HUE[c]}"><button class="cat" data-cat="${c}"><b>${E(label(c))}</b> <span>${x.length} ${x.length > 1 ? 'títulos' : 'título'}, ${gb(x.reduce((a, i) => a + i.g, 0))}</span><i>Abrir</i></button><div class="sp">${x.map((i, k) => `<button data-k="${i.ix}" class="${cur(i).s ? 'on' : ''}" tabindex="-1" title="${E(i.n)}, ${gb(i.g)}" aria-label="${E(i.n)}" style="flex:${Math.max(i.g, 400)} 1 0;height:${78 + (k * 7) % 22}%"></button>`).join('')}</div></div>` : ''; }).join('');
@@ -277,7 +284,9 @@ async function run(source) {
     if (old?.root === b.cat.root && !lost.length && !unread) forgetMarks(b.cat);
     // a pasta do título aberto pode ter mudado de nome, ou o vídeo solto ter ganhado uma pasta
     const at = part?.it && !b.cat.items.some(i => i.id === part.it.id) ? heir(part.it, old, b.cat) : null; if (at && page.now() === part.it.id) page.moved(at.id);
-    const diff = part && changes(old, b.cat);
+    const diff = old?.root === b.cat.root && changes(old, b.cat);
+    // o que saiu direto na pasta também conta como espaço liberado, menos o que já foi contado ao excluir por aqui
+    if (diff && alike_(b.cat)) { const seen = new Set(me.D.map(d => d[1])); bank(diff.out.filter(x => !seen.has(x[0]))); if (at && me.G[part.it.id]) { me.G[at.id] = me.G[part.it.id]; delete me.G[part.it.id]; } keep(); }
     use(b.cat); await store(); if (!part) { delete me.op; keep(); }
     if (!part || lost.length || unread) warn(lost.length ? `${lost.length === 1 ? `A pasta "${lost[0]}" não abriu` : `${lost.length} pastas não abriram, entre elas "${lost[0]}"`}. Nela${lost.length > 1 ? 's' : ''} vale a leitura anterior. Confira o servidor e releia.` : unread ? `${unread} ${unread === 1 ? 'vídeo não respondeu' : 'vídeos não responderam'}. Confira o servidor e releia.` : '');
     online();
@@ -285,18 +294,23 @@ async function run(source) {
     if (done) news();
     pairs(); I.forEach(digest); refresh(); await store();
     const bad = I.reduce((a, i) => a + (i.k[0]?.[0] || 0), 0);
-    if (part && done) tell(`Pasta "${at?.r || part.name}" relida${part.it && !at && !by.has(part.it.id) ? '. Ela não tem mais vídeos' : ''}${diff ? ': ' + diff : '. Nada mudou nos vídeos'}.`);
-    else say(done ? `Análise pronta: ${I.length} títulos.` + (bad ? ` ${bad} vídeos não puderam ser lidos.` : '') : `Leitura interrompida. Clique em "${part ? 'Reler só esta pasta' : 'Reler a pasta'}" para continuar de onde parou.`);
+    if (part && done) tell(`Pasta "${at?.r || part.name}" relida${part.it && !at && !by.has(part.it.id) ? '. Ela não tem mais vídeos' : ''}${diff?.text ? ': ' + diff.text : '. Nada mudou nos vídeos'}.`);
+    else say(done ? `Análise pronta: ${I.length} títulos.` + (diff?.text ? ` Desde a última leitura: ${diff.text}.` : '') + (bad ? ` ${bad} vídeos não puderam ser lidos.` : '') : `Leitura interrompida. Clique em "${part ? 'Reler só esta pasta' : 'Reler a pasta'}" para continuar de onde parou.`);
   } catch (e) { console.error(e); say('Não consegui ler essa pasta. Confira se ela está conectada e tente de novo.'); } finally { busy = false; }
 }
-// O que mudou em uma pasta relida. Um vídeo que saiu e outro do mesmo tamanho que apareceu são o mesmo, em outro lugar.
+// O que mudou desde a última leitura, em uma frase, e o que foi apagado: out traz [caminho, MB].
+// Um vídeo que saiu e outro do mesmo tamanho que apareceu são o mesmo, em outro lugar.
 function changes(a, b) {
-  const all = x => new Map(x.items.flatMap(i => i.files.map(e => [from(i, e), e[1]]))), A = all(a), B = all(b), left = new Map(); let came = 0, moved = 0, gone_ = 0, size_ = 0;
-  for (const [p, m] of A) if (!B.has(p)) { gone_++; left.set(m, (left.get(m) || 0) + 1); } else if (B.get(p) !== m) size_++;
-  for (const [p, m] of B) if (!A.has(p)) { if (left.get(m)) { left.set(m, left.get(m) - 1); moved++; gone_--; } else came++; }
+  const all = x => new Map([...x.items.flatMap(i => i.files.map(e => [from(i, e), e[1]])), ...(x.held || []).map(h => [h[0], h[1]])]), A = all(a), B = all(b), left = new Map(), out = []; let came = 0, moved = 0, gone_ = 0, size_ = 0;
+  for (const [p, m] of A) if (!B.has(p)) (left.get(m) || left.set(m, []).get(m)).push(p); else if (B.get(p) !== m) { size_++; if (B.get(p) < m) out.push([p, m - B.get(p)]); }
+  for (const [p, m] of B) if (!A.has(p)) { if (left.get(m)?.length) { left.get(m).pop(); moved++; } else came++; }
+  for (const [m, L] of left) for (const p of L) { gone_++; out.push([p, m]); }
   const sum = M => [...M.values()].reduce((x, y) => x + y, 0), d = sum(B) - sum(A);
-  return [[came, 'vídeo novo', 'vídeos novos'], [moved, 'mudou de nome ou de lugar', 'mudaram de nome ou de lugar'], [gone_, 'saiu', 'saíram'], [size_, 'mudou de tamanho', 'mudaram de tamanho']].filter(x => x[0]).map(([n, one, many]) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`).join(', ') + (d ? `. São ${vol(Math.abs(d))} a ${d < 0 ? 'menos' : 'mais'}` : '');
+  const text = [[came, 'vídeo novo', 'vídeos novos'], [moved, 'mudou de nome ou de lugar', 'mudaram de nome ou de lugar'], [gone_, 'saiu', 'saíram'], [size_, 'mudou de tamanho', 'mudaram de tamanho']].filter(x => x[0]).map(([n, one, many]) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`).join(', ') + (d ? `. São ${vol(Math.abs(d))} a ${d < 0 ? 'menos' : 'mais'}` : '');
+  return { text, out };
 }
+// Soma no espaço já liberado, no total e no título de onde o arquivo saiu. L traz [caminho, MB].
+function bank(L) { for (const [p, m] of L) { me.free += m; const i = owner(by, p); if (i && m) me.G[i.id] = (me.G[i.id] || 0) + m; } }
 // Relê só a pasta aberta: a de um título, ou a de uma categoria (a letra dela). O resto continua como na última leitura.
 async function reread(x) {
   if (busy) { tell('Espere terminar, ou clique em Parar.'); return; }
@@ -306,16 +320,20 @@ async function reread(x) {
   await run({ handle: h, part: { ...part, name, it: typeof x === 'string' ? null : x } });
 }
 const solo_ = !!window.showDirectoryPicker;
+// Outra pasta com o mesmo nome não pode apagar as marcas desta nem contar como espaço liberado.
+const alike_ = c => { const ids = new Set(c.items.map(i => i.id)); return I.filter(i => ids.has(i.id)).length >= I.length / 2; };
 // Marcas de arquivos que não existem mais na pasta.
 function forgetMarks(c) {
-  // outra pasta com o mesmo nome não pode apagar as marcas desta
-  const ids = new Set(c.items.map(i => i.id)); if (I.filter(i => ids.has(i.id)).length < I.length / 2) return;
+  if (!alike_(c)) return;
   const here = new Set([...c.items.flatMap(i => i.files.map(e => from(i, e))), ...c.extra, ...c.held.map(h => h[0])]);
   for (const m of [me.F, me.R, me.N]) for (const p of Object.keys(m)) if (!here.has(p)) delete m[p];
 }
-// Título que o site já organizou e que ganhou arquivos novos volta a pedir decisão.
+// Título que o site já organizou volta a pedir decisão quando ganha arquivos novos ou quando o padrão dos nomes muda. Se tudo volta a bater, fica como organizado de novo.
 function news() {
-  for (const i of I) { const p = me.P[i.id]; if (!p?.k || p.s !== 'skip') continue; if (lay([i], () => ({ ...cur(i), s: 'ok' }), true, me.F, (cat.extra || []).filter(x => x.startsWith(i.id + '/'))).some(m => m[3] === i && m[0] !== m[1])) { const { k, ...q } = p; me.P[i.id] = { ...q, s: '' }; } }
+  for (const i of I) {
+    const p = me.P[i.id]; if (!p?.k || p.s && p.s !== 'skip') continue;
+    const s = lay([i], () => ({ ...cur(i), s: 'ok' }), true, me.F, (cat.extra || []).filter(x => x.startsWith(i.id + '/'))).some(m => m[3] === i && m[0] !== m[1]) ? '' : 'skip'; if (s !== p.s) me.P[i.id] = { ...p, s };
+  }
   keep();
 }
 async function pick() {
@@ -366,9 +384,9 @@ async function online(force) {
   await Promise.all([go(need.filter(i => i.c === 'F'), 250), go(need.filter(i => i.c !== 'F'), 1100)]);
   if (me2 !== netRun) return;
   await store(); refresh();
-  if (had && !tvdb.token) { srcT(); keep(); tell('O TheTVDB pediu para conectar de novo. Abra "Capas e episódios: fontes".'); return; }
+  if (had && !tvdb.token) { srcT(); keep(); tell('O TheTVDB pediu para conectar de novo. Em Organizar, abra "Capas e episódios: fontes".'); return; }
   const no = I.filter(i => !me.V[i.id]).length;
-  if (!busy && Date.now() > hold) say(bad ? `${bad} títulos não responderam. Abra "Capas e episódios: fontes" para buscar de novo.` : no ? `Capas prontas. ${no} títulos ficaram sem capa: clique no quadrado para buscar com outro nome.` : '');
+  if (!busy && Date.now() > hold) say(bad ? `${bad} títulos não responderam. Para buscar de novo, abra "Capas e episódios: fontes", em Organizar.` : no ? `Capas prontas. ${no} títulos ficaram sem capa: clique no quadrado para buscar com outro nome.` : '');
 }
 const srcT = () => { $('srct').textContent = tvdb.token ? 'Capas: TheTVDB conectado' : 'Capas e episódios: fontes'; };
 $('tvf').onsubmit = async e => {
@@ -390,8 +408,10 @@ document.addEventListener('click', async e => {
 /* ---------- controles ---------- */
 const now = () => document.querySelector('#tabs [aria-pressed=true]').dataset.v;
 const VIEWS = ['org', 'pad', 'pas', 'dup', 'lim', 'gap', 'fmt', 'fim'];
-const tab = v => { page.leave(true); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); if (v === 'fim') todo(0); if (v === 'pad') standard.draw(); };
-$('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { page.leave(true); outside(true); tab(b.dataset.v); if (cat) $('work').scrollIntoView({ block: 'nearest' }); } };
+const tab = v => { page.leave(true); document.body.classList.toggle('noshelf', v !== 'org'); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); if (v === 'fim') todo(0); if (v === 'pad') standard.draw(); };
+// Abre uma aba sempre do começo: Organizar mostra a estante, e as outras já mostram o conteúdo delas. No celular o menu fica em cima, então a página desce até ele acabar.
+const visit = v => { page.leave(true); outside(true); tab(v); if (cat) document.querySelector('.col').scrollIntoView(); };
+$('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) visit(b.dataset.v); };
 $('st').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; $('q').value = $('fc').value = $('ff').value = ''; $('fs').value = b.dataset.f; lim = 50; tab('org'); list(); };
 $('shelf').onclick = e => { const k = e.target.closest('[data-cat]')?.dataset.cat; if (k) { enter(k); return; } page.open(I[e.target.dataset.k]); };
 for (const x of ['q', 'fc', 'ff', 'fs']) $(x).oninput = () => { lim = 50; list(); };
@@ -446,7 +466,7 @@ function tree() {
   $('tree').innerHTML = out.join('') || '<p>Nada encontrado.</p>';
 }
 const base = p => p.split('/').pop();
-const opt = (k, v) => { me.opt = { ...me.opt, [k]: v }; keep(); sum(); tree(); page.draw(); todo(); if (k !== 'side') standard.draw(); };
+const opt = (k, v) => { me.opt = { ...me.opt, [k]: v }; if (cat && !['side', 'all', 'rule'].includes(k)) { news(); list(); } keep(); sum(); tree(); page.draw(); todo(); if (k !== 'side') standard.draw(); };
 document.querySelectorAll('[data-side]').forEach(b => { b.onclick = () => opt('side', +b.dataset.side); });
 $('os').onchange = e => opt('season', e.target.value);
 for (const k in KEYS) $(KEYS[k]).onchange = e => opt(k, e.target.checked);
@@ -484,7 +504,7 @@ $('tsv').onclick = () => {
 /* ---------- limpeza ---------- */
 const more = {};
 const dirOf = p => p.slice(0, p.lastIndexOf('/') + 1);
-const info = e => `<b class="k${cls(e[2])}">${CODEC[e[2]]}</b>${e[3] ? ', ' + RES[e[3]] : ''}, ${mb(e[1])}${e[4] ? `, ${e[4]} min` : ''}`;
+const info = e => `<b class="k${cls(e[2])}">${CODEC[e[2]]}</b>${e[3] ? ', ' + RES[e[3]] : ''}, ${mb(e[1])}${e[4] ? `, ${e[4]} min` : ''}${e[6] ? `, adicionado em ${day(e[6])}` : ''}`;
 const gone = p => me.F[p] === 'rev' || me.F[p] === 'dup';
 const kept = L => { const k = L.filter(x => !gone(x.p)); return k.length === 1 && L.length > 1 ? k[0] : null; };
 const settled = L => kept(L) || L.every(x => me.F[x.p] === 'keep');
@@ -647,7 +667,7 @@ function ask(title, paths, dirs = []) {
   doom = { dirs, jobs: paths.map(p => ({ p, mb: size.get(p) ?? -1, keep: mates.get(p) })) };
   const total = paths.reduce((a, p) => a + (size.get(p) || 0), 0), n = paths.length;
   $('dt').textContent = title;
-  $('dp').textContent = n ? `${n.toLocaleString('pt-BR')} ${n === 1 ? 'arquivo' : 'arquivos'}${total ? ', ' + (total >= 1000 ? gb(total) : mb(total)) : ''}. Pastas que ficarem vazias também saem.` : 'A pasta está vazia.';
+  $('dp').textContent = n ? `${n.toLocaleString('pt-BR')} ${n === 1 ? 'arquivo' : 'arquivos'}${total ? `. Libera ${vol(total)}` : ''}. Pastas que ficarem vazias também saem.` : 'A pasta está vazia.';
   $('dw').hidden = !last.length; if (last.length) $('dw').textContent = `Atenção: ${last.length === 1 ? `você vai excluir todas as cópias de "${base(last[0].p)}"` : `em ${last.length} casos você vai excluir todas as cópias do mesmo vídeo`}.`;
   $('dl').innerHTML = [...paths, ...dirs.map(d => d + '/')].slice(0, 300).map(p => `<div>${E(p)}</div>`).join('') + (n > 300 ? `<div>e mais ${n - 300}</div>` : '');
   $('dc').checked = false; $('dcl').hidden = n < 2 && !last.length; $('dy').disabled = !$('dcl').hidden;
@@ -699,7 +719,7 @@ $('dy').onclick = async () => {
 function forget(paths, dirs) {
   if (!paths.length && !dirs.length) return;
   const day = new Date().toLocaleDateString('sv-SE'), size = weigh();
-  me.D = [...me.D, ...paths.map(p => [day, p, size.get(p) || 0])].slice(-5000);
+  me.D = [...me.D, ...paths.map(p => [day, p, size.get(p) || 0])].slice(-5000); bank(paths.map(p => [p, size.get(p) || 0]));
   without(cat, paths, dirs); for (const p of paths) { delete me.F[p]; delete me.R[p]; delete me.N[p]; LIVE.delete(p); }
   fresh();
 }
@@ -717,6 +737,7 @@ function arrive(ok, names, then) {
   });
   for (const [a, b, whole, made] of went) {
     if (made) for (const k of ['V', 'U']) if (me[k][a] !== undefined) me[k][b] = me[k][a];
+    if (whole && me.G[a] && a !== b) { me.G[b] = (me.G[b] || 0) + me.G[a]; delete me.G[a]; }
     if (whole) { const w = me.W['e:' + a]; for (const [k, x] of [['V', a], ['U', a], ['P', a], ['W', 'e:' + a]]) delete me[k][x]; if (w) me.W['e:' + b] = w; }
   }
   then?.(went); fresh();
@@ -826,27 +847,26 @@ document.addEventListener('click', e => {
 const says = w => `<ul>${w.lines.map(l => `<li>${E(l.t)}${l.a ? `<small>${E(l.a)} <i>→</i> <b>${E(l.b)}</b></small>` : l.b ? `<small><b>${E(l.b)}</b></small>` : ''}</li>`).join('')}</ul>`;
 // marcador de espaço: hoje, depois do plano e a diferença. Tudo em GB, porque em TB uma economia pequena não aparece.
 const gigs = m => m < 1000 ? mb(m) : `${(m / 1000).toLocaleString('pt-BR', { minimumFractionDigits: m < 1e6 ? 1 : 0, maximumFractionDigits: m < 1e6 ? 1 : 0 })} GB`;
-const gauge = ({ now, out }) => `<div class="esp"><p>Hoje <b>${gigs(now)}</b></p><p>Vai ficar <b>${gigs(now - out)}</b></p><p${out ? ' class="eco"' : ''}>Economia <b>${out ? vol(out) : 'nenhuma'}</b></p><i><u style="width:${now ? (now - out) / now * 100 : 100}%"></u></i></div>`;
+const gauge = ({ now, out }, done) => `<div class="esp"><p>Hoje <b>${gigs(now)}</b></p><p>Vai ficar <b>${gigs(now - out)}</b></p><p${out ? ' class="eco"' : ''}>Economia <b>${out ? vol(out) : 'nenhuma'}</b></p>${done ? `<p class="eco">Já apagado <b>${vol(done)}</b></p>` : ''}<i><u style="width:${now ? (now - out) / now * 100 : 100}%"></u></i></div>`;
 const LATER = 'O espaço só é liberado quando você excluir o que foi separado.';
 // a biblioteca inteira, contando o que já foi separado no servidor e ainda não foi excluído
 function ledger(M) { const s = space(M), held = (cat.held || []).reduce((a, h) => a + h[1], 0); return { ...s, held, now: s.now + held, out: s.out + held }; }
-function freed() { const n = me.D.reduce((a, d) => a + (d[2] || 0), 0); return n ? `Excluindo por aqui, você já liberou ${me.D.some(d => d[2] === undefined) ? 'pelo menos ' : ''}<b>${vol(n)}</b>.` : ''; }
 let due = 0;
 function todo(ms = 200) {
   clearTimeout(due); due = setTimeout(() => {
     if (!cat) return;
     const M = lay(I, cur, false), w = describe(M), t = w.titles.size, s = ledger(M);
     const head = w.n ? `${t ? `${t.toLocaleString('pt-BR')} ${t === 1 ? 'título' : 'títulos'}, ` : ''}${w.n.toLocaleString('pt-BR')} ${w.n === 1 ? 'arquivo muda' : 'arquivos mudam'}` : '';
-    $('todo').hidden = false; $('todo').innerHTML = `<b>O que será feito</b><span>${w.n ? `${head}. Nada mudou na pasta ainda.` : 'Nada no plano ainda. Abra um título e clique em Aplicar.'}</span>${gauge(s)}<button data-todo>Ver detalhes</button>`;
+    $('todo').hidden = false; $('todo').innerHTML = `<p><b>O que será feito</b><button class="lk" data-todo>Detalhes</button></p><span>${w.n ? `${head}. <i>Nada mudou na pasta ainda.</i>` : 'Nada no plano ainda. <i>Abra um título e clique em Aplicar.</i>'}</span>${gauge(s, me.free)}`;
     if ($('fim').hidden) return;
     const more_ = spare(index()), parts = [[s.dup, 'em duplicatas marcadas'], [s.rev, 'para revisar'], [s.held, 'já separados no servidor']].filter(x => x[0]).map(([m, x]) => `${vol(m)} ${x}`);
-    $('esp').innerHTML = `<div class="dn"><div><b>${gigs(s.now)}</b>ocupados hoje</div><div><b>${gigs(s.now - s.out)}</b>depois do plano</div><div class="eco"><b>${s.out ? vol(s.out) : '0 GB'}</b>de economia</div></div><i class="br2"><u style="width:${s.now ? (s.now - s.out) / s.now * 100 : 100}%"></u></i><p class="sub">${s.out ? `A economia vem de ${parts.join(', ')}. ${LATER}` : 'Nenhuma economia marcada ainda. Ela aparece quando você marca duplicatas ou arquivos para revisar.'}${more_ ? ` Há até <b>${vol(more_)}</b> a mais em cópias sem decisão, na aba Duplicatas.` : ''} ${freed()}</p>`;
+    $('esp').innerHTML = `<div class="dn"><div><b>${gigs(s.now)}</b>ocupados hoje</div><div><b>${gigs(s.now - s.out)}</b>depois do plano</div><div class="eco"><b>${s.out ? vol(s.out) : '0 GB'}</b>de economia</div>${me.free ? `<div class="eco"><b>${vol(me.free)}</b>já apagados</div>` : ''}</div><i class="br2"><u style="width:${s.now ? (s.now - s.out) / s.now * 100 : 100}%"></u></i><p class="sub">${s.out ? `A economia vem de ${parts.join(', ')}. ${LATER}` : 'Nenhuma economia marcada ainda. Ela aparece quando você marca duplicatas ou arquivos para revisar.'}${more_ ? ` Há até <b>${vol(more_)}</b> a mais em cópias sem decisão, na aba Duplicatas.` : ''}${me.free ? ` O que já foi apagado conta o que você excluiu por aqui e o que saiu direto da pasta, visto a cada leitura.${me.D.some(d => d[2] === undefined) ? ' O que foi excluído antes de esta conta existir fica de fora.' : ''}` : ''}</p>`;
     const by_ = new Map(); for (const m of M) if (m[3] && w.titles.has(m[3])) (by_.get(m[3]) || by_.set(m[3], []).get(m[3])).push(m);
     const L = [...by_], n = more.todo || 40;
     $('plan').innerHTML = w.n ? `<div class="wd"><h3>${head}</h3><p>Nada mudou na pasta ainda, e nenhum vídeo será apagado.</p>${t > 1 ? says(w) : ''}<button data-tsv>Baixar lista de mudanças</button></div><h2>Título por título</h2>${L.slice(0, n).map(([i, X]) => { const y = describe(X), { out } = space(X); return `<details class="wt"><summary><b>${E(cur(i).n)}</b><span>${y.n.toLocaleString('pt-BR')} ${y.n === 1 ? 'arquivo' : 'arquivos'}${out ? `, economiza ${vol(out)}` : ''}</span></summary>${says(y)}<button data-ti="${i.ix}">Abrir e ajustar</button></details>`; }).join('')}${L.length > n ? `<button class="more" data-moret>Mostrar mais ${Math.min(60, L.length - n)}</button>` : ''}` : '<p class="sub">Nada no plano ainda. Abra um título e clique em Aplicar, ou use "Aplicar sugestões simples" na aba Organizar.</p>';
   }, ms);
 }
-$('todo').onclick = e => { if ('todo' in e.target.dataset) { tab('fim'); $('work').scrollIntoView({ block: 'nearest' }); } };
+$('todo').onclick = e => { if ('todo' in e.target.dataset) visit('fim'); };
 $('plan').onclick = e => { const d = e.target.dataset; if ('moret' in d) { more.todo = (more.todo || 40) + 60; todo(0); } else if ('tsv' in d) $('tsv').onclick(); };
 
 /* ---------- página de um título ---------- */
@@ -856,9 +876,9 @@ const solo = on => {
   document.body.classList.toggle('solo', on); $('tit').hidden = !on; if (on) for (const s of VIEWS) $(s).hidden = true;
 };
 page.setup({
-  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
+  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
   opt: O, taken: i => taken([i]), F: () => me.F, R: () => me.R, extra: () => cat.extra || [], kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
-  gauge: L => gauge(space(L)), out: L => space(L).out, later: LATER, vol, spare,
+  gauge: (L, i) => gauge(space(L), i && me.G[i.id]), weight: P => { const S = new Set(P); return I.reduce((a, i) => a + i.files.reduce((t, e) => t + (S.has(from(i, e)) ? e[1] : 0), 0), 0); }, out: L => space(L).out, later: LATER, vol, spare,
   onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
 });
 // Faz na pasta o que está no plano de um título.
@@ -920,7 +940,7 @@ async function cutAll(i, jobs, orig, done) {
   if (ok.length) {
     cat.held ||= [];
     for (const [j, P] of ok) {
-      const e = j.e, cut = i.loose ? p => p : p => p.slice(i.id.length + 1); P.forEach((p, k) => { const E_ = [cut(j.outs[k]), p.mb, e[2], e[3], Math.round(p.seconds / 60), '']; if (i.loose) { const r = base(j.outs[k]); cat.items.push({ ...i, id: j.outs[k], r, n: cleanName(r), loose: 1, files: [[r, ...E_.slice(1)]] }); } else i.files.push(E_); });
+      const e = j.e, cut = i.loose ? p => p : p => p.slice(i.id.length + 1); P.forEach((p, k) => { const E_ = [cut(j.outs[k]), p.mb, e[2], e[3], Math.round(p.seconds / 60), '', Math.floor(Date.now() / 1000)]; if (i.loose) { const r = base(j.outs[k]); cat.items.push({ ...i, id: j.outs[k], r, n: cleanName(r), loose: 1, files: [[r, ...E_.slice(1)]] }); } else i.files.push(E_); });
       if (went.has(j.src)) { i.files = i.files.filter(x => x !== e); cat.held.push([went.get(j.src), ...e.slice(1)]); delete me.R[j.src]; delete me.F[j.src]; } else if (orig === 'rev') me.F[j.src] = 'rev';
       LIVE.delete(j.src);
     }

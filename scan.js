@@ -53,7 +53,7 @@ export async function listFiles(source, on, stop) {
     return { root, files: out, empty, lost: lost.map(x => x[1]) };
   }
   const L = [...source.files], root = (L[0]?.webkitRelativePath || '').split('/')[0];
-  for (const f of L) { const p = f.webkitRelativePath.split('/').slice(1); if (!p.some(x => SKIP.test(x) || x.startsWith('._'))) out.push({ p: p.join('/'), size: f.size, get: async () => f }); }
+  for (const f of L) { const p = f.webkitRelativePath.split('/').slice(1); if (!p.some(x => SKIP.test(x) || x.startsWith('._'))) out.push({ p: p.join('/'), size: f.size, at: f.lastModified, get: async () => f }); }
   return { root, files: out, empty, lost: [] };
 }
 
@@ -105,15 +105,18 @@ export async function buildCatalog(source, old, on, stop, known = []) {
   for (const f of videos) f.v = true;
   const ask = videos.filter(f => f.size === undefined); let n = 0;
   await pool(ask, 16, async f => {
-    try { f.size = (await f.get()).size; } catch { f.size = 0; f.bad = true; }
+    try { const x = await f.get(); f.size = x.size; f.at = x.lastModified; } catch { f.size = 0; f.bad = true; }
     if (++n % 50 === 0) on({ t: 'Vendo tamanhos', n, of: ask.length });
   }, stop);
 
+  // Data do arquivo, em segundos: em um download é o dia em que ele chegou, e mover ou renomear não muda. Fora do razoável não conta.
+  // Se o mesmo arquivo foi regravado depois, por exemplo para tirar a mensagem do início, vale a data que já se conhecia.
+  const stamp = (e, ms, was) => { const d = ms > 9466848e5 && ms < Date.now() + 1728e5 ? Math.floor(ms / 1000) : 0, t = d && was ? Math.min(d, was) : d || was; if (t) e[6] = t; };
   const cats = {}, extra = [], held = [], map = new Map(), prev = new Map((old?.items || []).map(i => [i.id, i])), was = new Map((old?.held || []).map(h => [h[0], h]));
   for (const f of files) {
     const full = nfc(pre + f.p), w = where(full, known);
     // o que já foi separado pelo site não volta para a análise
-    if (/^(duplicatas|para revisar)\//i.test(f.p)) { const p = nfc(f.p), mb = Math.round(f.size / 1e6), o = was.get(p); f.full = p; if (f.v) held.push(o && o[1] === mb ? o : [p, mb, 0, 0, 0]); continue; }
+    if (/^(duplicatas|para revisar)\//i.test(f.p)) { const p = nfc(f.p), mb = Math.round(f.size / 1e6), o = was.get(p); f.full = p; if (f.v) { const h = o && o[1] === mb ? o : [p, mb, 0, 0, 0]; stamp(h, f.at, h[6]); held.push(h); } continue; }
     if (!f.v) extra.push(full);
     if (w.c && full.includes('/')) cats[w.c] ??= full.split('/')[0];
     if (!f.v) continue;
@@ -131,7 +134,7 @@ export async function buildCatalog(source, old, on, stop, known = []) {
     for (const v of i.files) {
       v.f.full = i.loose ? i.id : i.id + '/' + v.rel;
       const s = seen.get(v.rel), mb = v.f.bad && s ? s[1] : Math.round(v.f.size / 1e6), e = [v.rel, mb, 0, 0, 0];
-      const kept = s && s[1] === mb && s[2]; if (kept) e.splice(2, 3, ...s.slice(2)); else v.f.cmp = true;
+      const kept = s && s[1] === mb && s[2]; if (kept) e.splice(2, 3, ...s.slice(2)); else v.f.cmp = true; stamp(e, v.f.at, s && s[1] === mb ? s[6] : 0);
       // a mensagem do início pode ter saído direto no servidor, sem mudar o tamanho: quem tinha é conferido de novo, e em um título só, todos
       if (!v.f.old && (!kept || e[5] || part?.all && LABEL.test(v.rel))) work.push([v.f, e]);
       it.files.push(e); v.f.e = e; v.f.it = it;
@@ -140,7 +143,11 @@ export async function buildCatalog(source, old, on, stop, known = []) {
   }
   // cmp marca quem precisa ser comparado de novo com os outros: o que é novo e, no pedaço relido, o que fazia parte de um grupo de iguais
   const row = new Map(videos.map(f => [f.full, f])), still = p => row.has(p) && !row.get(p).cmp;
-  if (part) for (const p of (old.same || []).flat()) { const f = row.get(p); if (f && !f.old) f.cmp = true; }
+  if (part) {
+    for (const p of (old.same || []).flat()) { const f = row.get(p); if (f && !f.old) f.cmp = true; }
+    // um vídeo pode ter tomado o lugar de outro com os mesmos MB
+    const went = new Set(old.items.flatMap(i => i.files.filter(e => !row.has(from(i, e))).map(e => e[1]))); for (const f of videos) if (f.e && !f.old && went.has(f.e[1])) f.cmp = true;
+  }
   const cat = { v: 1, root, at: part ? old.at : new Date().toISOString(), cats, items: sort(items), extra, held, empty: empty.map(p => nfc(pre + p)).concat(part ? (old.empty || []).filter(d => !part.has(d + '/')) : []), same: part ? (old.same || []).map(g => g.filter(still)).filter(g => g.length > 1) : old?.same || [], gaps: (old?.gaps || []).filter(g => old.root === root || map.has(g.i)), hid: [], lost: lost.map(d => nfc(pre + d.slice(0, -1))), bad: videos.filter(f => f.bad).length };
   recount(cat);
   // o que o Chrome esconde continua na lista até aparecer com um nome que ele mostra

@@ -1,5 +1,5 @@
 // Calcula para onde cada arquivo vai e monta a árvore de pastas.
-import { VIDEO, cleanName, episodeOf, epTitle, legal, safe, seasonOfFolder } from './names.js';
+import { VIDEO, cleanName, episodeOf, epTitle, legal, safe, seasonDir, seasonOfFolder } from './names.js';
 import { CODEC } from './media.js';
 import { facts, fill, has, split } from './pattern.js';
 
@@ -45,7 +45,7 @@ function place(i, e, r = {}) {
 }
 // Nome da pasta de cada temporada. Só junta os arquivos dela quando o modelo pede qualidade, formato, ano ou origem.
 function seasons(i, p, opt, R, ov) {
-  const plain = s => `${opt.season} ${two(s)}`;
+  const plain = s => seasonDir(opt.season, s);
   if (i.c === 'F' || !/\{(?!temporada)/.test(opt.tpl.T)) return (sub, s) => fill(opt.tpl.T, { temporada: plain(s) });
   const G = new Map(), memo = new Map();
   for (const e of staying(i, p, ov)) { const w = place(i, e, R[from(i, e)]), k = w.sub + '|' + w.s; (G.get(k) || G.set(k, []).get(k)).push(e); }

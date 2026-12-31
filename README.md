@@ -12,7 +12,7 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Sugere nome e pasta de destino. Você decide: aplicar, manter ou revisar.
 - Abre cada título em uma página só dele: temporadas como subpastas em que se entra com um clique, episódios que faltam no lugar, e ajuste de temporada, número, nome e pasta de cada arquivo, um a um ou vários de uma vez. O botão **Organizar esta pasta agora** aplica só aquele título.
 - Explica em frases o que será feito, com antes e depois: em cada título, no total do plano e na tela de confirmação.
-- Tem um padrão de nomes editável: nome, ano, qualidade, formato e origem, por categoria, com exemplos dos próprios títulos.
+- Tem um padrão de nomes editável: nome, ano, qualidade, formato e origem, por categoria, com exemplos dos próprios títulos. As pastas de temporada podem ser `1 Temporada`, `Temporada 01` ou `Season 01`.
 - Troca nomes de episódio em inglês pelo título em português, buscado no TheTVDB e na Wikipédia, com a tradução do navegador como último recurso.
 - Divide vídeos MKV que têm mais de um episódio, sem converter: acha a troca de episódio pelas telas pretas, mostra antes e depois, e mantém dublagens e legendas. O original só sai do lugar depois que as partes são conferidas.
 - Mostra a árvore de pastas como está e como vai ficar. Dá para arrastar títulos, criar pastas e baixar a lista de mudanças.
@@ -24,7 +24,8 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Acha os arquivos que o Chrome esconde dos sites (nomes com `? : " * |` ou espaço no fim) e prepara o comando que corrige esses nomes no servidor.
 - Tira a mensagem que aparece no início do vídeo no VLC, um texto que quem distribuiu gravou dentro do arquivo: de um título pelo navegador, ou de tudo com um comando no servidor.
 - Relê só a pasta aberta, de um título ou de uma categoria, sem passar pelas outras.
-- Marca quanto a biblioteca ocupa hoje, quanto vai ocupar e quanto as mudanças economizam, no total e em cada título.
+- Marca quanto a biblioteca ocupa hoje, quanto vai ocupar, quanto as mudanças economizam e quanto já foi apagado, no total e em cada título. O que você apaga direto na pasta entra na conta na próxima leitura.
+- Mostra quando cada vídeo foi adicionado, pela data do arquivo, e ordena pelos mais novos.
 - Busca capas e listas oficiais de episódios pelo título.
 
 ## Como usar

@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=18","./media.js":"./media.js?v=18","./scan.js":"./scan.js?v=18","./online.js":"./online.js?v=18","./gaps.js":"./gaps.js?v=18","./tree.js":"./tree.js?v=18","./clean.js":"./clean.js?v=18","./disk.js":"./disk.js?v=18","./player.js":"./player.js?v=18","./title.js":"./title.js?v=18","./plan.js":"./plan.js?v=18","./pattern.js":"./pattern.js?v=18","./standard.js":"./standard.js?v=18","./dub.js":"./dub.js?v=18","./split.js":"./split.js?v=18","./cut.js":"./cut.js?v=18","./catalog.js":"./catalog.js?v=18","./hidden.js":"./hidden.js?v=18","./intro.js":"./intro.js?v=18","./notice.js":"./notice.js?v=18","./server.js":"./server.js?v=18","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=19","./media.js":"./media.js?v=19","./scan.js":"./scan.js?v=19","./online.js":"./online.js?v=19","./gaps.js":"./gaps.js?v=19","./tree.js":"./tree.js?v=19","./clean.js":"./clean.js?v=19","./disk.js":"./disk.js?v=19","./player.js":"./player.js?v=19","./title.js":"./title.js?v=19","./plan.js":"./plan.js?v=19","./pattern.js":"./pattern.js?v=19","./standard.js":"./standard.js?v=19","./dub.js":"./dub.js?v=19","./split.js":"./split.js?v=19","./cut.js":"./cut.js?v=19","./catalog.js":"./catalog.js?v=19","./hidden.js":"./hidden.js?v=19","./intro.js":"./intro.js?v=19","./notice.js":"./notice.js?v=19","./server.js":"./server.js?v=19","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -30,7 +30,7 @@
   <div class="todo" id="todo" role="status" hidden></div>
   <div class="fold" id="fold" hidden>
     <button id="again">Reler a pasta</button>
-    <button class="pick">Escolher outra pasta</button>
+    <button class="pick">Trocar de pasta</button>
     <button id="savec">Salvar catálogo</button>
     <button class="openc">Abrir catálogo</button>
   </div>
@@ -67,7 +67,7 @@
 <section id="org" class="gls">
   <div id="room" hidden></div>
   <div class="bar"><input type="search" id="q" placeholder="Buscar título" aria-label="Buscar título"><select id="fc" aria-label="Pasta atual"></select><select id="ff" aria-label="Situação"></select>
-  <select id="fs" aria-label="Decisão"><option value="">Qualquer decisão</option><option value="p">Sem decisão</option><option value="ok">Aplicar</option><option value="skip">Manter</option><option value="rev">Para revisar</option></select><select id="ford" aria-label="Ordem" hidden><option value="n">Por nome</option><option value="t">Maiores primeiro</option><option value="p">Mais pendências primeiro</option></select></div>
+  <select id="fs" aria-label="Decisão"><option value="">Qualquer decisão</option><option value="p">Sem decisão</option><option value="ok">Aplicar</option><option value="skip">Manter</option><option value="rev">Para revisar</option></select><select id="ford" aria-label="Ordem" hidden><option value="n">Por nome</option><option value="t">Maiores primeiro</option><option value="p">Mais pendências primeiro</option><option value="d">Adicionados por último</option></select></div>
   <div class="act"><p id="cnt"></p><button id="view" aria-pressed="false">Ver em grade</button><button id="undo" disabled>Desfazer</button><button id="bulk" class="pri">Aplicar sugestões</button></div>
   <div id="list"></div><button class="more" id="more">Mostrar mais</button>
 </section>
@@ -81,7 +81,7 @@
   <div class="seg" role="group" aria-label="Qual visão das pastas"><button data-side="0" aria-pressed="false">Como está</button><button data-side="1" aria-pressed="true">Como vai ficar</button></div>
   <p class="sub" id="psub"></p>
   <div class="opts" id="opts">
-    <label>Pasta de temporada <select id="os"><option value="Temporada">Temporada 01</option><option value="Season">Season 01</option></select></label>
+    <label>Pasta de temporada <select id="os"><option value="1">1 Temporada</option><option value="Temporada">Temporada 01</option><option value="Season">Season 01</option></select></label>
     <label class="ck"><input type="checkbox" id="or"> Padronizar nomes dos arquivos</label>
     <label class="ck"><input type="checkbox" id="oa"> Mostrar também as sugestões sem decisão</label>
   </div>
@@ -189,6 +189,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=18"></script>
+<script type="module" src="app.js?v=19"></script>
 </body>
 </html>

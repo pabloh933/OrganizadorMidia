@@ -1,5 +1,5 @@
 // Página de um título só: a pasta dele, com temporadas, episódios, cópias e sobras.
-import { episodeOf, epTitle, safe, seasonOfFolder } from './names.js';
+import { episodeOf, epTitle, safe, seasonDir, seasonOfFolder } from './names.js';
 import { doubles } from './cut.js';
 import { canTranslate, english, find, translate } from './dub.js';
 import { study } from './gaps.js';
@@ -18,7 +18,7 @@ export const now = () => id;
 const it = () => c.by().get(id);
 // dir é a subpasta aberta; null é a pasta do título
 const tag = () => '#' + encodeURIComponent(id + (dir === null ? '' : '::' + dir));
-const seasonNo = d => { const m = d.match(/(?:^|\/)(?:Temporada|Season) (\d+)$/i); return m ? +m[1] : seasonOfFolder(d + '/x'); };
+const seasonNo = d => { const m = d.match(/(?:^|\/)(?:(?:Temporada|Season) (\d+)|(\d+) Temporada)$/i); return m ? +(m[1] ?? m[2]) : seasonOfFolder(d + '/x'); };
 export function open(i, prev, d = null) {
   if (!i) return;
   dirty.clear();
@@ -68,26 +68,26 @@ export function draw() {
   // o que falta, já contando os ajustes feitos aqui
   const st = side && i.c !== 'F' ? study({ ...i, files: V.filter(m => !away(m[1])).map(m => [cut(m[1], h), ...m[2].slice(1)]) }) : i.st;
   const lack = new Map(st.miss), num = seasonNo;
-  const vids = d => cards.get(d).filter(m => m[2][2] >= 0), size = d => vids(d).reduce((a, m) => a + m[2][1], 0), many = n => `${n} ${n === 1 ? 'vídeo' : 'vídeos'}`, apart = d => [REVIEW, DUPS].includes(d);
-  const K = [...cards.keys()].sort((a, b) => (apart(a) - apart(b)) || (sort === 't' && size(b) - size(a)) || a.localeCompare(b, 'pt', { numeric: true }));
+  const vids = d => cards.get(d).filter(m => m[2][2] >= 0), size = d => vids(d).reduce((a, m) => a + m[2][1], 0), last = d => Math.max(0, ...vids(d).map(m => m[2][6] || 0)), many = n => `${n} ${n === 1 ? 'vídeo' : 'vídeos'}`, apart = d => [REVIEW, DUPS].includes(d);
+  const K = [...cards.keys()].sort((a, b) => (apart(a) - apart(b)) || (sort === 't' && size(b) - size(a)) || (sort === 'd' && last(b) - last(a)) || a.localeCompare(b, 'pt', { numeric: true }));
   dirs = K; shown = cards;
   // a subpasta aberta pode ter outro nome na outra visão, ou ter ficado vazia
   if (dir !== null && !cards.has(dir)) { const n = num(dir); dir = (n && K.find(d => num(d) === n)) || null; history.replaceState(history.state, '', tag()); }
   const holes = d => i.c !== 'F' && !apart(d) && num(d) && lack.get(num(d)) || [];
   // uma pasta com os arquivos dentro
-  const box = d => { const L = [...cards.get(d)], W = vids(d), miss = holes(d), key = side ? m => m[1] : m => m[0]; L.sort(sort === 't' ? (a, b) => b[2][1] - a[2][1] : (a, b) => key(a).localeCompare(key(b), 'pt', { numeric: true })); return `<div class="fo" data-card="${E(d)}"><p class="fh">${W.length ? `<input type="checkbox" data-allin aria-label="Selecionar a pasta" ${W.every(m => pick.has(m[0])) ? 'checked' : ''}>` : ''}<b>${E(d || 'Direto na pasta do título')}</b><span>${many(W.length)}, ${gb(size(d))}</span></p>${L.map(m => file(i, m, h)).join('')}${miss.length ? `<p class="gx">Falta: ${miss.slice(0, 40).map(n => `<i>E${n}</i>`).join(' ')}${miss.length > 40 ? ` e mais ${miss.length - 40}` : ''}</p>` : ''}${L.length ? '' : '<p class="gx">Vazia. Arraste episódios para cá.</p>'}</div>`; };
+  const box = d => { const L = [...cards.get(d)], W = vids(d), miss = holes(d), key = side ? m => m[1] : m => m[0]; L.sort((a, b) => (sort === 't' && b[2][1] - a[2][1]) || (sort === 'd' && (b[2][6] || 0) - (a[2][6] || 0)) || key(a).localeCompare(key(b), 'pt', { numeric: true })); return `<div class="fo" data-card="${E(d)}"><p class="fh">${W.length ? `<input type="checkbox" data-allin aria-label="Selecionar a pasta" ${W.every(m => pick.has(m[0])) ? 'checked' : ''}>` : ''}<b>${E(d || 'Direto na pasta do título')}</b><span>${many(W.length)}, ${gb(size(d))}</span></p>${L.map(m => file(i, m, h)).join('')}${miss.length ? `<p class="gx">Falta: ${miss.slice(0, 40).map(n => `<i>E${n}</i>`).join(' ')}${miss.length > 40 ? ` e mais ${miss.length - 40}` : ''}</p>` : ''}${L.length ? '' : '<p class="gx">Vazia. Arraste episódios para cá.</p>'}</div>`; };
   // uma subpasta fechada: clicar entra nela
   const tile = d => { const W = vids(d), miss = holes(d).length, on = W.filter(m => pick.has(m[0])).length; return `<div class="fd${apart(d) ? ' away' : ''}${on ? ' on' : ''}" data-card="${E(d)}">${W.length ? `<input type="checkbox" data-allin aria-label="Selecionar ${E(d)}" ${on === W.length ? 'checked' : ''}>` : ''}<button data-sub="${E(d)}">${FOLD}<b>${E(d)}</b><small>${W.length ? `${many(W.length)}, ${gb(size(d))}` : 'Vazia'}</small>${miss ? `<em>${miss === 1 ? 'Falta 1 episódio' : `Faltam ${miss} episódios`}</em>` : ''}</button></div>`; };
-  const ghost = n => `<div class="fd no"${side ? ` data-card="${E(c.opt().season)} ${String(n).padStart(2, '0')}"` : ''}><div>${FOLD}<b>${E(c.opt().season)} ${String(n).padStart(2, '0')}</b><small>Não está na pasta</small></div></div>`;
-  const S = K.filter(d => d), lostT = sort === 't' ? [] : st.lost.slice(0, 12), grid = [...S.map(d => [apart(d) ? 1e6 : num(d) || 0, d, tile(d)]), ...lostT.map(n => [n, '', ghost(n)])];
+  const ghost = n => `<div class="fd no"${side ? ` data-card="${seasonDir(c.opt().season, n)}"` : ''}><div>${FOLD}<b>${seasonDir(c.opt().season, n)}</b><small>Não está na pasta</small></div></div>`;
+  const S = K.filter(d => d), lostT = sort === 'n' ? st.lost.slice(0, 12) : [], grid = [...S.map(d => [apart(d) ? 1e6 : num(d) || 0, d, tile(d)]), ...lostT.map(n => [n, '', ghost(n)])];
   if (lostT.length && !S.some(d => d.includes('/'))) grid.sort((a, b) => a[0] - b[0]);
   const at2 = S.indexOf(dir);
   if (pen && !M.some(m => m[0] === pen)) pen = '';
   const half = [...dirty].map(([k, v]) => [k, $(k)?.isConnected ? v : null]).filter(x => x[1] != null && $('u1').contains($(x[0])));
   const old = document.activeElement, act = old?.id, spot = [old?.value, old?.selectionStart, old?.selectionEnd], A = $('u1'), typed = ['bs', 'be', 'bd'].map(k => [k, $(k)?.value]);
   const bar = (n, of, what) => `<div class="ub"><button data-u="back">← ${dir === null ? E(c.above() || 'Voltar') : E(p.n)}</button><span>${n + 1} de ${of}</span><button data-u="prev" ${n < 1 ? 'disabled' : ''}>${what} anterior</button><button data-u="next" ${n >= of - 1 ? 'disabled' : ''}>Próxim${what === 'Título' ? 'o título' : 'a pasta'}</button><button id="undo5" data-u="undo" ${c.canUndo() ? '' : 'disabled'}>Desfazer</button>${c.reread ? '<button data-u="again">Reler só esta pasta</button>' : ''}</div>`;
-  const view = `<div class="seg" role="group" aria-label="Visão da pasta"><button data-side1="0" aria-pressed="${!side}">Como está</button><button data-side1="1" aria-pressed="${!!side}">Como vai ficar</button></div><label>Ordem <select id="us"><option value="n">por nome</option><option value="t"${sort === 't' ? ' selected' : ''}>maiores primeiro</option></select></label>`;
-  const bulk = `<div class="us" ${pick.size ? '' : 'hidden'}><b>${pick.size} ${pick.size === 1 ? 'selecionado' : 'selecionados'}</b>${i.c === 'F' ? '' : `<label>Temporada <input type="number" id="bs" min="0" max="999"></label><button data-b="s">Mudar</button><label>Numerar a partir de <input type="number" id="be" min="0" max="9999" value="1"></label><button data-b="e">Numerar</button>`}<label>Pasta <input id="bd" placeholder="Ex.: Extras"></label><button data-b="d">Colocar</button><button data-b="dup">Marcar como duplicata</button><button data-b="rev">Para revisar</button><button data-b="orig">Voltar ao automático</button><button class="kil" data-b="del">Excluir</button></div>`;
+  const view = `<div class="seg" role="group" aria-label="Visão da pasta"><button data-side1="0" aria-pressed="${!side}">Como está</button><button data-side1="1" aria-pressed="${!!side}">Como vai ficar</button></div><label>Ordem <select id="us"><option value="n">por nome</option><option value="t"${sort === 't' ? ' selected' : ''}>maiores primeiro</option><option value="d"${sort === 'd' ? ' selected' : ''}>mais novos primeiro</option></select></label>`;
+  const bulk = `<div class="us" ${pick.size ? '' : 'hidden'}><b>${pick.size} ${pick.size === 1 ? 'selecionado' : 'selecionados'}${pick.size ? `, ${c.vol(c.weight(pick))}` : ''}</b>${i.c === 'F' ? '' : `<label>Temporada <input type="number" id="bs" min="0" max="999"></label><button data-b="s">Mudar</button><label>Numerar a partir de <input type="number" id="be" min="0" max="9999" value="1"></label><button data-b="e">Numerar</button>`}<label>Pasta <input id="bd" placeholder="Ex.: Extras"></label><button data-b="d">Colocar</button><button data-b="dup">Marcar como duplicata</button><button data-b="rev">Para revisar</button><button data-b="orig">Voltar ao automático</button><button class="kil" data-b="del">Excluir</button></div>`;
   const all_ = `<button data-u="all">${pick.size ? 'Limpar seleção' : 'Selecionar tudo'}</button>`;
   const src_ = dir === null ? null : new Set(cards.get(dir).map(m => m[0])), foreign = english(i, c.R()).filter(x => !src_ || src_.has(x.src)).length;
   const many_ = doubles(i, c.R(), c.me.N).filter(x => !src_ || src_.has(x.src)).map(x => x.src), cut_ = many_.length ? `<button data-u="cut">Dividir episódios <small>${many_.length}</small></button>` : '';
@@ -97,7 +97,7 @@ export function draw() {
   // o que será feito, em frases, e a lista completa se pedirem
   const told = (L, whole) => {
     const w = describe(L, whole), X = full ? L.filter(m => m[0] !== m[1]) : [], out = c.out(L), spare = whole ? c.spare(same) : 0;
-    const room = whole || out ? `${c.gauge(L)}${out || spare ? `<p>${out ? c.later + ' ' : ''}${spare ? `Dá para economizar até ${c.vol(spare)}${out ? ' a mais' : ''} nas duplicatas sem decisão, no fim desta página.` : ''}</p>` : ''}` : '';
+    const room = whole || out ? `${c.gauge(L, whole && i)}${out || spare ? `<p>${out ? c.later + ' ' : ''}${spare ? `Dá para economizar até ${c.vol(spare)}${out ? ' a mais' : ''} nas duplicatas sem decisão, no fim desta página.` : ''}</p>` : ''}` : '';
     return `<div class="wd"><h3>${whole ? 'O que será feito' : 'O que será feito nesta pasta'}</h3>${room}${w.n ? `<p>${p.s === 'ok' ? 'Está no plano, e a pasta ainda não mudou.' : p.s === 'rev' ? 'Você marcou "Para revisar".' : 'É a sugestão do site. Nada muda até você mandar.'}</p>${c.says(w)}<p>Nenhum vídeo é apagado.${whole && w.old ? ' A pasta antiga só sai se ficar vazia.' : ''}</p>${whole && i.hid?.length ? `<p class="mis">${i.hid.length === 1 ? '1 vídeo tem um nome que o Chrome não mostra e ficaria' : `${i.hid.length} vídeos têm nomes que o Chrome não mostra e ficariam`} na pasta antiga. <button class="lk" data-hid>Ver como corrigir</button></p>` : ''}<button data-u="full" aria-expanded="${full}">${full ? 'Fechar a lista' : `Ver ${w.n === 1 ? 'o arquivo' : `os ${w.n.toLocaleString('pt-BR')} arquivos`}`}</button>${full ? `<div class="wl">${X.slice(0, 400).map(m => `<div>${E(m[0])}<b>${E(m[1])}</b></div>`).join('')}${X.length > 400 ? `<div>e mais ${X.length - 400}</div>` : ''}</div>` : ''}` : `<p>${p.s === 'skip' && !p.k ? 'Nada. Você marcou "Manter", então a pasta fica como está.' : 'Nada. Já está organizado.'}</p>`}</div>`;
   };
   if (dir !== null) {
@@ -151,9 +151,9 @@ $('u1').addEventListener('click', e => {
     const S = dirs.filter(x => x), n = S.indexOf(dir);
     if (d.u === 'up' || d.u === 'back' && dir !== null) rise(); else if (dir !== null && (d.u === 'prev' || d.u === 'next')) beside(S[n + (d.u === 'prev' ? -1 : 1)]);
     else if (d.u === 'back') { if (history.state?.in) history.back(); else leave(); } else if (d.u === 'prev') open(L[at - 1], 'swap'); else if (d.u === 'next') open(L[at + 1], 'swap');
-    else if (d.u === 'pad') c.tab('pad'); else if (d.u === 'dub') dub(); else if (d.u === 'cut') { const only = dir === null ? null : doubles(i, c.R(), c.me.N).map(x => x.src).filter(p => inside(dir).includes(p)); c.cut(i, only); } else if (d.u === 'again') c.reread(i); else if (d.u === 'intro') c.intro(i, dir === null ? null : new Set((shown.get(dir) || []).map(m => m[0]))); else if (d.u === 'undo') c.undo(); else if (d.u === 'full') { full = !full; draw(); } else if (d.u === 'apply') c.apply(i, plan(i));
+    else if (d.u === 'pad') c.visit('pad'); else if (d.u === 'dub') dub(); else if (d.u === 'cut') { const only = dir === null ? null : doubles(i, c.R(), c.me.N).map(x => x.src).filter(p => inside(dir).includes(p)); c.cut(i, only); } else if (d.u === 'again') c.reread(i); else if (d.u === 'intro') c.intro(i, dir === null ? null : new Set((shown.get(dir) || []).map(m => m[0]))); else if (d.u === 'undo') c.undo(); else if (d.u === 'full') { full = !full; draw(); } else if (d.u === 'apply') c.apply(i, plan(i));
     else if (d.u === 'all') { pick = pick.size ? new Set() : new Set(dir === null ? order(i) : inside(dir)); draw(); }
-    else if (d.u === 'season') { const have = [...dirs, ...more].map(seasonNo); side = 1; more.add(`${c.opt().season} ${String(Math.max(0, ...have) + 1).padStart(2, '0')}`); draw(); c.tell('Temporada criada. Arraste os episódios para ela, ou marque os episódios e mude a temporada.'); }
+    else if (d.u === 'season') { const have = [...dirs, ...more].map(seasonNo); side = 1; more.add(seasonDir(c.opt().season, Math.max(0, ...have) + 1)); draw(); c.tell('Temporada criada. Arraste os episódios para ela, ou marque os episódios e mude a temporada.'); }
   } else if (d.sub) enter(d.sub);
   else if (d.side1) { side = +d.side1; draw(); }
   else if (d.s && t.closest('.ur')) c.decide([[i, { s: c.cur(i).s === d.s ? '' : d.s }]]);
@@ -215,7 +215,7 @@ $('bgo').onclick = () => work(async (say, live) => {
   const n = words.filter(x => x.pt && !was.has(x)); n.forEach(x => { x.on = true; }); const left = words.filter(x => !x.pt).length;
   say(err.length ? `${err.join(' e ')} não respondeu. Tente de novo.` : `${n.length ? `Achei ${n.length} ${n.length === 1 ? 'título oficial' : 'títulos oficiais'}.` : 'Não achei títulos oficiais para estes.'}${left ? ` Faltam ${left}.${tvdbHint()}` : ''} Confira antes de usar.`);
 });
-const tvdbHint = () => c.me.tv ? '' : ' Com o TheTVDB conectado, em "Capas e episódios: fontes", pode achar mais.';
+const tvdbHint = () => c.me.tv ? '' : ' Com o TheTVDB conectado, em Organizar, "Capas e episódios: fontes", pode achar mais.';
 $('bau').onclick = () => work(async (say, live) => {
   const L = words.filter(x => !x.pt);
   try { await translate(L, say); if (!live()) return; L.forEach(x => { x.on = true; }); say('Tradução feita pelo navegador, ao pé da letra. Não é o título oficial, então confira.'); }

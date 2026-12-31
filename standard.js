@@ -1,7 +1,7 @@
 // Aba Padrão: o que aparece em cada nome, com exemplo feito dos próprios títulos.
 import { BASE, NEED, WORDS, add, brackets, drop, guess, has } from './pattern.js';
 import { folderName } from './tree.js';
-import { seasonOfFolder } from './names.js';
+import { seasonDir, seasonOfFolder } from './names.js';
 
 const $ = i => document.getElementById(i), base = p => p.split('/').pop();
 const WORD = { nome: 'Nome', ano: 'Ano', temporada: 'Temporada', episodio: 'Número (S01E01)', titulo: 'Título do episódio', qualidade: 'Qualidade', formato: 'Formato', origem: 'Origem' };
@@ -66,8 +66,8 @@ ${mine && on ? `<button class="pri" data-plan ${todo.length ? '' : 'disabled'}>$
   const full = Object.entries(SETS).find(([, s]) => Object.keys(s[2]).every(k => s[2][k] === tpl()[k]))?.[0], extra = /\{(?!temporada)/.test(tpl().T);
   $('pdl').innerHTML = `<div class="sets">${SETS.map(([a, b], n) => `<button data-set="${n}" aria-pressed="${String(n) === full}"><b>${a}</b><span>${b}</span></button>`).join('')}</div>
 <div class="opts"><label class="ck"><input type="checkbox" data-sw="dir" ${o.dir ? 'checked' : ''}> Renomear as pastas dos títulos</label><label class="ck"><input type="checkbox" data-sw="sea" ${o.sea ? 'checked' : ''}> Arrumar em pastas de temporada</label><label class="ck"><input type="checkbox" data-sw="ren" ${o.ren ? 'checked' : ''}> Renomear os arquivos</label></div>
-<div class="opts"><label>Formato <select data-op="fmt">${Object.entries(WORDS).map(([k, w]) => `<option value="${k}"${o.fmt === k ? ' selected' : ''}>${w.join(' e ')}</option>`).join('')}</select></label><label>4K <select data-op="k4"><option value="">2160p</option><option value="1"${o.k4 ? ' selected' : ''}>4K</option></select></label><label>Separar com <select data-op="br"><option value="">traço: Nome - 1080p</option><option value="1"${/\[\{/.test(Object.values(tpl()).join('')) ? ' selected' : ''}>colchetes: Nome [1080p]</option></select></label><label>Temporada <select data-op="season"><option value="Temporada">Temporada 01</option><option value="Season"${o.season === 'Season' ? ' selected' : ''}>Season 01 (Jellyfin)</option></select></label></div>
-<h2>Pastas</h2><div class="pds">${card('D', c.label('D'), '', 'dir')}${card('S', c.label('S'), '', 'dir')}${card('F', c.label('F'), '', 'dir')}${card('T', 'Temporadas', extra ? '<b>Atenção:</b> o Jellyfin pede só "Season 01". Com mais coisas no nome, ele pode não reconhecer a temporada.' : 'O Jellyfin pede só "Season 01" aqui.', 'sea')}</div>
+<div class="opts"><label>Formato <select data-op="fmt">${Object.entries(WORDS).map(([k, w]) => `<option value="${k}"${o.fmt === k ? ' selected' : ''}>${w.join(' e ')}</option>`).join('')}</select></label><label>4K <select data-op="k4"><option value="">2160p</option><option value="1"${o.k4 ? ' selected' : ''}>4K</option></select></label><label>Separar com <select data-op="br"><option value="">traço: Nome - 1080p</option><option value="1"${/\[\{/.test(Object.values(tpl()).join('')) ? ' selected' : ''}>colchetes: Nome [1080p]</option></select></label><label>Temporada <select data-op="season">${['1', 'Temporada', 'Season'].map(k => `<option value="${k}"${o.season === k ? ' selected' : ''}>${seasonDir(k, 1)}</option>`).join('')}</select></label></div>
+<h2>Pastas</h2><div class="pds">${card('D', c.label('D'), '', 'dir')}${card('S', c.label('S'), '', 'dir')}${card('F', c.label('F'), '', 'dir')}${card('T', 'Temporadas', extra ? '<b>Atenção:</b> com mais coisas no nome, o Jellyfin pode não reconhecer a temporada.' : 'O Jellyfin reconhece "1 Temporada", "Temporada 01" e "Season 01".', 'sea')}</div>
 <h2>Arquivos</h2><div class="pds">${card('E', 'Episódios', '', 'ren')}${card('M', 'Filmes', '', 'ren')}</div>${foreign()}`;
   for (const [k, v] of dirty) if ($(k)) $(k).value = v;
   if (act && $(act) && $('pdl').contains($(act))) { $(act).focus(); if (at != null) try { $(act).setSelectionRange(at, at); } catch { /* campo sem cursor */ } }
