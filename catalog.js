@@ -1,5 +1,5 @@
 // O catálogo: confere o que foi aberto e acompanha cada mudança na pasta sem precisar ler tudo de novo.
-import { catOf, cleanName, episodeOf } from './names.js';
+import { catOf, cleanName, episodeOf, plain } from './names.js';
 import { from, owner, REVIEW, DUPS } from './tree.js';
 
 export const away = p => p.startsWith(REVIEW + '/') || p.startsWith(DUPS + '/');
@@ -83,7 +83,7 @@ export function sane(c) {
   for (const i of c.items) {
     if (!i || !str(i.id) || !(i.c in ORDER) || !Array.isArray(i.files)) throw Error('formato');
     const files = file(i.files); if (!files.length || seen.has(i.id)) continue; seen.add(i.id);
-    const r = str(i.r) || i.id.split('/').pop(), o = { id: i.id, top: str(i.top), c: i.c, r, n: str(i.n) || cleanName(r), d: str(i.d) || i.c, loose: i.loose ? 1 : 0, j: num(i.j), x: num(i.x), files };
+    const r = str(i.r) || i.id.split('/').pop(), o = { id: i.id, top: str(i.top), c: i.c, r, n: plain(str(i.n)).trim() || cleanName(r), d: str(i.d) || i.c, loose: i.loose ? 1 : 0, j: num(i.j), x: num(i.x), files };
     for (const k of ['o', 'z']) if (str(i[k])) o[k] = i[k];
     for (const k of ['f0', 'm']) if (Array.isArray(i[k])) o[k] = strs(i[k]);
     if (i.tv === null) o.tv = null;

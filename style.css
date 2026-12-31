@@ -237,7 +237,7 @@ dialog .wd{padding:10px 14px;margin:8px 0;max-height:240px;overflow:auto}dialog 
 /* avisos que ficam na tela, arquivos escondidos */
 #warn{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0;max-width:none;border-radius:18px}#warn span{flex:1 1 280px}#warn button{border-radius:99px;min-height:40px}
 .hd{border:1px solid var(--ln);border-radius:18px;background:var(--in);padding:4px 16px;margin:0 0 14px}.hd summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px}.hd summary::before{content:"";flex:none;width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(-45deg)}.hd[open] summary::before{transform:rotate(45deg)}.hd summary small{font-weight:650;color:var(--F)}.hd ol{padding-left:22px;display:grid;gap:4px}.hd .act{margin:0}.hd [data-hclear]{border-radius:99px}
-.zone{display:grid;gap:4px;justify-items:center;text-align:center;border:2px dashed var(--ln);border-radius:16px;padding:26px 18px;margin:0 0 14px}.zone span{color:var(--mut);font-size:15px}.zone b span{color:inherit;font-size:inherit}.zone.over{border-color:var(--ac)}
+.zone{display:grid;gap:4px;justify-items:center;text-align:center;border:2px dashed var(--ln);border-radius:16px;padding:26px 18px;margin:0 0 14px}.zone span{color:var(--mut);font-size:15px}.zone b span{color:inherit;font-size:inherit}.zone i{font-style:normal}.zone.over{border-color:var(--ac)}
 #ver{white-space:nowrap}
 
 /* mensagem no início do vídeo */

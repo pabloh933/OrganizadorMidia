@@ -29,6 +29,9 @@ const cls = c => [5, 4].includes(c) ? c : c ? 3 : 0;
 const gb = m => m >= 1e6 ? (m / 1e6).toFixed(2).replace('.', ',') + ' TB' : (m / 1e3).toFixed(1).replace('.', ',') + ' GB';
 const mb = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' GB' : m + ' MB', vol = m => m < 1000 ? mb(m) : gb(m);
 
+// nome do programa de pastas do computador, para as instruções
+const WIN = /win/i.test(navigator.userAgentData?.platform || navigator.platform || ''), FM = WIN ? 'Explorador de Arquivos' : 'Finder';
+document.querySelectorAll('[data-fm]').forEach(e => { e.textContent = FM; });
 const DAY = new Intl.DateTimeFormat('pt-BR'), day = s => DAY.format(s * 1000);
 
 /* ---------- memória do navegador ---------- */
@@ -124,6 +127,7 @@ function use(c) {
   cat = c; I = c.items; by = new Map(I.map(i => [i.id, i])); two_ = lot = null; I.forEach((i, k) => { i.ix = k; delete i.hid; });
   for (const p of c.hid || []) { const i = owner(by, p); if (i) (i.hid ||= []).push(p); }
   pairs(); I.forEach(digest);
+  if (!Object.keys(me.G).length) for (const [, p, m] of me.D) { const i = m && owner(by, p); if (i) me.G[i.id] = (me.G[i.id] || 0) + m; }
   // o padrão das pastas de temporada passou a ser "1 Temporada"
   if (!me.v19) { me.v19 = 1; if (me.opt.season === 'Temporada') me.opt.season = '1'; news(); }
   // marcações de versões antigas do site, acertadas uma vez só
@@ -688,7 +692,7 @@ async function reach(mode) {
     }
     if (await handle.requestPermission({ mode }) !== 'granted') { tell(wr ? 'Sem a permissão do navegador, nada mudou na pasta.' : 'Sem a permissão do navegador, não dá para abrir o vídeo.'); return null; }
     // servidor desligado ou pasta desconectada: melhor dizer isso do que errar arquivo por arquivo
-    try { for await (const _ of handle.keys()) break; } catch { tell(`A pasta "${handle.name}" não respondeu. Confira no Finder se o servidor está conectado e tente de novo.`); return null; }
+    try { for await (const _ of handle.keys()) break; } catch { tell(`A pasta "${handle.name}" não respondeu. Confira no ${FM} se o servidor está conectado e tente de novo.`); return null; }
     return handle;
   } catch (e) { tell(e.name === 'AbortError' ? 'Nenhuma pasta escolhida.' : 'O navegador não liberou essa pasta. Nada mudou.'); return null; }
 }
@@ -778,9 +782,17 @@ async function compare(all, n) {
 
 /* ---------- abrir na pasta ---------- */
 $('fa').value = me.at;
-$('ff2').onsubmit = e => { e.preventDefault(); me.at = $('fa').value.trim().replace(/\/+$/, ''); keep(); $('fin').open = false; tell(me.at ? 'Endereço salvo.' : 'Endereço removido.'); };
+if (WIN) { $('fa').placeholder = 'Ex.: \\\\servidor\\midia ou Z:\\midia'; $('fih').textContent = 'Com o endereço preenchido, "Abrir na pasta" copia o caminho do arquivo. No Explorador de Arquivos, tecle Ctrl + L, cole e tecle Enter. Fica salvo só neste navegador.'; }
+$('ff2').onsubmit = e => { e.preventDefault(); me.at = $('fa').value.trim().replace(/[/\\]+$/, ''); keep(); $('fin').open = false; tell(me.at ? 'Endereço salvo.' : 'Endereço removido.'); };
 async function reveal(p) {
   const root = cat.root, in_ = catOf(root) && p.startsWith(root + '/') ? p.slice(root.length + 1) : p, d = in_.slice(0, in_.lastIndexOf('/')), at = me.at || '';
+  // no Windows nenhum site pode abrir o Explorador, então o caminho vai copiado
+  if (WIN) {
+    const own = /^smb:\/\//i.test(at) ? '\\\\' + at.slice(6) : at; $('fin').open ||= !own;
+    if (!own) { $('fin').scrollIntoView({ block: 'center' }); tell('Escreva o endereço da pasta como aparece no Explorador de Arquivos, e "Abrir na pasta" passa a copiar o caminho certo.'); return; }
+    const path = (own + (d ? '/' + d : '')).replace(/[/\\]+$/, '').replaceAll('/', '\\'); let ok = true; try { await navigator.clipboard.writeText(path); } catch { ok = false; }
+    tell(ok ? 'Caminho copiado. No Explorador de Arquivos, tecle Ctrl + L, cole e tecle Enter.' : `No Explorador de Arquivos, tecle Ctrl + L e digite ${path}`); return;
+  }
   const local = (/^(\/|[a-z]:|\\\\)/i.test(at) ? at : '/Volumes/' + (at.split('/').pop() || root)) + (d ? '/' + d : '');
   let copied = true; try { await navigator.clipboard.writeText(local); } catch { copied = false; }
   const how = copied ? 'o caminho já está copiado: no Finder, tecle Shift + Command + G e cole.' : `no Finder, tecle Shift + Command + G e digite ${local}`;

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { disk } from './servidor.mjs';
 import { erase, relocate } from '../disk.js';
 import { recount, remap, sane } from '../catalog.js';
-import { barred, cleanName, epTitle, legal, seasonDir, seasonOfFolder } from '../names.js';
+import { barred, cleanName, epTitle, legal, safe, seasonDir, seasonOfFolder } from '../names.js';
 import { moves, alike } from '../tree.js';
 import { buildCatalog } from '../scan.js';
 import { study } from '../gaps.js';
@@ -57,6 +57,10 @@ test('nomes que o Chrome recusa', () => {
   for (const n of ['a?.mkv', 'a: b', 'fim ', 'fim.', ' ini', '~a', '..x', 'x\u200by', 'con', 'NUL.mkv', 'desktop.ini', 'a.url']) assert(barred(n), n);
   for (const n of ['.oculto', 'fim .mkv', 'p..mkv', 'a~b.mkv', 'conto.mkv', 'com10.mkv', '100% ok!.mkv']) assert(!barred(n), n);
   assert.equal(legal('Filmes/Quem é? /A: B.mkv'), 'Filmes/Quem é/A B.mkv');
+});
+test('sinais que o Windows mostra trocados saem do nome novo', () => {
+  assert.equal(safe('Quem Vai\uf025 1080p'), 'Quem Vai 1080p'); assert.equal(cleanName('Longa O Rei\uf028'), 'Longa O Rei'); assert.equal(epTitle(' - Jer\uf022 O Verme \uf020Amigo\uf020 1080P.mkv'), 'Jer O Verme Amigo'); assert.equal(legal('Filmes/A\uf022 B/c\uf025.mkv'), 'Filmes/A B/c.mkv');
+  const c = sane({ v: 1, items: [{ id: 'Desenhos/Casa\uf028', c: 'D', n: 'Casa\uf028', files: [['Casa S01E01 - Quem\uf025 1080p.mkv', 500, 5, 1080, 22]] }] }); assert.equal(c.items[0].n, 'Casa'); assert.deepEqual(plan(c)[0], ['Desenhos/Casa\uf028/Casa S01E01 - Quem\uf025 1080p.mkv', 'Desenhos/Casa - 1080p - H265/Temporada 01/Casa - S01E01 - Quem.mkv']);
 });
 test('títulos de episódio sem pedaço de etiqueta', () => {
   assert.equal(epTitle(' [Bd 1080P][Dual Áudio].mkv'), ''); assert.equal(epTitle(' - Todos (Audio Tvrip).mkv'), 'Todos'); assert.equal(epTitle(' (2).mkv'), ''); assert.equal(epTitle(' - O Retorno (2).mkv'), 'O Retorno (2)'); assert.equal(epTitle(' - Fim (organizando).mkv'), 'Fim'); assert.equal(epTitle(' - Fim - AMZN.mkv'), 'Fim');

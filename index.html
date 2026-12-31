@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=19","./media.js":"./media.js?v=19","./scan.js":"./scan.js?v=19","./online.js":"./online.js?v=19","./gaps.js":"./gaps.js?v=19","./tree.js":"./tree.js?v=19","./clean.js":"./clean.js?v=19","./disk.js":"./disk.js?v=19","./player.js":"./player.js?v=19","./title.js":"./title.js?v=19","./plan.js":"./plan.js?v=19","./pattern.js":"./pattern.js?v=19","./standard.js":"./standard.js?v=19","./dub.js":"./dub.js?v=19","./split.js":"./split.js?v=19","./cut.js":"./cut.js?v=19","./catalog.js":"./catalog.js?v=19","./hidden.js":"./hidden.js?v=19","./intro.js":"./intro.js?v=19","./notice.js":"./notice.js?v=19","./server.js":"./server.js?v=19","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=20","./media.js":"./media.js?v=20","./scan.js":"./scan.js?v=20","./online.js":"./online.js?v=20","./gaps.js":"./gaps.js?v=20","./tree.js":"./tree.js?v=20","./clean.js":"./clean.js?v=20","./disk.js":"./disk.js?v=20","./player.js":"./player.js?v=20","./title.js":"./title.js?v=20","./plan.js":"./plan.js?v=20","./pattern.js":"./pattern.js?v=20","./standard.js":"./standard.js?v=20","./dub.js":"./dub.js?v=20","./split.js":"./split.js?v=20","./cut.js":"./cut.js?v=20","./catalog.js":"./catalog.js?v=20","./hidden.js":"./hidden.js?v=20","./intro.js":"./intro.js?v=20","./notice.js":"./notice.js?v=20","./server.js":"./server.js?v=20","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -62,7 +62,7 @@
   <p>Com o TheTVDB conectado: metadata provided by <a href="https://thetvdb.com" target="_blank" rel="noopener">TheTVDB</a>. Please consider adding missing information or subscribing.</p>
   <p><button type="button" id="net">Buscar capas e episódios de novo</button></p>
 </details>
-<details id="fin" class="gls"><summary>Abrir na pasta: endereço no Finder</summary><form id="ff2"><input id="fa" placeholder="Ex.: smb://servidor/midia" aria-label="Endereço da pasta na rede" autocomplete="off"><button class="pri">Salvar</button></form><p>Com o endereço preenchido, "Abrir na pasta" chama o Finder direto no lugar do arquivo. No Finder, ele aparece em Ir, Conectar ao Servidor. Fica salvo só neste navegador.</p></details>
+<details id="fin" class="gls"><summary>Abrir na pasta: endereço no <span data-fm>Finder</span></summary><form id="ff2"><input id="fa" placeholder="Ex.: smb://servidor/midia" aria-label="Endereço da pasta na rede" autocomplete="off"><button class="pri">Salvar</button></form><p id="fih">Com o endereço preenchido, "Abrir na pasta" chama o Finder direto no lugar do arquivo. No Finder, ele aparece em Ir, Conectar ao Servidor. Fica salvo só neste navegador.</p></details>
 <main>
 <section id="org" class="gls">
   <div id="room" hidden></div>
@@ -107,7 +107,7 @@
   <p><button id="undo3" disabled>Desfazer</button></p>
   <details id="hid" class="hd"><summary>Arquivos que o Chrome não mostra <small id="hdn"></small></summary>
     <p class="sub">Nomes com <b>? : " * |</b> ou com espaço no fim ficam invisíveis para qualquer site. Se falta um episódio que você sabe que tem, pode ser isso.</p>
-    <div id="hdz" class="zone"><b>Arraste a pasta "<span id="hdr"></span>" do Finder para cá</b><span>O site confere só os nomes e lista o que está escondido. Nada muda na pasta.</span></div>
+    <div id="hdz" class="zone"><b>Arraste a pasta "<span id="hdr"></span>" do <i data-fm>Finder</i> para cá</b><span>O site confere só os nomes e lista o que está escondido. Nada muda na pasta.</span></div>
     <div id="hdl"></div>
   </details>
   <details id="int" class="hd"><summary>Mensagem no início dos vídeos <small id="itn"></small></summary>
@@ -189,6 +189,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=19"></script>
+<script type="module" src="app.js?v=20"></script>
 </body>
 </html>

@@ -20,8 +20,13 @@ const HALF = /\s*\(organizando\)/gi, OPEN = /\s*[[({][^\])}]*$/, MADE = /\s+[-�
 
 const CUT = /[\s([{-]+(?:s\d{2}(?:e\d+)?|\d{4}-\d{4}|(?:480|720|1080|2160)|\d{3,4}p|4k|web-?dl|web-?rip|b[rd]-?rip|blu-?ray|hdr\w*|hdtv|x26[45]|h[ .]?26[45]|h256|hevc|avc|mpeg4|dual|dublado|legendado|nacional|fullscreen|imax|repack|remux|finalizado|codificar|vers[aã]o estendida|www|\[?torrent\w*|dvd-?rip|tvrip)(?![a-zà-ú])/i;
 
+// Pelo Windows, os sinais que o Mac gravou no nome (" * : < > ? \ | e espaço ou ponto no fim) chegam como caracteres de uso privado, de U+F020 a U+F029.
+// Aqui eles voltam a ser o sinal, para sair do nome novo como os outros.
+const SIGNS = '"*:<>?\\| .';
+export const plain = t => t.replace(/[\uf001-\uf07f]/g, c => SIGNS[c.charCodeAt(0) - 0xf020] ?? '');
+
 export function cleanName(raw) {
-  let s = raw.replace(VIDEO, '').replace(HALF, '').replace(MADE, '');
+  let s = plain(raw).replace(VIDEO, '').replace(HALF, '').replace(MADE, '');
   if (!s.includes(' ') || (s.match(/\./g) || []).length > 3) s = s.replace(/[._]+/g, ' ');
   s = s.replace(/_/g, ' ').normalize('NFC');
   const group = /cole[cç][aã]o|trilogia|saga|franquia|quadrilogia/i.test(s);
@@ -71,7 +76,7 @@ export function episodeOf(path) {
 
 // Título do episódio, sem etiquetas de qualidade: "S01E05 - O Resgate 1080p.mkv" vira "O Resgate".
 export function epTitle(rest) {
-  let t = rest.replace(VIDEO, '').replace(HALF, '').replace(MADE, '').replace(/^\s*(?:[-_+&]\s*)?E?\d{2,3}(?!\d|p)/i, x => /e/i.test(x) || /^\s*[-_+&]\d/.test(x) ? '' : x);
+  let t = plain(rest).replace(VIDEO, '').replace(HALF, '').replace(MADE, '').replace(/^\s*(?:[-_+&]\s*)?E?\d{2,3}(?!\d|p)/i, x => /e/i.test(x) || /^\s*[-_+&]\d/.test(x) ? '' : x);
   if ((t.match(/[._]/g) || []).length > 1 && (t.match(/ /g) || []).length < 2) t = t.replace(/[._]+/g, ' ');
   t = ' ' + t.trim();
   const c = t.search(CUT);
@@ -79,6 +84,6 @@ export function epTitle(rest) {
   // "(2)" sozinho não é título: é a marca de outra versão
   return safe(t.replace(/\[[^\]]*\]|\((?:19|20)\d{2}\)/g, ' ').replace(/^[\s\-–:.,_]+|[\s\-–:,_([{]+$/g, '')).replace(/^\(\d{1,2}\)$/, '');
 }
-export const safe = t => { const n = t.normalize('NFC').replace(/[\t\r\n]/g, ' ').replace(/[?*"<>|\p{Cc}\p{Cf}\p{Noncharacter_Code_Point}]/gu, '').replace(/[\\/:]/g, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s.~]+|[\s.~]+$/g, ''); return TAKEN.test(n) ? '_' + n : n; };
+export const safe = t => { const n = plain(t).normalize('NFC').replace(/[\t\r\n]/g, ' ').replace(/[?*"<>|\p{Cc}\p{Cf}\p{Noncharacter_Code_Point}]/gu, '').replace(/[\\/:]/g, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s.~]+|[\s.~]+$/g, ''); return TAKEN.test(n) ? '_' + n : n; };
 // o mesmo caminho, só com as partes que o Chrome recusa corrigidas
-export const legal = p => p.split('/').map(n => barred(n) ? safe(n) || '_' : n).join('/');
+export const legal = p => p.split('/').map(n => barred(n) || plain(n) !== n ? safe(n) || '_' : n).join('/');

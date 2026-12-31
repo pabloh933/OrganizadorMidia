@@ -62,6 +62,10 @@ O navegador só sabe gravar o arquivo inteiro de novo, então em muitos vídeos 
 
 **Reler só esta pasta** confere apenas a pasta aberta e mantém o resto como na última leitura. O resultado é o mesmo de reler tudo quando só ela mudou. Se a pasta foi renomeada, ou se um filme solto ganhou uma pasta, o site procura no mesmo lugar e continua no título.
 
+## Mac e Windows
+
+As decisões, as marcas e a conta do que já foi apagado ficam em cada navegador, então cada computador tem as suas. No Mac, o Chrome esconde os nomes com `? : "`. No Windows, os mesmos arquivos aparecem com esses sinais trocados por outro caractere, e o site tira esse caractere do nome novo ao organizar.
+
 ## Pastas
 
 O site reconhece pastas de primeiro nível com nomes como `Filmes`, `Series` e `Desenhos e Animes`. Sem elas, decide pelo conteúdo: se os arquivos têm número de episódio, é série.
