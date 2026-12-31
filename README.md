@@ -21,6 +21,7 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Toca os vídeos e compara cópias lado a lado, em sincronia, para você decidir qual fica.
 - Abre o lugar do arquivo no Finder e cria pasta para vídeos soltos.
 - Exclui da pasta o que você confirmar: um arquivo, um título, uma pasta ou tudo o que foi marcado.
+- Acha os arquivos que o Chrome esconde dos sites (nomes com `? : " * |` ou espaço no fim) e prepara o comando que corrige esses nomes no servidor.
 - Busca capas e listas oficiais de episódios pelo título.
 
 ## Como usar
@@ -35,7 +36,17 @@ A primeira leitura de uma biblioteca grande em rede pode demorar. As próximas a
 
 ## Excluir
 
-A exclusão funciona no Chrome e no Edge e pede a permissão do navegador. O arquivo **não vai para a lixeira**. Antes de apagar, o site confere se o arquivo ainda tem o mesmo tamanho da última leitura e, no caso de repetidos, se a cópia que fica existe. Pastas que ficam vazias também saem.
+A exclusão funciona no Chrome e no Edge e pede a permissão do navegador. O arquivo **não vai para a lixeira**. Antes de apagar, o site confere se o arquivo ainda tem o mesmo tamanho da última leitura e, no caso de repetidos, se a cópia que fica existe. Uma pasta só sai quando está vazia de verdade: se restar qualquer arquivo, até um que o navegador não mostra, ela fica.
+
+## Mover e renomear
+
+O site nunca grava por cima de um arquivo que já existe. Quando o navegador não consegue mover direto, ele copia, confere a cópia e só então apaga o original. Se a aba fechar no meio, o próximo início avisa e pede para reler a pasta. Só uma aba funciona por vez, para uma não gravar por cima da outra.
+
+Quando a pasta só muda de maiúsculas (`h265` para `H265`), os arquivos passam por uma pasta provisória com `(organizando)` no nome, porque muitos servidores tratam as duas como a mesma.
+
+## Arquivos que o Chrome não mostra
+
+Por segurança, o Chrome esconde dos sites os nomes com `? : " * | < >`, com caracteres invisíveis ou com espaço ou ponto no fim. Em **Limpeza**, arraste a pasta do Finder para a página: o site lista o que está escondido e copia um comando em Python para rodar no servidor. O comando mostra a lista, pede confirmação, não sobrescreve nada e guarda os nomes antigos.
 
 ## Pastas
 
@@ -56,6 +67,8 @@ A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe 
 | `tree.js` | calcula os destinos e monta a árvore de pastas |
 | `clean.js` | acha repetidos e arquivos fora do lugar |
 | `disk.js` | exclui, move e cria pastas, depois da confirmação |
+| `catalog.js` | confere o catálogo e o atualiza depois de cada mudança |
+| `hidden.js` | arquivos que o Chrome não mostra |
 | `title.js` | página de um título |
 | `pattern.js` e `standard.js` | modelo dos nomes e a aba Padrão |
 | `dub.js` | nomes de episódio em português |
@@ -65,8 +78,9 @@ A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe 
 | `lib/` | [Mediabunny](https://mediabunny.dev) e o decodificador AC-3 dela (MPL-2.0, com partes do FFmpeg em LGPL), usados só para o som que o navegador não toca |
 | `online.js` | capas e listas de episódios |
 | `app.js` | telas e escolhas |
+| `tests/` | testes das mudanças na pasta, com um servidor simulado que falha de propósito |
 
-Não há etapa de build. Para testar localmente: `python3 -m http.server`. Ao publicar uma mudança, aumente o número `v=` em `index.html`, para o navegador não usar arquivos antigos.
+Não há etapa de build. Para testar localmente: `python3 -m http.server`. Depois de mexer em `disk.js` ou `catalog.js`, rode `node tests/pasta.mjs`. Ao publicar uma mudança, aumente o número `v=` em `index.html`, para o navegador não usar arquivos antigos.
 
 ## Fontes
 

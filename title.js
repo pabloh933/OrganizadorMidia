@@ -1,5 +1,5 @@
 // Página de um título só: a pasta dele, com temporadas, episódios, cópias e sobras.
-import { episodeOf, epTitle, seasonOfFolder } from './names.js';
+import { episodeOf, epTitle, safe, seasonOfFolder } from './names.js';
 import { doubles } from './cut.js';
 import { canTranslate, english, find, translate } from './dub.js';
 import { study } from './gaps.js';
@@ -21,6 +21,7 @@ const tag = () => '#' + encodeURIComponent(id + (dir === null ? '' : '::' + dir)
 const seasonNo = d => { const m = d.match(/(?:^|\/)(?:Temporada|Season) (\d+)$/i); return m ? +m[1] : seasonOfFolder(d + '/x'); };
 export function open(i, prev, d = null) {
   if (!i) return;
+  dirty.clear();
   if (!id) back = { y: scrollY, tab: c.tabNow() };
   const up = id === i.id && dir !== null && d === null;
   if (id !== i.id) { more = new Set(); topY = 0; }
@@ -31,16 +32,16 @@ export function open(i, prev, d = null) {
   c.solo(true); draw(); scrollTo(0, up ? topY : 0);
 }
 // entra em uma subpasta, passa para a vizinha ou volta para o título
-function enter(d) { topY = scrollY; dir = d; pick = new Set(); pen = ''; history.pushState({ t: id, up: 1 }, '', tag()); draw(); scrollTo(0, 0); }
-function beside(d) { dir = d; pick = new Set(); pen = ''; history.replaceState(history.state, '', tag()); draw(); scrollTo(0, 0); }
+function enter(d) { dirty.clear(); topY = scrollY; dir = d; pick = new Set(); pen = ''; history.pushState({ t: id, up: 1 }, '', tag()); draw(); scrollTo(0, 0); }
+function beside(d) { dirty.clear(); dir = d; pick = new Set(); pen = ''; history.replaceState(history.state, '', tag()); draw(); scrollTo(0, 0); }
 function rise() { if (history.state?.up) history.back(); else open(it(), 'swap'); }
 // o título mudou de lugar na pasta
-export function moved(to) { if (!id) return; id = to; pen = ''; pick = new Set(); history.replaceState(history.state, '', tag()); }
-export function leave(quiet) { if (!id) return; id = ''; dir = null; c.solo(false); if (!quiet) { c.tab(back?.tab || 'org'); scrollTo(0, back?.y || 0); } if (location.hash) history.replaceState(null, '', c.base()); }
+export function moved(to) { if (!id) return; dirty.clear(); id = to; pen = ''; pick = new Set(); history.replaceState(history.state, '', tag()); }
+export function leave(quiet) { if (!id) return; dirty.clear(); id = ''; dir = null; c.solo(false); if (!quiet) { c.tab(back?.tab || 'org'); scrollTo(0, back?.y || 0); } if (location.hash) history.replaceState(null, '', c.base()); }
 export function fromHash() { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* endereço inválido */ } const [t, d] = h.split('::'), i = t && c.by().get(t); if (i) open(i, 'hash', d ?? null); else if (id) leave(); }
 
-const plan = i => { const p = c.cur(i), as = () => ({ ...p, s: p.s || 'ok' }); return moves([i], as, c.label, c.opt(), true, c.F(), c.extra().filter(x => x.startsWith(i.id + '/') || i.loose && dirOf(x) === dirOf(i.id)), c.R()).filter(m => m[3] === i || !i.loose); };
-const home = i => { const p = c.cur(i); return p.s === 'skip' ? (i.loose ? dirOf(i.id) : i.id) : p.s === 'rev' ? REVIEW + '/' + i.id : c.label(p.d) + '/' + folderName(i, p, c.opt()); };
+const plan = i => { const p = c.cur(i), as = () => ({ ...p, s: p.s || 'ok' }); return moves([i], as, c.label, c.opt(), true, c.F(), c.extra().filter(x => x.startsWith(i.id + '/') || i.loose && dirOf(x) === dirOf(i.id)), c.R(), c.taken(i)).filter(m => m[3] === i || !i.loose); };
+const home = i => { const p = c.cur(i); return p.s === 'skip' ? (i.loose ? dirOf(i.id) : i.id) : p.s === 'rev' ? REVIEW + '/' + i.id : c.label(p.d) + '/' + folderName(i, p, c.opt(), c.F()); };
 const bare = p => base(p).replace(/\.\w+$/, '');
 const cut = (p, h) => p.startsWith(h + '/') ? p.slice(h.length + 1) : p;
 const away = p => p.startsWith(REVIEW + '/') || p.startsWith(DUPS + '/');
@@ -82,6 +83,7 @@ export function draw() {
   if (lostT.length && !S.some(d => d.includes('/'))) grid.sort((a, b) => a[0] - b[0]);
   const at2 = S.indexOf(dir);
   if (pen && !M.some(m => m[0] === pen)) pen = '';
+  const half = [...dirty].map(([k, v]) => [k, $(k)?.isConnected ? v : null]).filter(x => x[1] != null && $('u1').contains($(x[0])));
   const old = document.activeElement, act = old?.id, spot = [old?.value, old?.selectionStart, old?.selectionEnd], A = $('u1'), typed = ['bs', 'be', 'bd'].map(k => [k, $(k)?.value]);
   const bar = (n, of, what) => `<div class="ub"><button data-u="back">← ${dir === null ? E(c.above() || 'Voltar') : E(p.n)}</button><span>${n + 1} de ${of}</span><button data-u="prev" ${n < 1 ? 'disabled' : ''}>${what} anterior</button><button data-u="next" ${n >= of - 1 ? 'disabled' : ''}>Próxim${what === 'Título' ? 'o título' : 'a pasta'}</button><button id="undo5" data-u="undo" ${c.canUndo() ? '' : 'disabled'}>Desfazer</button></div>`;
   const view = `<div class="seg" role="group" aria-label="Visão da pasta"><button data-side1="0" aria-pressed="${!side}">Como está</button><button data-side1="1" aria-pressed="${!!side}">Como vai ficar</button></div><label>Ordem <select id="us"><option value="n">por nome</option><option value="t"${sort === 't' ? ' selected' : ''}>maiores primeiro</option></select></label>`;
@@ -94,7 +96,7 @@ export function draw() {
   // o que será feito, em frases, e a lista completa se pedirem
   const told = (L, whole) => {
     const w = describe(L, whole), X = full ? L.filter(m => m[0] !== m[1]) : [];
-    return `<div class="wd"><h3>${whole ? 'O que será feito' : 'O que será feito nesta pasta'}</h3>${w.n ? `<p>${p.s === 'ok' ? 'Está no plano, e a pasta ainda não mudou.' : p.s === 'rev' ? 'Você marcou "Para revisar".' : 'É a sugestão do site. Nada muda até você mandar.'}</p>${c.says(w)}<p>Nenhum vídeo é apagado.${whole && w.old ? ' A pasta antiga só sai se ficar vazia.' : ''}</p><button data-u="full" aria-expanded="${full}">${full ? 'Fechar a lista' : `Ver ${w.n === 1 ? 'o arquivo' : `os ${w.n.toLocaleString('pt-BR')} arquivos`}`}</button>${full ? `<div class="wl">${X.slice(0, 400).map(m => `<div>${E(m[0])}<b>${E(m[1])}</b></div>`).join('')}${X.length > 400 ? `<div>e mais ${X.length - 400}</div>` : ''}</div>` : ''}` : `<p>${p.s === 'skip' ? 'Nada. Você marcou "Manter", então a pasta fica como está.' : 'Nada. Já está organizado.'}</p>`}</div>`;
+    return `<div class="wd"><h3>${whole ? 'O que será feito' : 'O que será feito nesta pasta'}</h3>${w.n ? `<p>${p.s === 'ok' ? 'Está no plano, e a pasta ainda não mudou.' : p.s === 'rev' ? 'Você marcou "Para revisar".' : 'É a sugestão do site. Nada muda até você mandar.'}</p>${c.says(w)}<p>Nenhum vídeo é apagado.${whole && w.old ? ' A pasta antiga só sai se ficar vazia.' : ''}</p>${whole && i.hid?.length ? `<p class="mis">${i.hid.length === 1 ? '1 vídeo tem um nome que o Chrome não mostra e ficaria' : `${i.hid.length} vídeos têm nomes que o Chrome não mostra e ficariam`} na pasta antiga. <button class="lk" data-hid>Ver como corrigir</button></p>` : ''}<button data-u="full" aria-expanded="${full}">${full ? 'Fechar a lista' : `Ver ${w.n === 1 ? 'o arquivo' : `os ${w.n.toLocaleString('pt-BR')} arquivos`}`}</button>${full ? `<div class="wl">${X.slice(0, 400).map(m => `<div>${E(m[0])}<b>${E(m[1])}</b></div>`).join('')}${X.length > 400 ? `<div>e mais ${X.length - 400}</div>` : ''}</div>` : ''}` : `<p>${p.s === 'skip' && !p.k ? 'Nada. Você marcou "Manter", então a pasta fica como está.' : 'Nada. Já está organizado.'}</p>`}</div>`;
   };
   if (dir !== null) {
     const src = new Set(cards.get(dir).map(m => m[0]));
@@ -112,7 +114,7 @@ ${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${c.T[f]}</span>`).join(''
 ${[i.o, ...i.auto].filter(Boolean).map(n => `<p class="note">${E(n)}</p>`).join('')}
 <div class="ug"><button class="pri" data-u="apply" ${ch ? '' : 'disabled'}>Organizar esta pasta agora</button>${i.v === 1 ? c.see(from(i, i.files[0])) : ''}${c.spot(i.loose ? i.id : i.id + '/')}<button class="del" data-delt="${i.ix}">Excluir título</button></div></div></div>
 <div class="duo">${told(M, true)}
-${st.gaps.length || i.m?.length ? `<div class="mis um"><b>Falta</b><ul>${[...st.gaps, ...(i.m || []).map(x => x.replace(/^Falta: /, ''))].map(g => `<li>${E(g)}</li>`).join('')}</ul></div>` : ''}</div>
+${st.gaps.length || i.m?.length ? `<div class="mis um"><b>Falta</b><ul>${[...st.gaps, ...(i.m || []).map(x => x.replace(/^Falta: /, ''))].map(g => `<li>${E(g)}</li>`).join('')}</ul>${st.gaps.length ? c.HINT : ''}</div>` : ''}</div>
 <div class="uf">${view}${i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>'}${pt_}${cut_}${all_}</div>
 ${bulk}
 ${grid.length ? `<div class="fds">${grid.map(x => x[2]).join('')}</div>` : ''}
@@ -120,6 +122,7 @@ ${st.lost.length > lostT.length ? `<p class="gx fo">Temporadas que não estão n
 ${cards.has('') ? box('') : ''}
 ${dupl(same)}
 ${junk.length ? `<h2>Outros arquivos na pasta <small>${junk.length}</small></h2>${junk.map(x => `<div class="cp" data-f="${E(x)}"><div><b>${E(base(x))}</b><small>${E(dirOf(x))}</small><span>${c.kind(x)}</span></div>${c.two(x)}</div>`).join('')}` : ''}`;
+  for (const [k, v] of half) if ($(k)) $(k).value = v; else dirty.delete(k);
   for (const [k, v] of typed) if (v !== undefined && pick.size && $(k)) $(k).value = v;
   if (act && A.querySelector('#' + CSS.escape(act))) { const el = $(act); el.focus(); if (el.matches('input')) try { if (el.type === 'number') el.select(); else if (el.value === spot[0]) el.setSelectionRange(spot[1], spot[2]); else el.select(); } catch { /* campo sem cursor */ } }
 }
@@ -128,7 +131,7 @@ const adjust = (P, f) => { const R = c.R(), i = it(), ch = P.map(p => { const v 
 const into = (Q, d) => { const i = it(), h = home(i), at = new Map(plan(i).map(m => [m[0], card(m[1], h)])), P = Q.filter(p => at.get(p) !== d); if (!P.length) return; const no = d.includes('/') ? 0 : seasonNo(d); if (d === REVIEW || d === DUPS) c.mark(P.map(p => [p, d === DUPS ? 'dup' : 'rev'])); else { const F = P.filter(p => ['dup', 'rev'].includes(c.F()[p])); if (F.length) c.mark(F.map(p => [p, undefined])); adjust(P, r => { delete r.d; delete r.s; if (no) r.s = no; else r.d = d; return r; }); } };
 const inside = d => (shown.get(d) || []).filter(m => m[2][2] >= 0).map(m => m[0]);
 const int = x => { const v = parseInt($(x)?.value, 10); return Number.isFinite(v) && v >= 0 ? v : null; };
-const clean = v => v.split('/').map(x => x.replace(/[\\:*?"<>|]/g, '').trim().replace(/^\.+|\.+$/g, '')).filter(Boolean).join('/');
+const clean = v => v.split('/').map(safe).filter(Boolean).join('/');
 const order = i => plan(i).filter(m => m[2][2] >= 0).sort((a, b) => (side ? a[1].localeCompare(b[1], 'pt', { numeric: true }) : a[0].localeCompare(b[0], 'pt', { numeric: true }))).map(m => m[0]);
 
 // O que foi digitado só entra depois do clique que tirou o foco, para o botão clicado não sumir antes.
@@ -152,7 +155,7 @@ $('u1').addEventListener('click', e => {
   } else if (d.sub) enter(d.sub);
   else if (d.side1) { side = +d.side1; draw(); }
   else if (d.s && t.closest('.ur')) c.decide([[i, { s: c.cur(i).s === d.s ? '' : d.s }]]);
-  else if ('pen' in d) { pen = pen === row.dataset.p ? '' : row.dataset.p; draw(); }
+  else if ('pen' in d) { for (const k of ['pes', 'pee', 'pet', 'pen', 'ped']) dirty.delete(k); pen = pen === row.dataset.p ? '' : row.dataset.p; draw(); }
   else if ('scis' in d) c.cut(i, [row.dataset.p]);
   else if ('orig' in d) adjust([row.dataset.p], () => null);
   else if (d.b) {
@@ -166,7 +169,11 @@ $('u1').addEventListener('click', e => {
   } else if (d.file) { const p = t.closest('[data-f]').dataset.f; c.mark([[p, c.F()[p] === d.file ? undefined : d.file]]); }
   else c.onGroup(t, c.groups(i));
 });
+// texto digitado e ainda não confirmado, por campo
+const dirty = new Map();
+$('u1').addEventListener('input', e => { if (e.target.id && e.target.matches('input:not([type=checkbox])')) dirty.set(e.target.id, e.target.value); });
 $('u1').addEventListener('change', e => {
+  dirty.delete(e.target.id);
   const i = it(); if (!i) return; const t = e.target, row = t.closest('[data-p]'), p = row?.dataset.p;
   if (t.id === 'un') { const n = t.value.replace(/[/\\:*?"<>|]/g, '').trim() || i.n; later(() => { if (n !== c.cur(i).n) c.decide([[i, { n, s: 'ok' }]]); else draw(); }); }
   else if (t.id === 'ud') c.decide([[i, { d: t.value, s: 'ok' }]]);
@@ -212,6 +219,7 @@ $('bau').onclick = () => work(async (say, live) => {
   try { await translate(L, say); if (!live()) return; L.forEach(x => { x.on = true; }); say('Tradução feita pelo navegador, ao pé da letra. Não é o título oficial, então confira.'); }
   catch { say('O tradutor deste navegador não está disponível. Funciona no Chrome de computador.'); }
 });
+$('bl').oninput = e => { const x = words[e.target.closest('.bw')?.dataset.n]; if (x && e.target.matches('.bi')) { x.pt = e.target.value; x.by = 'seu'; } };
 $('bl').onchange = e => { const x = words[e.target.closest('.bw')?.dataset.n]; if (!x) return; if (e.target.matches('.ckp')) x.on = e.target.checked; else { x.pt = e.target.value.replace(/[/\\:*?"<>|]/g, '').trim(); x.on = !!x.pt; x.by = x.pt ? 'seu' : ''; } rows(); };
 $('bn').onclick = () => $('dub').close();
 $('dub').onclose = () => { turn++; };

@@ -12,6 +12,7 @@ const text = L => {
 };
 const list = L => { const r = ranges(L).map(([a, b]) => a === b ? `${a}ª` : `${a}ª ${b === a + 1 ? 'e' : 'a'} ${b}ª`); return r.join(', '); };
 
+// i.hid são os arquivos do título que o Chrome esconde: existem no servidor, então não faltam.
 export function study(i) {
   const S = new Map(), first = new Map(), out = { gaps: [], miss: [], lost: [], twice: 0, wrong: 0, none: 0, src: '' };
   for (const [rel] of i.files) {
@@ -24,6 +25,7 @@ export function study(i) {
     const set = S.get(e.s) || S.set(e.s, new Set()).get(e.s);
     e.e.forEach(x => set.add(x));
   }
+  for (const p of i.hid || []) { const e = episodeOf(p); if (e) { const set = S.get(e.s) || S.set(e.s, new Set()).get(e.s); e.e.forEach(x => set.add(x)); } }
   S.delete(0);
   if (i.c === 'F' || !S.size) return out;
   const seas = [...S.keys()].sort((a, b) => a - b);

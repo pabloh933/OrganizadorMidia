@@ -6,7 +6,7 @@ export const BASE = {
 export const NEED = { D: 'nome', S: 'nome', F: 'nome', T: 'temporada', E: 'episodio', M: 'nome' };
 export const WORDS = { H265: ['H265', 'H264'], 'H.265': ['H.265', 'H.264'], HEVC: ['HEVC', 'AVC'], x265: ['x265', 'x264'] };
 
-const ORIGIN = [[/\bamzn\b/i, 'AMZN'], [/\bhmax\b/i, 'HMAX'], [/\bdsnp\b|\bdnsp\b/i, 'DSNP'], [/\bnf\b|\bnetflix\b/i, 'NF'], [/\bglbo\b/i, 'GLBO'], [/\bblu-?ray\b|\bb[rd]-?rip\b/i, 'BluRay'], [/\bweb[-_. ]?dl\b/i, 'WEB-DL'], [/\bweb[-_. ]?rip\b/i, 'WEBRip'], [/\bdvd(?:-?rip)?\b/i, 'DVD'], [/\bhdtv\b|\btv-?rip\b/i, 'TV']];
+const ORIGIN = [[/\bamzn\b/i, 'AMZN'], [/\bhmax\b/i, 'HMAX'], [/\bdsnp\b|\bdnsp\b/i, 'DSNP'], [/\bnf\b|\bnetflix\b/i, 'NF'], [/\bglbo\b/i, 'GLBO'], [/\bblu-?ray\b|\bb[rd]-?rip\b/i, 'BluRay'], [/\bweb[-_. ]?dl\b/i, 'WEB-DL'], [/\bweb[-_. ]?rip\b/i, 'WEBRip'], [/\bdvd(?:-?rip)?\b/i, 'DVD'], [/\bhdtv\b|\btv-?rip\b|[-–[]\s*TV\]?(?:\.\w+)?$/i, 'TV']];
 const originOf = t => (ORIGIN.find(([r]) => r.test(t)) || [])[1] || '';
 export const split = n => { const m = n.match(/^(.*\S)\s*\((\d{4}(?:\s?-\s?\d{4})?)\)$/); return m ? [m[1], m[2]] : [n, '']; };
 

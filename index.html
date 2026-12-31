@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=14","./media.js":"./media.js?v=14","./scan.js":"./scan.js?v=14","./online.js":"./online.js?v=14","./gaps.js":"./gaps.js?v=14","./tree.js":"./tree.js?v=14","./clean.js":"./clean.js?v=14","./disk.js":"./disk.js?v=14","./player.js":"./player.js?v=14","./title.js":"./title.js?v=14","./plan.js":"./plan.js?v=14","./pattern.js":"./pattern.js?v=14","./standard.js":"./standard.js?v=14","./dub.js":"./dub.js?v=14","./split.js":"./split.js?v=14","./cut.js":"./cut.js?v=14","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=15","./media.js":"./media.js?v=15","./scan.js":"./scan.js?v=15","./online.js":"./online.js?v=15","./gaps.js":"./gaps.js?v=15","./tree.js":"./tree.js?v=15","./clean.js":"./clean.js?v=15","./disk.js":"./disk.js?v=15","./player.js":"./player.js?v=15","./title.js":"./title.js?v=15","./plan.js":"./plan.js?v=15","./pattern.js":"./pattern.js?v=15","./standard.js":"./standard.js?v=15","./dub.js":"./dub.js?v=15","./split.js":"./split.js?v=15","./cut.js":"./cut.js?v=15","./catalog.js":"./catalog.js?v=15","./hidden.js":"./hidden.js?v=15","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -33,6 +33,7 @@
     <button class="pick">Escolher outra pasta</button>
     <button id="savec">Salvar catálogo</button>
     <button class="openc">Abrir catálogo</button>
+    <small id="ver"></small>
   </div>
 </aside>
 <div class="col">
@@ -52,6 +53,7 @@
 <header id="hero" hidden><h1>Sua estante</h1><p>Cada barra é um título, e a largura é o espaço que ocupa. As acesas já têm decisão. Toque em uma para abrir o título, ou no nome para abrir a pasta inteira.</p><div class="sh" id="shelf"></div></header>
 
 <div id="msg" class="gls" role="status" hidden><span id="msgt"></span><progress id="bar" max="1" hidden></progress><button id="stop" hidden>Parar</button></div>
+<div id="warn" class="mis alert" role="alert" hidden><span id="warnt"></span><button id="warna">Reler a pasta</button></div>
 
 <div id="work" hidden>
 <div class="st" id="st"></div>
@@ -104,6 +106,11 @@
   <p class="sub" id="lsum"></p>
   <p id="lkill" hidden><button class="del" data-delm></button></p>
   <p><button id="undo3" disabled>Desfazer</button></p>
+  <details id="hid" class="hd"><summary>Arquivos que o Chrome não mostra <small id="hdn"></small></summary>
+    <p class="sub">Nomes com <b>? : " * |</b> ou com espaço no fim ficam invisíveis para qualquer site. Se falta um episódio que você sabe que tem, pode ser isso.</p>
+    <div id="hdz" class="zone"><b>Arraste a pasta "<span id="hdr"></span>" do Finder para cá</b><span>O site confere só os nomes e lista o que está escondido. Nada muda na pasta.</span></div>
+    <div id="hdl"></div>
+  </details>
   <div id="ll"></div>
 </section>
 <section id="gap" class="gls" hidden><div id="gl"></div></section>
@@ -152,6 +159,11 @@
   <p id="mw" class="mis" hidden></p>
   <div class="go"><button id="mc">Cancelar</button><button id="mk" hidden>Deixar no plano</button><button id="my" class="pri"></button></div>
 </dialog>
+<dialog id="two" aria-labelledby="twt">
+  <h2 id="twt">O organizador já está aberto em outra aba</h2>
+  <p id="twop">Duas abas gravariam uma por cima da outra. Continue na outra aba, ou use esta.</p>
+  <div class="go"><button id="twy" class="pri">Usar nesta aba</button></div>
+</dialog>
 <dialog id="dlg" aria-labelledby="dt">
   <h2 id="dt"></h2>
   <p id="dp"></p>
@@ -164,6 +176,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=14"></script>
+<script type="module" src="app.js?v=15"></script>
 </body>
 </html>

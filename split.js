@@ -52,7 +52,7 @@ function rebuild(c, L, base) { // cluster novo só com os blocos escolhidos
 function shift(c, base) { // cluster inteiro, só com o tempo corrigido. O tamanho não muda.
   const b = c.b;
   if (c.id !== CLUSTER) { b[0] = 0xEC; if (c.len >= 9) b.set(sz(c.len - 9), 1); else b[1] = 0x80 | (c.len - 2); return b; }
-  for (const k of kids(b, c.d)) { if (k.id === 0xE7) { b.set(be(uint(b, k.d, k.n) - base, k.n), k.d); break; } if (k.id === 0xBF || k.id === 0xA7) b[k.at] = 0xEC; else if (k.id !== 0xAB && k.id !== 0xEC) break; }
+  for (const k of kids(b, c.d)) { if (k.id === 0xE7) { const t = uint(b, k.d, k.n) - base; if (t < 0) throw bad('blocos fora de ordem'); b.set(be(t, k.n), k.d); break; } if (k.id === 0xBF || k.id === 0xA7) b[k.at] = 0xEC; else if (k.id !== 0xAB && k.id !== 0xEC) break; }
   return b;
 }
 
@@ -74,7 +74,9 @@ export async function open(file) {
   const head = async p => { const b = await rd(file, p, p + 16), [i, n] = idAt(b, 0), [s, q] = sizeAt(b, n); return { i, d: n + q, end: s < 0 ? -1 : p + n + q + s }; };
   for (let p = seg; p < stop - 2;) { const x = await head(p); if (x.i === CLUSTER) { m.first = p; break; } if (x.end < 0) throw bad('tamanho desconhecido'); await load(x.i, p, x.d, x.end); p = x.end; }
   if (!m.first || !m.tracks || !m.info || !m.video) throw bad('não achei o vídeo dentro do arquivo');
-  const late = [...at.values()].filter(p => p > m.first);
+  // o índice do começo pode estar velho: só vale a posição onde o elemento está de verdade
+  for (const [i, p] of [...at]) { let ok = false; try { ok = p > m.first && p < stop && (await head(p)).i === i; } catch { /* posição errada */ } if (!ok) at.delete(i); }
+  const late = [...at.values()];
   for (const id of [CUES, CHAP, ATT]) if (at.has(id) && at.get(id) > m.first && at.get(id) < stop) { const p = at.get(id); try { const x = await head(p); if (x.i === id) await load(id, p, x.d, x.end); } catch { /* sem esse trecho */ } }
   m.cues = m.cues.filter(c => c.pos >= m.first && c.pos < stop).sort((a, b) => a.t - b.t);
   const lastCue = m.cues.length ? Math.max(...m.cues.map(c => c.pos)) : m.first;
@@ -82,8 +84,16 @@ export async function open(file) {
   if (!m.cues.length) { let pos = -1; for await (const c of elements(file, m.first, m.end)) if (c.id === CLUSTER) for (const k of parse(c).L) if (k.track === m.video && k.key && pos !== c.pos) { m.cues.push({ t: k.abs, pos: c.pos }); pos = c.pos; } }
   if (!m.cues.length) throw bad('não achei os quadros-chave');
   m.sec = t => t * m.scale / 1e9; m.tick = s => Math.round(s * 1e9 / m.scale);
-  m.keys = m.cues.map(c => m.sec(c.t)); m.seconds = m.sec(m.dur) || m.keys.at(-1);
-  return m;
+  m.keys = m.cues.map(c => m.sec(c.t));
+  // sem duração no cabeçalho, vale o último quadro
+  if (!(m.dur > 0)) m.dur = m.tick(await last(m)) + m.tick(.04);
+  m.seconds = m.sec(m.dur); return m;
+}
+// Segundo do último quadro de vídeo que está mesmo no arquivo. Serve para saber se ele está inteiro.
+export async function last(m) {
+  let t = 0; const from = m.cues.reduce((a, c) => Math.max(a, c.pos), m.first);
+  for await (const c of elements(m.file, from, m.end)) if (c.id === CLUSTER) for (const k of parse(c).L) if (k.track === m.video) t = Math.max(t, k.abs);
+  return m.sec(t);
 }
 export const startOf = (m, t) => { let k = m.keys[0]; for (const x of m.keys) { if (x > t + .02) break; k = x; } return k; };
 

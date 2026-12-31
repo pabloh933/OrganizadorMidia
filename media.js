@@ -74,12 +74,21 @@ function avi(b) {
   return [FOUR[four(b, s + 4).toUpperCase()] || 1, res(v.getUint32(k + 40, true), v.getUint32(k + 44, true)), v.getUint32(k + 8, true) * v.getUint32(k + 24, true) / 6e7];
 }
 const part = async (f, a, z) => new Uint8Array(await f.slice(a, z).arrayBuffer());
+// Acha o índice de um MP4 pulando de bloco em bloco. Em filme longo ele fica no fim e pode ser grande.
+async function moov(f) {
+  for (let p = 0, n = 0; p < f.size - 16 && n < 60; n++) {
+    const b = await part(f, p, p + 16), v = new DataView(b.buffer), s = v.getUint32(0), size = s === 1 ? v.getUint32(8) * 2 ** 32 + v.getUint32(12) : s;
+    if (four(b, 4) === 'moov') return part(f, p, p + Math.min(size || f.size, 24e6));
+    if (size < 8) break; p += size;
+  }
+  return new Uint8Array(0);
+}
 
 export async function probe(file) {
   const n = file.name.toLowerCase();
   let r = null;
   if (/\.(mkv|webm)$/.test(n)) r = mkv(await part(file, 0, 262144)) || mkv(await part(file, 0, 4 << 20));
-  else if (/\.(mp4|m4v|mov)$/.test(n)) r = mp4(await part(file, 0, 1 << 20)) || mp4(await part(file, Math.max(0, file.size - (6 << 20)), file.size));
+  else if (/\.(mp4|m4v|mov)$/.test(n)) r = mp4(await part(file, 0, 1 << 20)) || mp4(await moov(file)) || mp4(await part(file, Math.max(0, file.size - (6 << 20)), file.size));
   else if (n.endsWith('.avi')) r = avi(await part(file, 0, 65536));
   else return [1, 0, 0];
   return r ? [r[0], r[1], Math.round(r[2]) || 0] : [0, 0, 0];
@@ -87,9 +96,11 @@ export async function probe(file) {
 
 // Impressão digital por amostras: três trechos de 64 KB do meio do arquivo.
 // O começo fica de fora porque a mesma cópia pode ter só o cabeçalho diferente.
-export async function sample(file) {
-  const at = k => { const o = Math.floor(file.size * k / 4); return part(file, o, o + 65536); }, a = await at(1), b = await at(2), c = await at(3);
-  const all = new Uint8Array(a.length + b.length + c.length); all.set(a); all.set(b, a.length); all.set(c, a.length + b.length);
+// Para conferir uma cópia, n pede mais trechos, e aí entram o começo e o fim.
+export async function sample(file, n = 0) {
+  const at = n ? Array.from({ length: n }, (_, k) => Math.floor(Math.max(0, file.size - 65536) * k / (n - 1))) : [1, 2, 3].map(k => Math.floor(file.size * k / 4)), L = [];
+  for (const o of at) L.push(await part(file, o, o + 65536));
+  const all = new Uint8Array(L.reduce((a, x) => a + x.length, 0)); let z = 0; for (const x of L) { all.set(x, z); z += x.length; }
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', all))].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
 }
 

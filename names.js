@@ -12,10 +12,16 @@ export function catOf(folder) {
   return '';
 }
 
+// O Chrome esconde dos sites, e se recusa a criar, nomes com estes sinais. Vale para cada pasta do caminho.
+const SIGN = /[?*"<>|:\\\p{Cc}\p{Cf}\p{Noncharacter_Code_Point}]|^\.?[\s~]|^\.\.|[\s.~]$/u, TAKEN = /^(?:con|prn|aux|nul|clock\$|com[1-9]|lpt[1-9])(?:\.|$)|^(?:desktop\.ini|thumbs\.db)$|\.(?:lnk|url|scf)$/i;
+export const barred = p => p.split('/').some(n => SIGN.test(n) || TAKEN.test(n));
+// nome provisório de uma mudança que parou no meio, colchete que ficou aberto depois de cortar as etiquetas, e a origem que o próprio site põe no fim do nome
+const HALF = /\s*\(organizando\)/gi, OPEN = /\s*[[({][^\])}]*$/, MADE = /\s+[-–]\s+(?:AMZN|HMAX|DSNP|NF|GLBO|TV|DVD|BluRay|WEB-DL|WEBRip)\s*$|\s*\[(?:AMZN|HMAX|DSNP|NF|GLBO|TV|DVD|BluRay|WEB-DL|WEBRip)\]\s*$/;
+
 const CUT = /[\s([{-]+(?:s\d{2}(?:e\d+)?|\d{4}-\d{4}|(?:480|720|1080|2160)|\d{3,4}p|4k|web-?dl|web-?rip|b[rd]-?rip|blu-?ray|hdr\w*|hdtv|x26[45]|h[ .]?26[45]|h256|hevc|avc|mpeg4|dual|dublado|legendado|nacional|fullscreen|imax|repack|remux|finalizado|codificar|vers[aã]o estendida|www|\[?torrent\w*|dvd-?rip|tvrip)(?![a-zà-ú])/i;
 
 export function cleanName(raw) {
-  let s = raw.replace(VIDEO, '');
+  let s = raw.replace(VIDEO, '').replace(HALF, '').replace(MADE, '');
   if (!s.includes(' ') || (s.match(/\./g) || []).length > 3) s = s.replace(/[._]+/g, ' ');
   s = s.replace(/_/g, ' ').normalize('NFC');
   const group = /cole[cç][aã]o|trilogia|saga|franquia|quadrilogia/i.test(s);
@@ -27,7 +33,7 @@ export function cleanName(raw) {
   let end = s.length;
   if (cut > 0) end = cut;
   if (y && y.index < end) end = y.index;
-  let n = s.slice(0, end).replace(/[\s([{\-–,.]+$/, '').replace(/^[\s\-–.]+/, '').replace(/\s{2,}/g, ' ').replace(/[\/\\:*?"<>|]/g, '').trim();
+  let n = s.slice(0, end).replace(OPEN, '').replace(/[\s([{\-–,.]+$/, '').replace(/^[\s\-–.]+/, '').replace(/\s{2,}/g, ' ').replace(/[\/\\:*?"<>|]/g, '').trim();
   if (!n) n = s.trim() || raw;
   return y ? `${n} (${y[0]})` : n;
 }
@@ -40,6 +46,9 @@ export function seasonOfFolder(path) {
   }
   return 0;
 }
+
+// Para buscar sem depender de acento nem de maiúsculas.
+export const fold = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 // Devolve {s, e:[números], own} ou null. own=true quando a temporada está no próprio nome do arquivo.
 export function episodeOf(path) {
@@ -59,11 +68,14 @@ export function episodeOf(path) {
 
 // Título do episódio, sem etiquetas de qualidade: "S01E05 - O Resgate 1080p.mkv" vira "O Resgate".
 export function epTitle(rest) {
-  let t = rest.replace(VIDEO, '').replace(/^\s*(?:[-_+&]\s*)?E?\d{2,3}(?!\d|p)/i, x => /e/i.test(x) || /^\s*[-_+&]\d/.test(x) ? '' : x);
+  let t = rest.replace(VIDEO, '').replace(HALF, '').replace(MADE, '').replace(/^\s*(?:[-_+&]\s*)?E?\d{2,3}(?!\d|p)/i, x => /e/i.test(x) || /^\s*[-_+&]\d/.test(x) ? '' : x);
   if ((t.match(/[._]/g) || []).length > 1 && (t.match(/ /g) || []).length < 2) t = t.replace(/[._]+/g, ' ');
   t = ' ' + t.trim();
   const c = t.search(CUT);
-  if (c >= 0) t = t.slice(0, c);
-  return safe(t.replace(/\[[^\]]*\]|\((?:19|20)\d{2}\)/g, ' ').replace(/^[\s\-–:.,_]+|[\s\-–:,_([{]+$/g, ''));
+  if (c >= 0) t = t.slice(0, c).replace(OPEN, '');
+  // "(2)" sozinho não é título: é a marca de outra versão
+  return safe(t.replace(/\[[^\]]*\]|\((?:19|20)\d{2}\)/g, ' ').replace(/^[\s\-–:.,_]+|[\s\-–:,_([{]+$/g, '')).replace(/^\(\d{1,2}\)$/, '');
 }
-export const safe = t => t.normalize('NFC').replace(/[?*"<>|]/g, '').replace(/[\\/:]/g, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '').trim();
+export const safe = t => { const n = t.normalize('NFC').replace(/[\t\r\n]/g, ' ').replace(/[?*"<>|\p{Cc}\p{Cf}\p{Noncharacter_Code_Point}]/gu, '').replace(/[\\/:]/g, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s.~]+|[\s.~]+$/g, ''); return TAKEN.test(n) ? '_' + n : n; };
+// o mesmo caminho, só com as partes que o Chrome recusa corrigidas
+export const legal = p => p.split('/').map(n => barred(n) ? safe(n) || '_' : n).join('/');

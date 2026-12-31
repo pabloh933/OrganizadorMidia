@@ -1,53 +1,82 @@
 // Percorre a pasta escolhida e monta o catálogo.
-import { VIDEO, catOf, cleanName, episodeOf } from './names.js';
+import { VIDEO, catOf, cleanName, episodeOf, legal, nm, yearOf } from './names.js';
 import { probe, sample } from './media.js';
+import { recount, sort, where } from './catalog.js';
+import { from } from './tree.js';
 
 export const SKIP = /^(\.@__thumb|@eadir|#recycle|\$recycle\.bin|system volume information|\.trash.*|\.ds_store|thumbs\.db)$/i;
 const nfc = s => s.normalize('NFC');
+// Nome do título. Se a pasta de um filme não traz o ano e o arquivo traz, vale o do arquivo.
+function nameOf(i) {
+  const n = cleanName(i.r); if (i.c !== 'F' || yearOf(n)) return n;
+  const big = i.files.reduce((a, b) => b.f.size > a.f.size ? b : a), t = cleanName(big.rel.split('/').pop()); return yearOf(t) && nm(t) === nm(n) ? t : n;
+}
 
-async function pool(list, size, fn, stop) {
-  let k = 0;
-  await Promise.all(Array.from({ length: size }, async () => { while (k < list.length && !stop?.()) await fn(list[k++]); }));
+// grow: a lista pode crescer enquanto roda, então quem ficou sem trabalho espera os outros
+async function pool(list, size, fn, stop, grow) {
+  let k = 0, busy = 0;
+  await Promise.all(Array.from({ length: size }, async () => { while (!stop?.()) { if (k < list.length) { busy++; try { await fn(list[k++]); } finally { busy--; } } else if (grow && busy) await new Promise(r => setTimeout(r, 15)); else break; } }));
 }
 
 // Aceita uma pasta do seletor moderno (handle) ou a lista de arquivos do seletor comum.
+// lost são as subpastas que não abriram nem na segunda tentativa.
 export async function listFiles(source, on, stop) {
   const out = [], empty = [];
   if (source.handle) {
-    const root = source.handle.name, dirs = [[source.handle, '']];
-    await (async () => {
-      let busy = 0;
-      await new Promise((ok, no) => {
-        const next = () => {
-          if (stop?.()) { if (!busy) ok(); return; }
-          if (!dirs.length && !busy) return ok();
-          while (dirs.length && busy < 8) {
-            const [h, base] = dirs.pop(); busy++;
-            (async () => {
-              let any = false;
-              for await (const [name, x] of h.entries()) {
-                if (SKIP.test(name) || name.startsWith('._')) continue;
-                any = true;
-                if (x.kind === 'directory') dirs.push([x, base + name + '/']); else out.push({ p: base + name, get: () => x.getFile() });
-              }
-              if (!any && base) empty.push(base.slice(0, -1));
-            })().catch(e => { if (!base) no(e); }).finally(() => { busy--; on?.(out.length); next(); });
-          }
-        };
-        next();
-      });
-    })();
-    return { root, files: out, empty };
+    const root = source.handle.name;
+    const walk = dirs => new Promise((ok, no) => {
+      const lost = []; let busy = 0;
+      const next = () => {
+        if (stop?.()) { if (!busy) ok(lost); return; }
+        if (!dirs.length && !busy) return ok(lost);
+        while (dirs.length && busy < 8) {
+          const [h, base] = dirs.pop(); busy++;
+          (async () => {
+            const L = []; let any = false;
+            for await (const x of h.entries()) L.push(x);
+            for (const [name, x] of L) {
+              if (SKIP.test(name) || name.startsWith('._')) continue;
+              any = true;
+              if (x.kind === 'directory') dirs.push([x, base + name + '/']); else out.push({ p: base + name, get: () => x.getFile() });
+            }
+            if (!any && base) empty.push(base.slice(0, -1));
+          })().catch(e => { if (!base) no(e); else lost.push([h, base]); }).finally(() => { busy--; on?.(out.length); next(); });
+        }
+      };
+      next();
+    });
+    let lost = await walk([[source.handle, '']]);
+    if (lost.length && !stop?.()) { await new Promise(r => setTimeout(r, 1500)); lost = await walk(lost); }
+    return { root, files: out, empty, lost: lost.map(x => x[1]) };
   }
   const L = [...source.files], root = (L[0]?.webkitRelativePath || '').split('/')[0];
   for (const f of L) { const p = f.webkitRelativePath.split('/').slice(1); if (!p.some(x => SKIP.test(x) || x.startsWith('._'))) out.push({ p: p.join('/'), size: f.size, get: async () => f }); }
-  return { root, files: out, empty };
+  return { root, files: out, empty, lost: [] };
 }
 
-// known são as pastas criadas no site: contam como categoria, e não como um título.
+// Todos os nomes da pasta, até os que o Chrome esconde. Só funciona com a pasta arrastada para a página.
+export async function allNames(entry, on, stop) {
+  const out = [], dirs = [[entry, '']]; let n = 0;
+  await pool(dirs, 6, async ([d, at]) => {
+    const r = d.createReader();
+    for (;;) {
+      const L = await new Promise((ok, no) => r.readEntries(ok, no)).catch(() => []); if (!L.length) break;
+      for (const x of L) { if (SKIP.test(x.name)) continue; if (x.isDirectory) dirs.push([x, at + x.name + '/']); else out.push(nfc(at + x.name)); }
+    }
+    on?.(++n, out.length);
+  }, stop, true);
+  return out;
+}
+
 export async function buildCatalog(source, old, on, stop, known = []) {
   on({ t: 'Listando arquivos' });
-  const { root, files, empty } = await listFiles(source, n => on({ t: `Listando arquivos: ${n}` }), stop);
+  const { root, files, empty, lost } = await listFiles(source, n => on({ t: `Listando arquivos: ${n}` }), stop), pre = catOf(root) ? root + '/' : '';
+  // para uma pasta que não abriu, vale a leitura anterior: não ler não é o mesmo que ter sumido
+  const gone = async () => { throw Error('sem acesso'); }, under = p => lost.some(d => p.startsWith(nfc(pre + d)));
+  if (lost.length && old) {
+    for (const i of old.items) for (const e of i.files) { const p = from(i, e); if (under(p)) files.push({ p: p.slice(pre.length), size: e[1] * 1e6, get: gone }); }
+    for (const p of old.extra || []) if (under(p)) files.push({ p: p.slice(pre.length), get: gone });
+  }
   const videos = files.filter(f => VIDEO.test(f.p) && !/(^|\/)\.(unwanted|_)/.test(f.p));
   for (const f of videos) f.v = true;
   let n = 0;
@@ -56,40 +85,37 @@ export async function buildCatalog(source, old, on, stop, known = []) {
     if (++n % 50 === 0) on({ t: 'Vendo tamanhos', n, of: videos.length });
   }, stop);
 
-  const pre = catOf(root) ? root + '/' : '', cats = {}, extra = [], held = [], map = new Map(), prev = new Map((old?.items || []).map(i => [i.id, i])), mine = [...known].sort((a, b) => b.length - a.length);
+  const cats = {}, extra = [], held = [], map = new Map(), prev = new Map((old?.items || []).map(i => [i.id, i])), was = new Map((old?.held || []).map(h => [h[0], h]));
   for (const f of files) {
-    const full = nfc(pre + f.p), a = full.split('/'), c = catOf(a[0]);
+    const full = nfc(pre + f.p), w = where(full, known);
     // o que já foi separado pelo site não volta para a análise
-    if (/^(duplicatas|para revisar)\//i.test(f.p)) { const p = nfc(f.p); f.full = p; if (f.v) held.push([p, Math.round(f.size / 1e6), 0, 0, 0]); continue; }
+    if (/^(duplicatas|para revisar)\//i.test(f.p)) { const p = nfc(f.p), mb = Math.round(f.size / 1e6), o = was.get(p); f.full = p; if (f.v) held.push(o && o[1] === mb ? o : [p, mb, 0, 0, 0]); continue; }
     if (!f.v) extra.push(full);
-    if (c && a.length > 1) cats[c] ??= a[0];
-    const own = mine.find(k => full.startsWith(k + '/')), lv = own ? own.split('/').length : c && a.length > 1 ? 1 : 0, id = a.slice(0, lv + 1).join('/'), loose = a.length === lv + 1;
-    if (loose && !VIDEO.test(id)) continue;
-    let i = map.get(id);
-    if (!i) map.set(id, i = { id, own, top: a.slice(0, lv).join('/'), c, r: a[lv], files: [], j: 0, x: 0, loose });
-    if (f.v) i.files.push({ rel: loose ? i.r : a.slice(lv + 1).join('/'), f });
-    else if (/\.(exe|bat|scr|msi|cmd)$/i.test(f.p)) i.x++;
-    else if (/\.(url|txt|nfo|lnk|website|fdmdownload|part|!qb)$/i.test(f.p) || /\/\.unwanted\//.test(f.p)) i.j++;
+    if (w.c && full.includes('/')) cats[w.c] ??= full.split('/')[0];
+    if (!f.v) continue;
+    let i = map.get(w.id);
+    if (!i) map.set(w.id, i = { ...w, files: [] });
+    i.files.push({ rel: w.rel, f });
   }
   const items = [], work = [];
   for (const i of map.values()) {
-    if (!i.files.length) continue;
     i.c ||= i.files.filter(v => episodeOf(v.rel)).length > i.files.length / 2 ? 'S' : 'F';
     const o = prev.get(i.id), seen = new Map((o?.files || []).map(e => [e[0], e]));
-    i.files.sort((a, b) => a.rel.localeCompare(b.rel, 'pt', { numeric: true }));
-    const it = { id: i.id, top: i.top, c: i.c, r: i.r, n: o?.n || cleanName(i.r), d: o?.d || (i.own ? 'x:' + i.own : i.c), loose: i.loose ? 1 : 0, j: i.j, x: i.x, files: [] };
+    i.files.sort((a, b) => a.rel.localeCompare(b.rel, 'pt', { numeric: true }) || (a.rel < b.rel ? -1 : 1));
+    const it = { id: i.id, top: i.top, c: i.c, r: i.r, n: o?.n || nameOf(i), d: o?.d || (i.own ? 'x:' + i.own : i.c), loose: i.loose ? 1 : 0, j: 0, x: 0, files: [] };
     for (const k of ['o', 'z', 'f0', 'tv', 'm']) if (o?.[k]) it[k] = o[k];
     for (const v of i.files) {
       v.f.full = i.loose ? i.id : i.id + '/' + v.rel;
-      const mb = Math.round(v.f.size / 1e6), s = seen.get(v.rel), e = [v.rel, mb, 0, 0, 0];
+      const s = seen.get(v.rel), mb = v.f.bad && s ? s[1] : Math.round(v.f.size / 1e6), e = [v.rel, mb, 0, 0, 0];
       if (s && s[1] === mb && s[2]) e.splice(2, 3, s[2], s[3], s[4]); else work.push([v.f, e]);
       it.files.push(e); v.f.e = e; v.f.it = it;
     }
     items.push(it);
   }
-  const order = { F: 0, S: 1, D: 2 };
-  items.sort((a, b) => order[a.c] - order[b.c] || a.n.localeCompare(b.n, 'pt', { numeric: true }));
-  const cat = { v: 1, root, at: new Date().toISOString(), cats, items, extra, held, empty: empty.map(p => nfc(pre + p)), same: old?.same || [], gaps: old?.gaps || [] };
+  const cat = { v: 1, root, at: new Date().toISOString(), cats, items: sort(items), extra, held, empty: empty.map(p => nfc(pre + p)), same: old?.same || [], gaps: (old?.gaps || []).filter(g => old.root === root || map.has(g.i)), hid: [], lost: lost.map(d => nfc(pre + d.slice(0, -1))), bad: videos.filter(f => f.bad).length };
+  recount(cat);
+  // o que o Chrome esconde continua na lista até aparecer com um nome que ele mostra
+  if (old?.hid?.length) { const now = new Set(files.map(f => legal(nfc(pre + f.p)).toLowerCase())); cat.hid = old.hid.filter(p => !now.has(legal(p).toLowerCase())); }
   return { cat, videos, work };
 }
 

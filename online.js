@@ -8,7 +8,8 @@ export const tvdb = { token: '' };
 
 async function get(u, o) {
   for (let k = 0; k < 4; k++) {
-    const r = await fetch(u, o);
+    // um site que não responde não pode travar a fila inteira
+    const r = await fetch(u, { ...o, signal: AbortSignal.timeout(20000) });
     if (r.status === 404) return null;
     if (r.ok) return r.json();
     if (r.status !== 429) throw Error(r.status);

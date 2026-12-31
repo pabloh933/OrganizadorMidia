@@ -7,6 +7,7 @@ export const isSub = p => /\.(srt|ass|ssa|sub|idx|vtt)$/i.test(p);
 const KIND = [
   [/\.(exe|bat|scr|msi|cmd|apk|dmg|pkg|js|vbs)$/i, 'exe', 'Programa'],
   [/\.xml$|\/\.chapters\//i, 'aux', 'Dados do vídeo (capítulos)'],
+  [/\.crswap$/i, 'sob', 'Sobra de uma cópia que parou no meio'],
   [/\.(part|!qb|fdmdownload|crdownload|aria2|torrent)$/i, 'sob', 'Download incompleto'],
   [/\.(url|website|webloc|lnk|desktop)$/i, 'sob', 'Atalho para site'],
   [/\/\.unwanted\//i, 'sob', 'Sobra do programa de download'],
@@ -77,7 +78,8 @@ export function inspect(cat, items) {
     const n = i.files.length, tim = mid(i.files.filter(e => e[4]), 4), med = [...i.files].sort((a, b) => a[1] - b[1])[n >> 1][1], blank = i.files.filter(e => !episodeOf(e[0]));
     for (const e of i.files) {
       const x = at.get(from(i, e)), why = [];
-      if (/1xbet|bet365|\bsample\b|\bamostra\b|\.com[_-]promo/i.test(base(e[0]))) why.push('O nome parece de propaganda ou amostra');
+      if (!e[1]) why.push('Está vazio ou quase: sobra de uma cópia ou de um download que parou no meio');
+      else if (/1xbet|bet365|\bsample\b|\bamostra\b|\.com[_-]promo/i.test(base(e[0]))) why.push('O nome parece de propaganda ou amostra');
       else if (i.c === 'F' && n > 1 && e[1] < Math.max(...i.files.map(f => f[1])) * .1) why.push('Muito menor que o filme desta pasta');
       else if (i.c !== 'F' && n > 5 && med > 60 && e[1] < med * .12) why.push('Muito menor que os outros episódios: pode estar incompleto');
       else if (i.c !== 'F' && n > 5 && tim > 9 && e[4] && e[4] < tim * .3) why.push(`Dura só ${e[4]} min, e os outros uns ${tim}: pode estar cortado`);

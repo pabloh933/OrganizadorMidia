@@ -1,6 +1,6 @@
 // Tela de corte: acha onde um episódio termina e o outro começa, mostra e manda cortar.
 import { episodeOf, epTitle, safe } from './names.js';
-import { from, branch } from './tree.js';
+import { dated, from, branch } from './tree.js';
 import { facts, fill } from './pattern.js';
 import { pieces, tidy } from './dub.js';
 import * as split from './split.js';
@@ -76,7 +76,8 @@ async function look(x, on, live) {
     else { const P = (await split.pauses(x.m, T * (k / n - .1), T * (k / n + .1), p => on((k - 1 + p) / (n - 1)))).filter(p => p.len > .3).sort((p, q) => q.len * (1.5 - q.hush) - p.len * (1.5 - p.hush))[0]; if (P) b = { at: (P.from + P.to) / 2, sure: false, see: P.to + 1.6 }; }
     if (b) { x.cuts.push(b.at); x.sure &&= b.sure; x.see.set(b.at, b.see); } else x.sure = false;
   }
-  x.on = x.sure && x.cuts.length === n - 1; x.note = x.cuts.length < n - 1 ? 'não achei' : x.sure ? '' : 'confira';
+  const end = await split.last(x.m), torn = T - end > 30;
+  x.on = x.sure && x.cuts.length === n - 1 && !torn; x.note = torn ? `incompleto: acaba em ${clock(end)} de ${clock(T)}` : x.cuts.length < n - 1 ? 'não achei' : x.sure ? '' : 'confira';
   if (v && live()) await shots(x, v);
 }
 async function shots(x, v) {
@@ -104,7 +105,7 @@ function number() {
 const idOf = (x, k) => !x.q ? '' : x.own ? `S${two(x.q.s)}E${two(x.ids[k] ?? x.q.e[0] + k)}` : `S${two(x.q.s)}E${two(x.q.e[0])}${'abcdefgh'[k]}`;
 function output(x, k) {
   const o = c.opt(), i = item, t = x.names[k]?.trim(), sub = branch(i, x.e[0]);
-  const n = x.q ? fill(o.tpl.E, { ...facts([x.e], sub || c.cur(i).n, base(x.src), o), episodio: idOf(x, k), titulo: t }) : t || `${base(x.src).replace(MKV, '')} - Parte ${k + 1}`;
+  const n = x.q ? fill(dated(o.tpl.E, sub || c.cur(i).n, o), { ...facts([x.e], sub || c.cur(i).n, base(x.src), o), episodio: idOf(x, k), titulo: t }) : t || `${base(x.src).replace(MKV, '')} - Parte ${k + 1}`;
   return safe(n) + '.mkv';
 }
 
@@ -120,9 +121,11 @@ export function start(i, only) {
   paint(); $('cut').showModal(); if (rows.length === 1) edit(0);
 }
 function paint() {
+  const on_ = document.activeElement, in_ = on_?.closest?.('.kw') && on_.dataset.name !== undefined ? [on_.closest('.kw').dataset.n, on_.dataset.name, on_.selectionStart] : null;
   const { E } = c, n = rows.filter(x => x.on && x.cuts.length === x.n - 1), sum = n.reduce((a, x) => a + x.n, 0);
   $('kl').innerHTML = rows.map((x, k) => `<div class="kw${k === open_ ? ' now' : ''}" data-n="${k}"><input type="checkbox" class="ckp" ${x.on ? 'checked' : ''} ${x.cuts.length === x.n - 1 ? '' : 'disabled'} aria-label="Dividir ${E(base(x.src))}"><div class="kn"><small>${E(base(x.src))}</small>${x.names.map((t, z) => `<label><span class="num">${idOf(x, z) || z + 1}</span><input data-name="${z}" value="${E(t)}" aria-label="Nome da parte ${z + 1}"></label>`).join('')}</div><div class="kp">${x.pics.map((P, z) => `<figure>${P.map((s, y) => s ? `<img src="${s}" alt="${y ? 'depois' : 'antes'} do corte">` : '').join('')}<figcaption>${clock(x.cuts[z])}</figcaption></figure>`).join('') || (x.cuts.length ? `<span>${x.cuts.map(clock).join(' e ')}</span>` : '')}</div>${x.note ? `<em class="${x.note === 'cortado' ? 'z-ok' : 'z-rev'}">${E(x.note)}</em>` : ''}<button data-edit>${k === open_ ? 'Fechar' : 'Ajustar'}</button></div>`).join('');
   $('kok').disabled = !n.length; $('kok').textContent = n.length ? `Dividir ${n.length === 1 ? '1 vídeo' : `${n.length} vídeos`} em ${sum} partes` : 'Dividir'; $('kgo').hidden = !rows.some(x => !x.cuts.length);
+  if (in_) { const el = $('kl').querySelector(`[data-n="${in_[0]}"] [data-name="${in_[1]}"]`); el?.focus(); el?.setSelectionRange(in_[2], in_[2]); }
 }
 const work = async f => { const me = ++turn, live = () => me === turn && $('cut').open, say = t => { if (live()) $('kmsg').textContent = t; }; $('kgo').disabled = true; $('kst').hidden = false; try { await f(say, live); } finally { if (me === turn) { $('kgo').disabled = false; $('kst').hidden = true; } if ($('cut').open) paint(); } };
 const scan = L => work(async (say, live) => {
@@ -132,6 +135,8 @@ const scan = L => work(async (say, live) => {
 $('kgo').onclick = () => scan(rows.filter(x => !x.cuts.length));
 $('kst').onclick = () => { turn++; $('kst').hidden = true; $('kgo').disabled = false; $('kmsg').textContent = 'Parado. O que já foi encontrado continua na lista.'; };
 $('kway').onchange = e => { way = e.target.value; number(); paint(); };
+// guarda enquanto digita, porque a lista é refeita durante a busca
+$('kl').oninput = e => { const x = rows[e.target.closest('.kw')?.dataset.n]; if (x && e.target.dataset.name !== undefined) x.names[e.target.dataset.name] = e.target.value; };
 $('kl').onchange = e => { const x = rows[e.target.closest('.kw')?.dataset.n]; if (!x) return; if (e.target.matches('.ckp')) x.on = e.target.checked; else x.names[e.target.dataset.name] = e.target.value.replace(/[/\\:*?"<>|]/g, '').trim(); paint(); };
 $('kl').onclick = e => { if (!('edit' in e.target.dataset)) return; const k = +e.target.closest('.kw').dataset.n; if (k === open_) { shut(); paint(); } else edit(k); };
 
@@ -158,6 +163,9 @@ $('ked').onclick = async e => {
   else if (d.cutx) { x.cuts.splice(+d.cutx, 1); x.pics.splice(+d.cutx, 1); x.on = false; spots(); paint(); }
   else if (t.id === 'khere') {
     const at = v.currentTime; if (!x.m || at < 20 || at > x.m.seconds - 20) { $('kinfo').textContent = 'Muito perto do começo ou do fim.'; return; }
+    // trocar um corte por outro não pode deixar uma parte de poucos segundos
+    const stay = [...x.cuts]; if (stay.length >= x.n - 1) stay.splice(stay.reduce((a, q, k) => Math.abs(q - at) < Math.abs(stay[a] - at) ? k : a, 0), 1);
+    if (stay.some(q => Math.abs(q - at) < 20)) { $('kinfo').textContent = 'Muito perto de outro corte: cada parte precisa ter pelo menos 20 segundos.'; return; }
     if (x.cuts.length >= x.n - 1) x.cuts.splice(x.cuts.reduce((a, q, k) => Math.abs(q - at) < Math.abs(x.cuts[a] - at) ? k : a, 0), 1);
     x.cuts.push(at); x.cuts.sort((a, b) => a - b); x.note = ''; x.on = x.cuts.length === x.n - 1; v.pause(); spots(); paint();
     try { const w = await viewer(await file(x)); if (w) { await shots(x, w); paint(); } } catch { /* sem imagem */ }
@@ -169,6 +177,8 @@ $('cut').onclose = () => { turn++; shut(); };
 
 $('kok').onclick = () => {
   const done = number(), L = rows.filter(x => x.on && x.cuts.length === x.n - 1), jobs = L.map(x => ({ src: x.src, e: x.e, cuts: x.cuts, outs: x.names.map((_, k) => (dirOf(x.src) ? dirOf(x.src) + '/' : '') + output(x, k)) }));
+  const now_ = new Set(item.files.map(e => from(item, e).toLowerCase()));
+  for (const j of jobs) for (const o of j.outs) if (now_.has(o.toLowerCase())) { $('kmsg').textContent = `Já existe um arquivo chamado "${base(o)}"${o.toLowerCase() === j.src.toLowerCase() ? ': é o próprio vídeo que vai ser dividido' : ''}. Mude o nome da parte.`; return; }
   const seen = new Set(); for (const j of jobs) for (const o of j.outs) { if (seen.has(o.toLowerCase())) { $('kmsg').textContent = `Dois arquivos ficariam com o mesmo nome: ${base(o)}. Mude um dos nomes.`; return; } seen.add(o.toLowerCase()); }
   $('cut').close(); c.run(item, jobs, $('kor').value, way === 'seq' ? done : new Map());
 };

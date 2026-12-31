@@ -24,7 +24,7 @@ const show = t => t.replace(/\{(\w+)\}/g, (_, k) => k in WORD ? WORD[k].replace(
 // pares [hoje, fica, título] de cada tipo de nome
 function survey() {
   const R = { D: [], S: [], F: [], T: [], E: [], M: [] }, L = c.items(), seen = new Set();
-  for (const i of L) { const p = c.cur(i); if (p.s !== 'skip' && p.s !== 'rev' && 'DSF'.includes(p.d)) R[p.d].push([i.loose ? '' : i.r, folderName(i, p, c.me.opt), i]); }
+  for (const i of L) { const p = c.cur(i); if (p.s !== 'skip' && p.s !== 'rev' && 'DSF'.includes(p.d)) R[p.d].push([i.loose ? '' : i.r, folderName(i, p, c.full(), c.me.F), i]); }
   for (const [src, to, e, i, , home] of c.moves(L)) {
     const p = c.cur(i); if (p.s === 'skip' || p.s === 'rev' || !home || !to.startsWith(home + '/')) continue;
     R[i.c === 'F' ? 'M' : 'E'].push([base(src), base(to), i]);
@@ -50,7 +50,7 @@ function foreign() {
 export function draw() { clearTimeout(wait); wait = setTimeout(paint, 30); }
 function paint() {
   if (c.hidden()) return;
-  const { E, me } = c, o = me.opt, R = survey(), act = document.activeElement?.id;
+  const { E, me } = c, o = me.opt, R = survey(), act = document.activeElement?.id, at = document.activeElement?.selectionStart;
   const card = (k, name, note, sw) => {
     const L = R[k], same = L.filter(x => x[0] === x[1]).length, ch = L.length - same, t = tpl()[k], on = !sw || o[sw], mine = 'DSF'.includes(k);
     if (!L.length) return '';
@@ -69,7 +69,8 @@ ${mine && on ? `<button class="pri" data-plan ${todo.length ? '' : 'disabled'}>$
 <div class="opts"><label>Formato <select data-op="fmt">${Object.entries(WORDS).map(([k, w]) => `<option value="${k}"${o.fmt === k ? ' selected' : ''}>${w.join(' e ')}</option>`).join('')}</select></label><label>4K <select data-op="k4"><option value="">2160p</option><option value="1"${o.k4 ? ' selected' : ''}>4K</option></select></label><label>Separar com <select data-op="br"><option value="">traço: Nome - 1080p</option><option value="1"${/\[\{/.test(Object.values(tpl()).join('')) ? ' selected' : ''}>colchetes: Nome [1080p]</option></select></label><label>Temporada <select data-op="season"><option value="Temporada">Temporada 01</option><option value="Season"${o.season === 'Season' ? ' selected' : ''}>Season 01 (Jellyfin)</option></select></label></div>
 <h2>Pastas</h2><div class="pds">${card('D', c.label('D'), '', 'dir')}${card('S', c.label('S'), '', 'dir')}${card('F', c.label('F'), '', 'dir')}${card('T', 'Temporadas', extra ? '<b>Atenção:</b> o Jellyfin pede só "Season 01". Com mais coisas no nome, ele pode não reconhecer a temporada.' : 'O Jellyfin pede só "Season 01" aqui.', 'sea')}</div>
 <h2>Arquivos</h2><div class="pds">${card('E', 'Episódios', '', 'ren')}${card('M', 'Filmes', '', 'ren')}</div>${foreign()}`;
-  if (act && $(act) && $('pdl').contains($(act))) $(act).focus();
+  for (const [k, v] of dirty) if ($(k)) $(k).value = v;
+  if (act && $(act) && $('pdl').contains($(act))) { $(act).focus(); if (at != null) try { $(act).setSelectionRange(at, at); } catch { /* campo sem cursor */ } }
 }
 
 $('pdl').addEventListener('click', e => {
@@ -80,8 +81,11 @@ $('pdl').addEventListener('click', e => {
   else if (d.use) set(k, d.use);
   else if ('plan' in d) { const L = c.items().filter(i => c.easy(i) && c.cur(i).d === k); c.decide(L.map(i => [i, { s: 'ok' }])); c.tell(`${L.length} ${L.length === 1 ? 'título entrou' : 'títulos entraram'} no plano. Nada mudou na pasta ainda.`); draw(); }
 });
+// modelo digitado e ainda não confirmado
+const dirty = new Map();
+$('pdl').addEventListener('input', e => { if (e.target.id.startsWith('tp')) dirty.set(e.target.id, e.target.value); });
 $('pdl').addEventListener('change', e => {
-  const t = e.target, d = t.dataset;
+  const t = e.target, d = t.dataset; dirty.delete(t.id);
   if (d.sw) c.opt(d.sw, t.checked);
   else if (d.op === 'br') c.opt('tpl', Object.fromEntries(Object.entries(tpl()).map(([k, v]) => [k, brackets(v, !!t.value)])));
   else if (d.op) c.opt(d.op, d.op === 'k4' ? !!t.value : t.value);
