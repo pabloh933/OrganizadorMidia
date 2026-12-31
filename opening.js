@@ -80,13 +80,13 @@ async function shots(x) {
 }
 
 /* ---------- tela ---------- */
-export function start(i, only) {
+export function start(i, only, first) {
   if (c.busy()) { c.tell('Espere terminar, ou clique em Parar.'); return; }
   item = i; rows = i.files.filter(e => MKV.test(e[0] || i.id)).map(e => ({ src: from(i, e), e, q: episodeOf(e[0] || i.id), on: false, note: '', pics: [] })).filter(x => !only || only.has(x.src));
   rows.sort((a, b) => (a.q?.s ?? 0) - (b.q?.s ?? 0) || (a.q?.e[0] ?? 0) - (b.q?.e[0] ?? 0) || a.src.localeCompare(b.src, 'pt', { numeric: true })); if (!rows.length) { c.tell('Por enquanto, só dá para cortar vídeos MKV.'); return; }
   open_ = -1; all_ = false; $('ot').textContent = `Tirar a intro: ${c.cur(i).n}`; $('oed').hidden = true; $('ogo').hidden = rows.length < 2;
   $('om').textContent = rows.length > 1 ? 'Clique em "Achar sozinho": o site compara os episódios e procura a parte que se repete no começo, como a vinheta ou a abertura.' : 'Marque no vídeo onde a intro começa e onde termina.';
-  paint(); $('opn').showModal(); if (rows.length === 1) edit(0);
+  paint(); $('opn').showModal(); const k = first ? rows.findIndex(x => x.src === first) : rows.length === 1 ? 0 : -1; if (k > 39) { all_ = true; paint(); } if (k >= 0) edit(k);
 }
 function paint() {
   const { E } = c, n = rows.filter(x => x.on).length, sum = rows.filter(x => x.on).reduce((a, x) => a + x.b - x.a - x.left, 0);

@@ -32,6 +32,7 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Mostra o uso da placa de vídeo, do processador e da memória, com um medidor opcional para Windows.
 - Mostra os títulos em pastas, em lista ou em grade, com o que já está organizado no fim.
 - Tira a intro dos vídeos MKV sem converter: acha o trecho que se repete entre os episódios, mostra e emenda.
+- Abre a ficha de cada vídeo com tudo que dá para fazer: assistir, converter, tirar intro, dividir, renomear, marcar e excluir.
 - Busca capas e listas oficiais de episódios pelo título.
 - Ajustes na engrenagem, no rodapé da lateral, com o padrão dos nomes, a conversão, as capas e a lista de versões.
 
@@ -90,6 +91,7 @@ A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe 
 | `media.js` | lê codec, resolução e duração |
 | `intro.js` e `notice.js` | acha e tira a mensagem do início, e as telas dela |
 | `hevc.js`, `convert.js` | conversão para H.265 e troca segura do arquivo |
+| `episode.js` | ficha de um vídeo |
 | `opening.js` | tirar a intro |
 | `folders.js` | visão de pastas em Organizar |
 | `monitor.js` | uso do computador |

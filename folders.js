@@ -11,7 +11,7 @@ const sort = (a, b) => a.localeCompare(b, 'pt', { numeric: true });
 
 function file(i, e, name) {
   const p = from(i, e), v = c.me.F[p], tag = v === 'dup' ? 'Vai sair: duplicata' : v === 'rev' ? 'Vai para revisar' : '';
-  return `<li class="fr fv">${FILM}<span class="fn">${c.E(name)}</span>${tag ? `<em>${tag}</em>` : ''}<span class="fkd"><b class="k${c.cls(e[2])}">${c.CODEC[e[2]]}</b>${e[3] ? ' ' + c.RES[e[3]] : ''}</span><span class="fg">${c.mb(e[1])}</span>${c.tools(p)}</li>`;
+  return `<li class="fr fv">${FILM}<div class="fn"><button class="epn" data-ep="${c.E(p)}">${c.E(name)}</button></div>${tag ? `<em>${tag}</em>` : ''}<span class="fkd"><b class="k${c.cls(e[2])}">${c.CODEC[e[2]]}</b>${e[3] ? ' ' + c.RES[e[3]] : ''}</span><span class="fg">${c.mb(e[1])}</span>${c.tools(p)}</li>`;
 }
 // o que há dentro de uma pasta do título: subpastas primeiro, depois os arquivos
 function dir(i, at) {
@@ -39,6 +39,7 @@ export function click(e) {
   if (d.cat_) { const o = opened(); if (o[d.cat_]) delete o[d.cat_]; else o[d.cat_] = 1; c.keep(); c.list(`[data-cat_="${d.cat_}"]`); return true; }
   if (d.up) { shown[d.up] = (shown[d.up] || STEP) + STEP; c.list(); return true; }
   if (d.all) { c.apply(d.all); return true; }
+  const v = !t && !String(getSelection()) && e.target.closest('.fv')?.querySelector('[data-ep]'); if (v) { c.sheet(v.dataset.ep); return true; }
   const line = !t && !e.target.closest('.fv') && !String(getSelection()) && e.target.closest('.fr')?.querySelector('.fx'), key = d.in ?? line?.dataset?.in; if (key === undefined) return false;
   if (inside.has(key)) inside.delete(key); else inside.add(key); const a = e.target.closest('.tt'), i = c.at(a.dataset.k); a.outerHTML = row(i);
   document.querySelector(`#list [data-in="${CSS.escape(key)}"]`)?.focus({ preventScroll: true }); return true;

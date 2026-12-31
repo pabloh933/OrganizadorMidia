@@ -41,6 +41,7 @@ export function moved(to) { if (!id) return; dirty.clear(); id = to; pen = ''; p
 export function leave(quiet) { if (!id) return; dirty.clear(); id = ''; dir = null; c.solo(false); if (!quiet) { c.tab(back?.tab || 'org'); scrollTo(0, back?.y || 0); } if (location.hash) history.replaceState(null, '', c.base()); }
 export function fromHash() { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* endereço inválido */ } const [t, d] = h.split('::'), i = t && c.by().get(t); if (i) open(i, 'hash', d ?? null); else if (id) leave(); }
 
+export const dest = (i, p) => plan(i).find(m => m[0] === p)?.[1] || p;
 const plan = i => { const p = c.cur(i), as = () => ({ ...p, s: p.s || 'ok' }); return moves([i], as, c.label, c.opt(), true, c.F(), c.extra().filter(x => x.startsWith(i.id + '/') || i.loose && dirOf(x) === dirOf(i.id)), c.R(), c.taken(i)).filter(m => m[3] === i || !i.loose); };
 const home = i => { const p = c.cur(i); return p.s === 'skip' ? (i.loose ? dirOf(i.id) : i.id) : p.s === 'rev' ? REVIEW + '/' + i.id : c.label(p.d) + '/' + folderName(i, p, c.opt(), c.F()); };
 const bare = p => base(p).replace(/\.\w+$/, '');
@@ -53,7 +54,7 @@ const code = ep => ep ? `T${ep.s} E${ep.e.join('-')}${ep.l || ''}` : '';
 function file(i, m, h) {
   const { E, mb, info, tools } = c, [src, to, e, , twin] = m, now_ = side ? to : src, sub = e[2] < 0, mark = c.F()[src], r = c.R()[src] || {}, ep = !sub && i.c !== 'F' ? episodeOf(cut(now_, h)) || episodeOf(e[0]) : null, on = pick.has(src);
   const conv = e[0].startsWith(CONV + '/'), tag = mark === 'dup' ? '<em class="z-rev">Duplicata</em>' : mark === 'rev' ? '<em class="z-rev">Para revisar</em>' : twin && side ? '<em>Outra versão</em>' : c.R()[src] ? '<em class="z-ok">Ajustado</em>' : conv ? '<em class="z-ok">Convertido</em>' : '';
-  const row = `<div class="fi${on ? ' on' : ''}${mark && mark !== 'keep' ? ' out' : ''}" data-p="${E(src)}" draggable="true">${sub ? '<span class="ckp"></span>' : `<input type="checkbox" class="ckp" ${on ? 'checked' : ''} aria-label="Selecionar ${E(base(src))}">`}<span class="num">${code(ep)}</span><div><span>${E(base(now_))}</span>${side && base(src) !== base(to) ? `<small>hoje: ${E(base(src))}</small>` : ''}<small>${sub ? c.kind(src) : info(e)}</small></div>${tag}${sub ? '' : `<span class="tl"><button data-pen title="Ajustar" aria-label="Ajustar" aria-expanded="${pen === src}">${PEN}</button>${/\.mkv$/i.test(src) ? `<button data-scis title="Dividir este vídeo" aria-label="Dividir este vídeo">${CUT}</button>` : ''}${e[2] === 4 && c.olds(i, new Set([src])) ? '<button class="h5" data-hv1 title="Converter para H.265">H.265</button>' : ''}</span>`}${tools(src)}</div>`;
+  const row = `<div class="fi${on ? ' on' : ''}${mark && mark !== 'keep' ? ' out' : ''}" data-p="${E(src)}" draggable="true">${sub ? '<span class="ckp"></span>' : `<input type="checkbox" class="ckp" ${on ? 'checked' : ''} aria-label="Selecionar ${E(base(src))}">`}<span class="num">${code(ep)}</span><div>${sub ? `<span>${E(base(now_))}</span>` : `<button class="epn" data-ep="${E(src)}" title="Ver o que dá para fazer com este vídeo">${E(base(now_))}</button>`}${side && base(src) !== base(to) ? `<small>hoje: ${E(base(src))}</small>` : ''}<small>${sub ? c.kind(src) : info(e)}</small></div>${tag}${sub ? '' : `<span class="tl"><button data-pen title="Ajustar" aria-label="Ajustar" aria-expanded="${pen === src}">${PEN}</button>${/\.mkv$/i.test(src) ? `<button data-scis title="Dividir este vídeo" aria-label="Dividir este vídeo">${CUT}</button>` : ''}${e[2] === 4 && c.olds(i, new Set([src])) ? '<button class="h5" data-hv1 title="Converter para H.265">H.265</button>' : ''}</span>`}${tools(src)}</div>`;
   if (pen !== src) return row;
   const q = episodeOf(e[0]), S = r.s ?? q?.s ?? (seasonOfFolder(e[0]) || ''), N = r.e ?? q?.e[0] ?? '';
   return row + `<div class="fe" data-p="${E(src)}">${i.c === 'F' ? '' : `<label>Temporada <input type="number" min="0" max="999" id="pes" value="${S}"></label><label>Episódio <input type="number" min="0" max="9999" id="pee" value="${N}"></label>${q ? `<label class="wide">Título do episódio <input id="pet" value="${E(r.t || epTitle(q.t))}"></label>` : ''}`}<label class="wide">Nome do arquivo <input id="pen" value="${E(bare(to))}"></label><label class="wide">Pasta dentro do título <input id="ped" value="${E(away(to) ? '' : dirOf(cut(to, home(i))))}" placeholder="na própria pasta do título"></label><button data-orig>Voltar ao automático</button></div>`;
@@ -152,7 +153,8 @@ for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { down
 
 $('u1').addEventListener('click', e => {
   const t = e.target.closest('button') || e.target, d = t.dataset, row = t.closest('[data-p]'); flush();
-  const i = it(); if (!i) return;
+  const i = it(); if (!i || d.ep) return;
+  if (!e.target.closest('button,input,label,select,a') && e.target.closest('.fi') && !String(getSelection()) && c.isVid(row.dataset.p)) { c.sheet(row.dataset.p); return; }
   if (d.u) {
     const L = c.items(), at = L.indexOf(i);
     const S = dirs.filter(x => x), n = S.indexOf(dir);
