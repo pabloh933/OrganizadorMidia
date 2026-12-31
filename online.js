@@ -46,6 +46,13 @@ async function wiki(name, year, kind, l = 'pt') {
   return { img, en };
 }
 
+// Título exato, seguindo redirecionamentos: "Hora de Aventura" leva a "Adventure Time".
+async function original(name) {
+  const j = await get('https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=langlinks&lllang=en&titles=' + encodeURIComponent(name));
+  const p = Object.values(j?.query?.pages || {})[0];
+  return p && p.missing === undefined ? p.langlinks?.[0]?.['*'] || '' : '';
+}
+
 async function maze(q, year, loose) {
   const L = ((await get('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(bare(q)))) || []).map(x => x.show).filter(Boolean);
   const same = L.filter(s => nm(s.name) === nm(q)), y = year || yearOf(q);
@@ -67,7 +74,11 @@ export async function lookup(i, q) {
     return r;
   }
   let s = await maze(q || i.z || base, year, !!i.z || !!q), w = null;
-  if (!s) { w = await wiki(name, year, 'série'); if (w.en) s = await maze(w.en, year); }
+  if (!s) {
+    let en = await original(name);
+    if (!en) { w = await wiki(name, year, 'série'); en = w.en; }
+    if (en) s = await maze(en, year || (en.match(/\((\d{4})/) || [])[1]);
+  }
   if (s) {
     r.tv = { id: s.id, n: s.name, a: s.type === 'Animation' ? 1 : 0, s: await seasons(s) };
     r.img ||= https(s.image?.medium);
