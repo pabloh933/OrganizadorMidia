@@ -89,9 +89,9 @@ const groups = () => {
 const free = d => d.cap ? d.cap - bytes(d.o) : null;
 function side(M, sig) {
   const { E, vol, cat } = c, on = !$('bak').hidden, mb = total(M, x => x.mb);
-  const row = (id, name, big, small, bar) => { const d = id && D.L.find(x => x.id === id), b = `<button class="dk${d?.off ? ' off' : ''}" data-dk="${id}" aria-pressed="${on && sel === id}"><b>${E(name)}</b><em>${big}</em>${small}${bar === null ? '' : `<i><u style="width:${bar}%"></u></i>`}</button>`; return d ? `<div class="dr">${b}<button class="ej" data-dj="${id}" title="${d.off ? 'Conectar ou tirar da lista' : 'Remover disco'}" aria-label="${d.off ? 'Conectar ou tirar da lista' : 'Remover disco'}: ${E(name)}"><svg viewBox="0 0 24 24"><path d="M12 5l7 9H5zM5 19h14"/></svg></button></div>` : b; };
+  const row = (id, name, big, small, bar) => { const d = id && D.L.find(x => x.id === id), b = `<button class="dk${(d ? d.off : c.base.off()) ? ' off' : ''}" data-dk="${id}" aria-pressed="${on && sel === id}"><b>${E(name)}</b><em>${big}</em>${small}${bar === null ? '' : `<i><u style="width:${bar}%"></u></i>`}</button>`; const t = (d ? d.off : c.base.off()) ? 'Conectar ou tirar da lista' : d ? 'Remover disco' : 'Remover pasta principal'; return `<div class="dr">${b}<button class="ej" data-dj="${id}" title="${t}" aria-label="${t}: ${E(name)}"><svg viewBox="0 0 24 24"><path d="M12 5l7 9H5zM5 19h14"/></svg></button></div>`; };
   $('discs').hidden = false;
-  $('discs').innerHTML = row('', cat().root, vol(mb), `<span>Principal</span><span>${D.cap ? `de ${typed(D.cap)}` : `${num(M.length)} vídeos`}</span>`, D.cap ? Math.min(100, mb / D.cap * 100) : null)
+  $('discs').innerHTML = row('', cat().root, vol(mb), c.base.off() ? '<span>Principal, desconectada</span>' : `<span>Principal</span><span>${D.cap ? `de ${typed(D.cap)}` : `${num(M.length)} ${M.length === 1 ? 'vídeo' : 'vídeos'}`}</span>`, D.cap && !c.base.off() ? Math.min(100, mb / D.cap * 100) : null)
     + D.L.map(d => {
       if (!same(d)) return row(d.id, d.name, '', `<span>${d.off ? 'Desconectado' : 'Compare para ver os tamanhos'}</span>`, null);
       if (d.off) return row(d.id, d.name, vol(bytes(d.o)), '<span>Desconectado</span>', null);
@@ -102,8 +102,8 @@ const field = (id, label, v, hint) => `<label>${label}<input id="${id}" value="$
 export function draw() {
   const cat = c?.cat(); if (!cat) return; const M = main(), sig = M.reduce((a, x) => (a * 31 + x.p.length * 7 + x.mb) % 1e12, M.length), { E, vol } = c;
   if (sel && !disk()) sel = ''; side(M, sig); if ($('bak').hidden) return;
-  const d = disk(); $('bmain').hidden = !!d; $('bact').hidden = !d; $('bagain').textContent = d?.off ? 'Conectar' : 'Comparar de novo'; $('boff').textContent = d?.off ? 'Tirar da lista' : 'Remover disco'; $('bh').textContent = d ? d.name : cat.root;
-  $('bsub').textContent = d?.off ? 'Desconectado. Os números abaixo são da última comparação. Ligue o disco e clique em Conectar para copiar ou comparar.' : d ? 'Comparação com a pasta principal. Copie para cá o que ainda não tem cópia. Nada é apagado nem trocado em nenhum dos dois lados.' : 'Esta é a pasta principal, a que o site organiza. Os outros discos são comparados com ela.';
+  const d = disk(); $('bmain').hidden = !!d; $('bcon').hidden = !c.base.off(); $('bout').textContent = c.base.off() ? 'Tirar da lista' : 'Remover pasta'; $('bact').hidden = !d; $('bagain').textContent = d?.off ? 'Conectar' : 'Comparar de novo'; $('boff').textContent = d?.off ? 'Tirar da lista' : 'Remover disco'; $('bh').textContent = d ? d.name : cat.root;
+  $('bsub').textContent = d?.off ? 'Desconectado. Os números abaixo são da última comparação. Ligue o disco e clique em Conectar para copiar ou comparar.' : d ? 'Comparação com a pasta principal. Copie para cá o que ainda não tem cópia. Nada é apagado nem trocado em nenhum dos dois lados.' : c.base.off() ? 'A pasta principal está desconectada. A lista é da última leitura, e as suas escolhas continuam valendo. Conecte para assistir, reler ou organizar.' : 'Esta é a pasta principal, a que o site organiza. Os outros discos são comparados com ela.';
   if (!$('bset').contains(document.activeElement)) $('bset').innerHTML = (d ? field('bname', 'Nome na lista', d.name, 'Backup') : '') + field('bcap', 'Tamanho total do disco', typed(d ? d.cap : D.cap), 'Exemplo: 4 TB');
   if (!d) {
     const mb = total(M, x => x.mb); R = null;
@@ -147,7 +147,7 @@ async function add() {
   let name = h.name.replace(/[\\/:]/g, '').trim(); if (!name || name === root) name = `Disco ${D.L.length + 2}`;
   compare({ id: String(Date.now()), h: x, name, cap: 0, o: null });
 }
-$('discs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('dadd' in b.dataset) add(); else if (b.dataset.dj) out(b.dataset.dj); else if ('dre' in b.dataset) $('again').click(); else show(b.dataset.dk); };
+$('discs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('dadd' in b.dataset) add(); else if ('dj' in b.dataset) out(b.dataset.dj); else if ('dre' in b.dataset) $('again').click(); else show(b.dataset.dk); };
 $('bagain').onclick = () => { if (idle()) { if (disk().off) link(disk()); else compare(disk()); } };
 // Discos tirados da lista ficam guardados, para voltarem com nome, tamanho e comparação.
 const back = d => { D.old = (D.old || []).filter(x => x !== d); delete d.off; };
@@ -156,14 +156,15 @@ const known = L => { const S = new Set(L.map(f => low(f[0]) + '|' + f[1])); retu
 // remover: só desconectar, e o disco continua na lateral, ou tirar da lista de vez
 let leaving = null;
 function out(id) {
-  if (!idle()) return; const d = leaving = D.L.find(x => x.id === id); if (!d) return;
-  $('djt').textContent = d.off ? `"${d.name}" está desconectado` : `Remover "${d.name}"`; $('djo').textContent = d.off ? 'Conectar' : 'Desconectar'; $('djk').textContent = d.off ? 'Ligue o disco antes de clicar em Conectar.' : 'Desconectar: o disco continua na lateral, com os números da última comparação, e o site para de usar ele.';
-  $('djs').hidden = !!d.off; $('djd').showModal(); $('djo').focus();
+  if (!idle()) return; const d = leaving = id ? D.L.find(x => x.id === id) : { main: true, name: c.cat().root, off: c.base.off() }; if (!d) return;
+  $('djm').textContent = d.main ? 'Tirar da lista: some da lateral e o site volta para a tela inicial. A leitura e as suas escolhas ficam guardadas, e a pasta aparece lá para abrir de novo com um clique.' : 'Tirar da lista: some da lateral, mas o site lembra do nome, do tamanho e do que já foi copiado. Para voltar, use "Adicionar disco".';
+  $('djt').textContent = d.off ? `"${d.name}" está desconectado` : `Remover "${d.name}"`; $('djo').textContent = d.off ? 'Conectar' : 'Desconectar'; $('djk').textContent = d.off ? (d.main ? 'Confira se o servidor ou o disco está ligado antes de clicar em Conectar.' : 'Ligue o disco antes de clicar em Conectar.') : d.main ? 'Desconectar: a pasta continua na lateral e dá para ver a lista e planejar, mas o site para de usar os arquivos.' : 'Desconectar: o disco continua na lateral, com os números da última comparação, e o site para de usar ele.';
+  $('djs').hidden = !!d.off || !!d.main; $('djd').showModal(); $('djo').focus();
 }
 $('djn').onclick = () => $('djd').close();
-$('djo').onclick = async () => { const d = leaving; $('djd').close(); if (d.off) { link(d); return; } d.off = true; memo.delete(d.id); await save(); draw(); c.tell(`"${d.name}" desconectado. O site não usa mais o disco. Antes de puxar o cabo, ejete também pelo computador.`); };
-$('boff').onclick = () => out(sel);
-$('djl').onclick = async () => { $('djd').close(); if (!idle()) return; const d = leaving; D.L = D.L.filter(x => x !== d); if (d.o) D.old = [d, ...(D.old || [])].slice(0, 12); memo.delete(d.id); if (sel === d.id) sel = ''; await save(); draw(); c.tell(`"${d.name}" saiu da lista. Nada foi apagado no disco, e o site lembra dele se você adicionar de novo.`); };
+$('djo').onclick = async () => { const d = leaving; $('djd').close(); if (d.main) { if (d.off) c.base.plugIn(); else c.base.plugOut(); return; } if (d.off) { link(d); return; } d.off = true; memo.delete(d.id); await save(); draw(); c.tell(`"${d.name}" desconectado. O site não usa mais o disco. Antes de puxar o cabo, ejete também pelo computador.`); };
+$('boff').onclick = $('bout').onclick = () => out(sel); $('bcon').onclick = () => c.base.plugIn();
+$('djl').onclick = async () => { $('djd').close(); if (!idle()) return; const d = leaving; if (d.main) { c.base.putAway(); return; } D.L = D.L.filter(x => x !== d); if (d.o) D.old = [d, ...(D.old || [])].slice(0, 12); memo.delete(d.id); if (sel === d.id) sel = ''; await save(); draw(); c.tell(`"${d.name}" saiu da lista. Nada foi apagado no disco, e o site lembra dele se você adicionar de novo.`); };
 $('bset').onchange = async e => {
   const d = disk(), v = e.target.value.trim();
   if (e.target.id === 'bname') { if (v) d.name = v.slice(0, 40); } else { const n = size(v); if (v && !n) { c.tell('Escreva o tamanho assim: 4 TB ou 500 GB.'); return; } if (d) d.cap = n; else D.cap = n; }

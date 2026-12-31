@@ -152,7 +152,7 @@ function use(c) {
     for (const g of x.diff.concat(x.twin.filter(g => g.sure !== 'yes'))) for (const y of g) if (me.F[y.p]) { if (me.F[y.p] !== 'keep') n++; delete me.F[y.p]; }
     me.v7 = 1; keep(); if (n) setTimeout(() => tell(`Desmarquei ${n} ${n === 1 ? 'vídeo que tinha' : 'vídeos que tinham'} o mesmo número de outro, mas sem dar para confirmar que era cópia.`), 300);
   }
-  $('start').hidden = true; $('hero').hidden = $('work').hidden = false;
+  $('start').hidden = $('olds').hidden = true; $('hero').hidden = $('work').hidden = false;
   $('where').textContent = `Lida em ${new Date(c.at).toLocaleDateString('pt-BR')}`;
   const at = room || $('fc').value;
   $('fc').innerHTML = '<option value="">Todas as pastas</option>' + ['F', 'S', 'D'].filter(k => I.some(i => i.c === k)).map(k => `<option value="${k}">${E(label(k))}</option>`).join('');
@@ -324,7 +324,7 @@ async function run(source) {
     const bad = I.reduce((a, i) => a + (i.k[0]?.[0] || 0), 0);
     if (part && done) tell(`Pasta "${at?.r || part.name}" relida${part.it && !at && !by.has(part.it.id) ? '. Ela não tem mais vídeos' : ''}${diff?.text ? ': ' + diff.text : '. Nada mudou nos vídeos'}.`);
     else say(done ? `Análise pronta: ${I.length} títulos.` + (diff?.text ? ` Desde a última leitura: ${diff.text}.` : '') + (bad ? ` ${bad} vídeos não puderam ser lidos.` : '') : `Leitura interrompida. Clique em "${part ? 'Reler só esta pasta' : 'Reler a pasta'}" para continuar de onde parou.`);
-  } catch (e) { console.error(e); say('Não consegui ler essa pasta. Confira se ela está conectada e tente de novo.'); } finally { busy = false; }
+  } catch (e) { console.error(e); say('Não consegui ler essa pasta. Confira se ela está conectada e tente de novo.'); if (source.handle && cat && source.handle === handle && cat.root.normalize('NFC') === handle.name.normalize('NFC') && !await awake(handle)) plug(false); } finally { busy = false; }
 }
 // O que mudou desde a última leitura, em uma frase, e o que foi apagado: out traz [caminho, MB].
 // Um vídeo que saiu e outro do mesmo tamanho que apareceu são o mesmo, em outro lugar.
@@ -364,11 +364,52 @@ function news() {
   }
   keep();
 }
+/* ---------- a pasta principal também sai e volta ---------- */
+// As pastas que saíram ficam guardadas, com a última leitura: { root, h: acesso, cat }.
+const off = () => !!cat && me.off === cat.root, plug = on => { const v = on ? '' : cat.root; if ((me.off || '') !== v) { me.off = v; keep(); backup.draw(); } };
+const bases = async () => { const L = await take('bases'); return Array.isArray(L) ? L.filter(b => b?.cat && b.root) : []; };
+const shelve = async () => { if (cat) await put('bases', [{ root: cat.root, h: handle || await take('dir') || null, cat: slim() }, ...(await bases()).filter(b => b.root !== cat.root)].slice(0, 4)); };
+const awake = async h => { try { for await (const _ of h.keys()) break; return true; } catch { return false; } };
+// Volta a usar a pasta. Se ela mudou de lugar, pede de novo e mantém tudo o que já se sabia.
+async function plugIn() {
+  if (busy) { tell('Espere terminar, ou clique em Parar.'); return; } lost_ = false;
+  if (!await reach('read')) {
+    if (!lost_ || !window.showDirectoryPicker) return; tell(`Não achei "${cat.root}" no lugar de antes. Se ela já está ligada, escolha a pasta de novo.`);
+    let h; try { h = await showDirectoryPicker({ id: 'midia', mode: 'read' }); } catch { return; }
+    if (h.name.normalize('NFC') !== cat.root.normalize('NFC')) { tell(`Escolha a pasta "${cat.root}". Você escolheu "${h.name}". Para usar outra, clique em "Trocar de pasta".`); return; }
+    handle = h; LIVE.clear(); put('dir', h); plug(true);
+  }
+  tell(`"${cat.root}" conectada. Se algo mudou nela, clique em "Reler a pasta".`);
+}
+function plugOut() { plug(false); LIVE.clear(); tell(`"${cat.root}" desconectada. A lista e as suas escolhas continuam aqui, e o site não usa mais a pasta.`); }
+// Tira da lateral e volta para a tela inicial, que oferece a pasta de novo. Recarregar garante que nada da pasta antiga fique em uso.
+async function putAway() {
+  if (busy) return; const root = cat.root; await shelve();
+  if (!(await bases()).some(b => b.root === root)) { tell('O navegador não conseguiu guardar a leitura, então a pasta continua na lista.'); return; }
+  delete me.off; keep(); await put('cat', null); await put('dir', null); mine = false; history.replaceState(null, '', location.pathname + location.search); location.reload();
+}
+async function olds() {
+  const L = cat ? [] : await bases(); $('olds').hidden = !L.length || !!cat;
+  $('olds').innerHTML = L.length ? '<h2>Pastas que você já usou</h2>' + L.map((b, k) => `<button data-old="${k}"><b>${E(b.root)}</b><span>${b.cat.items.length.toLocaleString('pt-BR')} ${b.cat.items.length === 1 ? 'título' : 'títulos'}, lida em ${new Date(b.cat.at).toLocaleDateString('pt-BR')}</span></button>`).join('') : '';
+}
+$('olds').onclick = async e => {
+  const k = e.target.closest('[data-old]')?.dataset.old; if (k === undefined || busy) return; const L = await bases(), b = L[k]; if (!b) return;
+  let ok = false; try { ok = !!b.h && await b.h.requestPermission({ mode: 'read' }) === 'granted' && await awake(b.h); } catch { /* continua desconectada */ }
+  try { use(sane(b.cat)); } catch { tell('A leitura guardada está com defeito. Clique em "Escolher pasta".'); return; }
+  handle = b.h; await put('dir', b.h); await store(); await put('bases', L.filter(x => x !== b)); plug(ok); backup.draw(); if (half()) warn(HALF); online();
+  tell(ok ? `"${b.root}" está de volta, com as suas escolhas. Se algo mudou nela, clique em "Reler a pasta".` : `"${b.root}" está de volta, mas desconectada. Ligue o servidor ou o disco e clique em Conectar.`);
+};
 async function pick() {
   if (busy) return;
   if (!window.showDirectoryPicker) { $('dir').click(); return; }
-  try { handle = await showDirectoryPicker({ id: 'midia', mode: 'read' }); } catch (e) { if (e.name !== 'AbortError') $('dir').click(); return; }
-  put('dir', handle); run({ handle });
+  let h; try { h = await showDirectoryPicker({ id: 'midia', mode: 'read' }); } catch (e) { if (e.name !== 'AbortError') $('dir').click(); return; }
+  // outra pasta no lugar desta: a de agora fica guardada, e a nova volta com o que já se sabia dela
+  const name = h.name.normalize('NFC');
+  if (cat?.root.normalize('NFC') !== name) {
+    const L = await bases(), b = L.find(x => x.root.normalize('NFC') === name); if (cat) await shelve();
+    if (b) try { use(sane(b.cat)); await put('bases', (await bases()).filter(x => x.root !== b.root)); } catch { /* lê do zero */ }
+  }
+  LIVE.clear(); handle = h; delete me.off; keep(); put('dir', handle); run({ handle });
 }
 document.querySelectorAll('.pick').forEach(b => { b.onclick = pick; });
 $('dir').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) run({ files }); };
@@ -376,7 +417,7 @@ $('warna').onclick = () => half() ? reach('readwrite') : $('again').onclick();
 $('again').onclick = async () => {
   if (busy) { tell('Espere terminar, ou clique em Parar.'); return; } handle ||= await take('dir');
   if (!handle?.requestPermission) return pick();
-  try { if (await handle.requestPermission({ mode: 'read' }) === 'granted') run({ handle }); else tell('Sem a permissão do navegador, não dá para reler. Clique de novo e escolha Permitir.'); } catch { pick(); }
+  try { if (await handle.requestPermission({ mode: 'read' }) === 'granted') { plug(true); run({ handle }); } else tell('Sem a permissão do navegador, não dá para reler. Clique de novo e escolha Permitir.'); } catch { pick(); }
 };
 $('stop').onclick = () => { stop = true; netRun++; say(busy ? 'Parando…' : ''); };
 
@@ -729,6 +770,7 @@ async function fix() {
   try { t = await mend(handle, half()); delete me.Q[cat.root]; keep(); } catch (e) { console.error(e); tell(`Ainda não consegui arrumar: ${why(e)}. Tente de novo quando o servidor responder.`); return; } finally { busy = false; }
   await run({ handle }); tell(t + ' Se você estava fazendo outra mudança, clique de novo.');
 }
+let lost_ = false; // a pasta não respondeu
 async function reach(mode) {
   const wr = mode === 'readwrite';
   if (!window.showDirectoryPicker) { tell(wr ? 'Mudar a pasta só funciona no Chrome ou no Edge de um computador.' : 'Escolha a pasta de novo para assistir: este navegador não guarda o acesso.'); return null; }
@@ -740,10 +782,11 @@ async function reach(mode) {
     }
     if (await handle.requestPermission({ mode }) !== 'granted') { tell(wr ? 'Sem a permissão do navegador, nada mudou na pasta.' : 'Sem a permissão do navegador, não dá para abrir o vídeo.'); return null; }
     // servidor desligado ou pasta desconectada: melhor dizer isso do que errar arquivo por arquivo
-    try { for await (const _ of handle.keys()) break; } catch { tell(`A pasta "${handle.name}" não respondeu. Confira no ${FM} se o servidor está conectado e tente de novo.`); return null; }
+    try { for await (const _ of handle.keys()) break; } catch { lost_ = true; plug(false); LIVE.clear(); tell(`A pasta "${handle.name}" não respondeu. Confira no ${FM} se o servidor está conectado e tente de novo.`); return null; }
+    plug(true);
     if (wr && half() && !busy) { await fix(); return null; }
     return handle;
-  } catch (e) { tell(e.name === 'AbortError' ? 'Nenhuma pasta escolhida.' : 'O navegador não liberou essa pasta. Nada mudou.'); return null; }
+  } catch (e) { lost_ = e.name !== 'AbortError'; tell(e.name === 'AbortError' ? 'Nenhuma pasta escolhida.' : 'O navegador não liberou essa pasta. Nada mudou.'); return null; }
 }
 // Enquanto a pasta muda fica um sinal guardado. Se a aba fechar no meio, o próximo início pede para reler.
 let letGo = null;
@@ -1047,7 +1090,7 @@ async function task(f) {
 }
 const copy = async (t, name) => { try { await navigator.clipboard.writeText(t); tell('Comando copiado. Cole no Shell do TrueNAS.'); } catch { save(new Blob([t], { type: 'text/plain' }), name); } };
 hidden.setup({ cat: () => cat, E, tell, copy, task, redo: () => { use(cat); store(); } });
-backup.setup({ cat: () => cat, cur, E, vol, tell, task, reach, put, take, busy: () => busy, open: visit });
+backup.setup({ cat: () => cat, cur, E, vol, tell, task, reach, put, take, busy: () => busy, open: visit, base: { off, plugIn, plugOut, putAway } });
 const JOB = {
   me, keep, note, half: () => !!half(), cat: () => cat, gb: vol, say, tell, reach, begin, end, fresh, busy: () => busy, stopped: () => stop,
   // o novo entra na lista ao lado do original. O de um vídeo solto ganha a pasta própria.
@@ -1067,7 +1110,7 @@ const JOB = {
 };
 convert.setup(JOB); episode.setup({ E, cls, CODEC, RES, mb, day, cur, items: () => I, R: () => me.R, F: () => me.F, dest: page.dest, notes: notice.count, subs: p => { const s = p.replace(/\.\w+$/, ''); return (cat.extra || []).filter(x => isSub(x) && x.startsWith(s + '.')).length; }, change, mark, see: watch, reveal, ask,
   // só lê se a permissão já existe: abrir a ficha não deve pedir nada
-  peek: async p => { if (LIVE.has(p)) return LIVE.get(p)(); if (!handle || await handle.queryPermission?.({ mode: 'read' }) !== 'granted') return null; return (await folder(handle).file(p))?.h.getFile() || null; },
+  peek: async p => { if (LIVE.has(p)) return LIVE.get(p)(); if (!handle || off() || await handle.queryPermission?.({ mode: 'read' }) !== 'granted') return null; return (await folder(handle).file(p))?.h.getFile() || null; },
   hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), opening: opening.start, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), duo: i => convert.duo(i, I), face: (a, b) => FACE(a, b), keepOld: (i, a, b) => keepOld(i, a, b),
   closed: () => { if (!page.now() && at_ === 'org' && vw() === 'p') list(); } });
 opening.setup({ ...JOB, E, cur, live: p => live(p) });
@@ -1098,4 +1141,5 @@ else {
     if (half()) warn(HALF); else if (me.op) warn('A última mudança na pasta não terminou: a aba fechou no meio. Releia a pasta para conferir o que mudou.');
     online();
   } catch (e) { console.error(e); cat = null; I = []; $('start').hidden = false; $('hero').hidden = $('work').hidden = $('discs').hidden = true; say('A última leitura guardada está com defeito. Escolha a pasta de novo.'); }
+  olds();
 }
