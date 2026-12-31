@@ -18,6 +18,13 @@ const spot = ({ i, e, p }) => i.loose ? `${dirOf(p) ? dirOf(p) + '/' : ''}${lega
 const weight = R => R.reduce((a, x) => a + x.e[1], 0), length = x => x.e[4] || x.e[1] / 34, long = R => R.reduce((a, x) => a + length(x), 0);
 const rate = x => x.e[1] / length(x);
 export const count = (i, only) => all([i]).filter(x => (!only || only.has(x.p)) && /\.mkv$/i.test(x.p)).length;
+// Pares para comparar: o original e o convertido, também quando o original é um vídeo solto e o convertido ganhou pasta própria.
+export function duo(i, items) {
+  const row = (t, e) => ({ p: from(t, e), e }), L = pairs(i).map(([a, b]) => [row(i, a), row(i, b)]);
+  if (i.loose) { const to = spot({ i, e: i.files[0], p: i.id }), t = items.find(x => !x.loose && to.startsWith(x.id + '/')), e = t?.files.find(f => from(t, f) === to); if (e) L.push([row(i, i.files[0]), row(t, e)]); }
+  else if (/ - H265$/.test(i.id)) for (const o of items) if (o.loose && o.top === i.top) { const to = spot({ i: o, e: o.files[0], p: o.id }), e = to.startsWith(i.id + '/') && i.files.find(f => from(i, f) === to); if (e) L.push([row(o, o.files[0]), row(i, e)]); }
+  return L;
+}
 const span = m => m < 1.5 ? '1 min' : m < 90 ? `${Math.round(m)} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} dias`;
 
 const TELL = { new: ['O original não muda de lugar nem é apagado.', 'Enquanto os dois existirem, a pasta ocupa mais. Depois de assistir, abra o título e clique em "Excluir originais convertidos".'], swap: [`O original vai para "${REVIEW}", na pasta principal, e não é apagado.`, 'O espaço só é liberado quando você excluir os originais, em Duplicatas, "Já separadas no servidor".'] };
