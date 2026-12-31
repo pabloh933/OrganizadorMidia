@@ -312,3 +312,5 @@ dialog .wd{padding:10px 14px;margin:8px 0;max-height:240px;overflow:auto}dialog 
 .epb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px;padding-top:16px;border-top:1px solid var(--ln)}.epb>button{border-radius:99px}.epb .seg{margin:0 auto 0 0}
 @media(max-width:640px){.ep2{grid-template-columns:minmax(0,1fr)}.eph{flex-wrap:wrap}.eph>div:first-child{flex:1 1 100%}#epq{margin-left:auto}#epf{grid-template-columns:1fr 1fr}#epf label.wide{grid-column:1/-1}}
 #epp{grid-template:minmax(0,1fr)/minmax(0,1fr)}#epp>span{display:none}
+
+.dr{display:grid;grid-template-columns:minmax(0,1fr) 28px;align-items:center}.dr .dk span{white-space:normal}.ej{min-height:34px;width:28px;padding:0;display:grid;place-items:center;border-color:transparent;background:none;border-radius:10px;color:var(--mut)}.ej:hover,.ej:focus-visible{color:inherit;border-color:var(--ln)}.ej svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.dk.off{opacity:.65}

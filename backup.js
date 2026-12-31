@@ -78,7 +78,7 @@ function versus(d, M, sig) {
 }
 const main = () => c.cat().items.flatMap(i => i.files.map(e => ({ p: from(i, e), mb: e[1], i })));
 // os arquivos da pasta principal mudaram de lugar pelo site: a ligação vai junto
-export function moved(ok) { for (const { o: O } of D.L) if (O) for (const [a, b] of ok) if (O.links[a]) { O.links[b] = O.links[a]; delete O.links[a]; } else { const f = O.files.find(y => low(y[0]) === low(a)); if (f) O.links[b] = f[0]; } memo.clear(); if (D.L.length) save(); }
+export function moved(ok) { for (const { o: O } of [...D.L, ...(D.old || [])]) if (O) for (const [a, b] of ok) if (O.links[a]) { O.links[b] = O.links[a]; delete O.links[a]; } else { const f = O.files.find(y => low(y[0]) === low(a)); if (f) O.links[b] = f[0]; } memo.clear(); if (D.L.length || D.old?.length) save(); }
 const groups = () => {
   const G = new Map(), add = (k, n, p, mb) => { const g = G.get(k) || G.set(k, { k, n, P: [], mb: 0 }).get(k); g.P.push(p); g.mb += mb; };
   if (view === 'miss') for (const x of R.miss) add(x.i.id, c.cur(x.i).n, x.p, x.mb);
@@ -89,20 +89,21 @@ const groups = () => {
 const free = d => d.cap ? d.cap - bytes(d.o) : null;
 function side(M, sig) {
   const { E, vol, cat } = c, on = !$('bak').hidden, mb = total(M, x => x.mb);
-  const row = (id, name, big, small, bar) => `<button class="dk" data-dk="${id}" aria-pressed="${on && sel === id}"><b>${E(name)}</b><em>${big}</em>${small}${bar === null ? '' : `<i><u style="width:${bar}%"></u></i>`}</button>`;
+  const row = (id, name, big, small, bar) => { const d = id && D.L.find(x => x.id === id), b = `<button class="dk${d?.off ? ' off' : ''}" data-dk="${id}" aria-pressed="${on && sel === id}"><b>${E(name)}</b><em>${big}</em>${small}${bar === null ? '' : `<i><u style="width:${bar}%"></u></i>`}</button>`; return d ? `<div class="dr">${b}<button class="ej" data-dj="${id}" title="${d.off ? 'Conectar ou tirar da lista' : 'Remover disco'}" aria-label="${d.off ? 'Conectar ou tirar da lista' : 'Remover disco'}: ${E(name)}"><svg viewBox="0 0 24 24"><path d="M12 5l7 9H5zM5 19h14"/></svg></button></div>` : b; };
   $('discs').hidden = false;
   $('discs').innerHTML = row('', cat().root, vol(mb), `<span>Principal</span><span>${D.cap ? `de ${typed(D.cap)}` : `${num(M.length)} vídeos`}</span>`, D.cap ? Math.min(100, mb / D.cap * 100) : null)
     + D.L.map(d => {
-      if (!same(d)) return row(d.id, d.name, '', '<span>Compare para ver os tamanhos</span>', null);
-      const v = versus(d, M, sig); return row(d.id, d.name, vol(bytes(d.o)), v.r.miss.length ? `<span>Faltam ${vol(v.S.miss)}</span><span>${d.cap ? `de ${typed(d.cap)}` : `${Math.floor(v.S.both / v.all * 100)}% copiado`}</span>` : '<span class="okt">Tudo copiado</span>', v.S.both / v.all * 100);
+      if (!same(d)) return row(d.id, d.name, '', `<span>${d.off ? 'Desconectado' : 'Compare para ver os tamanhos'}</span>`, null);
+      if (d.off) return row(d.id, d.name, vol(bytes(d.o)), '<span>Desconectado</span>', null);
+      const v = versus(d, M, sig); return row(d.id, d.name, vol(bytes(d.o)), v.r.miss.length ? `<span>Faltam ${vol(v.S.miss)}</span><span>${d.cap ? `de ${typed(d.cap)}` : `${Math.floor(v.S.both / v.all * 100)}%`}</span>` : '<span class="okt">Tudo copiado</span>', v.S.both / v.all * 100);
     }).join('') + `<p><button class="lk" data-dre>Reler a pasta</button>${window.showDirectoryPicker ? '<button class="lk" data-dadd>Adicionar disco</button>' : ''}</p>`;
 }
 const field = (id, label, v, hint) => `<label>${label}<input id="${id}" value="${c.E(v)}" placeholder="${hint}" autocomplete="off"></label>`;
 export function draw() {
   const cat = c?.cat(); if (!cat) return; const M = main(), sig = M.reduce((a, x) => (a * 31 + x.p.length * 7 + x.mb) % 1e12, M.length), { E, vol } = c;
   if (sel && !disk()) sel = ''; side(M, sig); if ($('bak').hidden) return;
-  const d = disk(); $('bmain').hidden = !!d; $('bact').hidden = !d; $('bh').textContent = d ? d.name : cat.root;
-  $('bsub').textContent = d ? 'Comparação com a pasta principal. Copie para cá o que ainda não tem cópia. Nada é apagado nem trocado em nenhum dos dois lados.' : 'Esta é a pasta principal, a que o site organiza. Os outros discos são comparados com ela.';
+  const d = disk(); $('bmain').hidden = !!d; $('bact').hidden = !d; $('bagain').textContent = d?.off ? 'Conectar' : 'Comparar de novo'; $('boff').textContent = d?.off ? 'Tirar da lista' : 'Remover disco'; $('bh').textContent = d ? d.name : cat.root;
+  $('bsub').textContent = d?.off ? 'Desconectado. Os números abaixo são da última comparação. Ligue o disco e clique em Conectar para copiar ou comparar.' : d ? 'Comparação com a pasta principal. Copie para cá o que ainda não tem cópia. Nada é apagado nem trocado em nenhum dos dois lados.' : 'Esta é a pasta principal, a que o site organiza. Os outros discos são comparados com ela.';
   if (!$('bset').contains(document.activeElement)) $('bset').innerHTML = (d ? field('bname', 'Nome na lista', d.name, 'Backup') : '') + field('bcap', 'Tamanho total do disco', typed(d ? d.cap : D.cap), 'Exemplo: 4 TB');
   if (!d) {
     const mb = total(M, x => x.mb); R = null;
@@ -120,38 +121,70 @@ export function draw() {
 ${L.length && view !== 'diff' ? `<p class="act"><button class="pri" data-bgo>${view === 'miss' ? 'Copiar para este disco' : 'Trazer para a pasta principal'}: ${num(n)} ${n === 1 ? 'vídeo' : 'vídeos'}, ${vol(mb)}</button>${P.length ? '<button data-bclr>Limpar seleção</button>' : ''}</p>` : ''}
 ${L.slice(0, lim).map(g => `<details class="wt"><summary>${view === 'diff' ? '' : `<input type="checkbox" data-bk="${E(g.k)}" ${pick.has(g.k) ? 'checked' : ''} aria-label="Selecionar ${E(g.n)}">`}<b>${E(g.n)}</b><span>${num(g.P.length)} ${g.P.length === 1 ? 'vídeo' : 'vídeos'}, ${vol(g.mb)}</span></summary><div class="wl">${g.P.slice(0, 200).map(p => `<div>${E(p)}</div>`).join('')}${g.P.length > 200 ? `<div>e mais ${g.P.length - 200}</div>` : ''}</div></details>`).join('') || '<p>Nada aqui.</p>'}${L.length > lim ? `<button class="more" data-bmore>Mostrar mais ${Math.min(60, L.length - lim)}</button>` : ''}`;
 }
-async function allow(d, mode) { try { if (await d.h.requestPermission({ mode }) === 'granted') return true; } catch { /* sem clique recente */ } c.tell('Falta a permissão do navegador para esse disco. Clique de novo e escolha Permitir.'); return false; }
+// o disco está mesmo ligado?
+const alive = async h => { try { for await (const _ of h.keys()) break; return true; } catch { return false; } };
+// Volta a usar um disco. Se ele não responder, por exemplo porque mudou de letra no Windows, pede a pasta de novo e mantém o que já se sabia.
+async function link(d) {
+  if (!idle()) return false; let ok = false; try { ok = await d.h.requestPermission({ mode: 'read' }) === 'granted'; } catch { /* o disco saiu */ }
+  if (!ok || !await alive(d.h)) {
+    c.tell(`Não achei "${d.name}" no lugar de antes. Se ele já está ligado, escolha a pasta dele de novo.`);
+    let h; try { h = await showDirectoryPicker({ id: 'outro', mode: 'read' }); } catch { return false; }
+    h = await home(h); for (const x of D.L) if (x !== d && await x.h.isSameEntry(h).catch(() => false)) { c.tell(`Essa pasta já é o disco "${x.name}".`); return false; } d.h = h;
+  }
+  delete d.off; memo.delete(d.id); await save(); draw(); c.tell(`"${d.name}" conectado.${same(d) ? ' Se algo mudou nele, clique em "Comparar de novo".' : ''}`); return true;
+}
+async function allow(d, mode) { if (d.off) return link(d).then(ok => ok && mode === 'readwrite' ? allow(d, mode) : ok); try { if (await d.h.requestPermission({ mode }) === 'granted') { if (await alive(d.h)) return true; d.off = true; await save(); draw(); c.tell(`"${d.name}" não respondeu, então ficou como desconectado. Ligue o disco e clique em Conectar.`); return false; } } catch { /* sem clique recente */ } c.tell('Falta a permissão do navegador para esse disco. Clique de novo e escolha Permitir.'); return false; }
 const idle = () => { if (c.busy()) { c.tell('Espere terminar, ou clique em Parar.'); return false; } return true; };
 const show = id => { if (id !== sel) { sel = id; view = 'miss'; lim = 40; pick.clear(); document.activeElement?.blur?.(); } c.open('bak'); };
+// escolheu o disco inteiro e ele já tem uma pasta com o nome da principal: vale ela
+const home = async h => await h.getDirectoryHandle(c.cat().root).catch(() => null) || h;
 async function add() {
   if (!idle()) return;
   let h; try { h = await showDirectoryPicker({ id: 'outro', mode: 'read' }); } catch (e) { if (e.name !== 'AbortError') c.tell('O navegador não liberou esse lugar. Se for o disco inteiro, crie uma pasta nele e escolha a pasta.'); return; }
-  // escolheu o disco inteiro e ele já tem uma pasta com o nome da principal: vale ela
-  const root = c.cat().root, inner = await h.getDirectoryHandle(root).catch(() => null), x = inner || h;
+  const root = c.cat().root, x = await home(h);
   for (const d of D.L) if (await d.h.isSameEntry(x).catch(() => false)) { show(d.id); c.tell(`"${d.name}" já está na lista.`); compare(d); return; }
+  for (const d of D.old || []) if (await d.h.isSameEntry(x).catch(() => false)) { back(d); D.L.push(d); await save(); show(d.id); compare(d, true); return; }
   let name = h.name.replace(/[\\/:]/g, '').trim(); if (!name || name === root) name = `Disco ${D.L.length + 2}`;
   compare({ id: String(Date.now()), h: x, name, cap: 0, o: null });
 }
-$('discs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('dadd' in b.dataset) add(); else if ('dre' in b.dataset) $('again').click(); else show(b.dataset.dk); };
-$('bagain').onclick = () => { if (idle()) compare(disk()); };
-$('boff').onclick = async () => { if (!idle()) return; const d = disk(); D.L = D.L.filter(x => x !== d); memo.delete(d.id); sel = ''; await save(); draw(); c.tell(`"${d.name}" saiu da lista. Nada foi apagado no disco.`); };
+$('discs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('dadd' in b.dataset) add(); else if (b.dataset.dj) out(b.dataset.dj); else if ('dre' in b.dataset) $('again').click(); else show(b.dataset.dk); };
+$('bagain').onclick = () => { if (idle()) { if (disk().off) link(disk()); else compare(disk()); } };
+// Discos tirados da lista ficam guardados, para voltarem com nome, tamanho e comparação.
+const back = d => { D.old = (D.old || []).filter(x => x !== d); delete d.off; };
+// O mesmo disco com outra letra ou em outro lugar: a maioria dos vídeos está no mesmo caminho, com o mesmo tamanho.
+const known = L => { const S = new Set(L.map(f => low(f[0]) + '|' + f[1])); return (D.old || []).find(d => d.o?.files.length && d.o.files.filter(f => S.has(low(f[0]) + '|' + f[1])).length >= Math.max(1, Math.max(d.o.files.length, L.length) * .6)); };
+// remover: só desconectar, e o disco continua na lateral, ou tirar da lista de vez
+let leaving = null;
+function out(id) {
+  if (!idle()) return; const d = leaving = D.L.find(x => x.id === id); if (!d) return;
+  $('djt').textContent = d.off ? `"${d.name}" está desconectado` : `Remover "${d.name}"`; $('djo').textContent = d.off ? 'Conectar' : 'Desconectar'; $('djk').textContent = d.off ? 'Ligue o disco antes de clicar em Conectar.' : 'Desconectar: o disco continua na lateral, com os números da última comparação, e o site para de usar ele.';
+  $('djs').hidden = !!d.off; $('djd').showModal(); $('djo').focus();
+}
+$('djn').onclick = () => $('djd').close();
+$('djo').onclick = async () => { const d = leaving; $('djd').close(); if (d.off) { link(d); return; } d.off = true; memo.delete(d.id); await save(); draw(); c.tell(`"${d.name}" desconectado. O site não usa mais o disco. Antes de puxar o cabo, ejete também pelo computador.`); };
+$('boff').onclick = () => out(sel);
+$('djl').onclick = async () => { $('djd').close(); if (!idle()) return; const d = leaving; D.L = D.L.filter(x => x !== d); if (d.o) D.old = [d, ...(D.old || [])].slice(0, 12); memo.delete(d.id); if (sel === d.id) sel = ''; await save(); draw(); c.tell(`"${d.name}" saiu da lista. Nada foi apagado no disco, e o site lembra dele se você adicionar de novo.`); };
 $('bset').onchange = async e => {
   const d = disk(), v = e.target.value.trim();
   if (e.target.id === 'bname') { if (v) d.name = v.slice(0, 40); } else { const n = size(v); if (v && !n) { c.tell('Escreva o tamanho assim: 4 TB ou 500 GB.'); return; } if (d) d.cap = n; else D.cap = n; }
   e.target.blur(); await save(); draw();
 };
-async function compare(d) {
+async function compare(d, again) {
   if (!await allow(d, 'read')) return; const A = await c.reach('read'), H = d.h; if (!A) return;
   if (await A.isSameEntry(H) || await A.resolve(H) || await H.resolve(A)) { c.tell('Esse lugar é a própria pasta principal, ou um está dentro do outro. Escolha uma pasta em outro disco.'); return; }
-  const done = await c.task(async (say, stop) => {
-    const { files, lost } = await listFiles({ handle: H }, n => say(`Lendo "${d.name}": ${num(n)} arquivos`), stop); if (stop()) return false;
-    const pre = catOf(H.name) ? nfc(H.name) + '/' : '', V = files.filter(f => VIDEO.test(f.p) && !/(^|\/)\._/.test(f.p)), L = [], open = new Map(); let n = 0;
+  let gone = false; const done = await c.task(async (say, stop) => {
+    const r = await listFiles({ handle: H }, n => say(`Lendo "${d.name}": ${num(n)} arquivos`), stop).catch(() => null); if (stop()) return false;
+    if (!r || r.lost.length && !await alive(H)) { gone = true; return false; } // o disco saiu no meio: não é o mesmo que estar vazio
+    const { files, lost } = r, pre = catOf(H.name) ? nfc(H.name) + '/' : '', V = files.filter(f => VIDEO.test(f.p) && !/(^|\/)\._/.test(f.p)), L = [], open = new Map(); let n = 0;
     await pool(V, 16, async f => { const p = nfc(pre + f.p); try { L.push([p, (await f.get()).size]); open.set(p, f.get); } catch { /* não abriu */ } if (++n % 50 === 0) say(`Lendo tamanhos em "${d.name}": ${num(n)} de ${num(V.length)}`, n / V.length); }, stop); if (stop()) return false;
+    if (!await alive(H)) { gone = true; return false; }
+    const old = !D.L.includes(d) && known(L); if (old) { back(old); old.h = H; d = old; again = true; }
     const links = same(d) ? d.o.links : {}, F = folder(A), M = main();
     await seek(match(M, L, links).miss, L, links, async p => { const f = await F.file(p); if (!f) throw Error('sumiu'); return f.h.getFile(); }, p => open.get(p)(), (k, of) => { if (k % 5 === 0) say(`Procurando cópias com outro nome: ${num(k)} de ${num(of)}`, k / of); }, stop);
     d.o = { root: c.cat().root, at: Date.now(), files: L, links, part: stop() || lost.length > 0 }; if (!D.L.includes(d)) D.L.push(d); await save(); show(d.id); return true;
   });
-  if (done && R) c.tell(`Comparação pronta. Faltam ${num(R.miss.length)} ${R.miss.length === 1 ? 'vídeo' : 'vídeos'} em "${d.name}".`);
+  if (gone) { if (D.L.includes(d)) { d.off = true; await save(); draw(); } c.tell(`"${d.name}" parou de responder. A última comparação continua valendo.`); }
+  if (done && R) c.tell(`${again ? `Lembrei do disco "${d.name}": o nome, o tamanho e o que já estava copiado continuam. ` : ''}Comparação pronta. Faltam ${num(R.miss.length)} ${R.miss.length === 1 ? 'vídeo' : 'vídeos'} em "${d.name}".`);
 }
 function ask() {
   const d = disk(), O = d.o, left = free(d);
