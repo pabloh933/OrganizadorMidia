@@ -75,7 +75,7 @@ export function without(cat, paths, dirs = []) {
 
 /* conferir um catálogo que veio de arquivo ou da memória do navegador: só passa o que tem a forma certa */
 const str = x => typeof x === 'string' ? x : '', num = x => Number.isFinite(+x) ? +x : 0, list = x => Array.isArray(x) ? x : [], strs = x => list(x).filter(y => typeof y === 'string' && y);
-const file = L => list(L).filter(e => Array.isArray(e) && str(e[0])).map(e => [e[0], num(e[1]), num(e[2]), num(e[3]), num(e[4])]);
+const file = L => list(L).filter(e => Array.isArray(e) && str(e[0])).map(e => [e[0], num(e[1]), num(e[2]), num(e[3]), num(e[4]), ...(typeof e[5] === 'string' ? [e[5]] : [])]);
 export function sane(c) {
   if (c?.v !== 1 || !Array.isArray(c.items)) throw Error('formato');
   const seen = new Set(), items = [];

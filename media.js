@@ -1,4 +1,5 @@
-// Lê o começo de um vídeo e diz codec, resolução e duração. Nada é decodificado nem alterado.
+// Lê o começo de um vídeo e diz codec, resolução, duração e o título gravado dentro dele. Nada é decodificado nem alterado.
+import { mkvText, mp4Text } from './intro.js';
 const MKV = { 'V_MPEGH/ISO/HEVC': 5, 'V_MPEG4/ISO/AVC': 4, 'V_AV1': 6, 'V_VP9': 7, 'V_VP8': 8, 'V_MPEG2': 2, 'V_MPEG1': 2 };
 const FOUR = { HVC1: 5, HEV1: 5, HEVC: 5, H265: 5, X265: 5, AVC1: 4, AVC3: 4, H264: 4, X264: 4, AV01: 6, VP09: 7, XVID: 3, DIVX: 3, DX50: 3, FMP4: 3, MP4V: 3, DIV3: 3, MP43: 3, MP42: 3 };
 export const CODEC = { 5: 'H.265', 4: 'H.264', 3: 'MPEG-4 antigo', 2: 'MPEG-2', 6: 'AV1', 7: 'VP9', 8: 'VP8', 1: 'Outro', 0: 'Não lido' };
@@ -7,7 +8,7 @@ const res = (w, h) => w > 2600 ? 2160 : w > 1300 || h >= 1000 ? 1080 : w > 1000 
 const four = (b, i) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
 const uint = (b, i, e) => { let v = 0; for (; i < e; i++) v = v * 256 + b[i]; return v; };
 
-function vint(b, i, id) {
+export function vint(b, i, id) {
   const f = b[i];
   if (!f) throw Error('ebml');
   const n = Math.clz32(f) - 23, top = (1 << (8 - n)) - 1;
@@ -73,25 +74,25 @@ function avi(b) {
   if (k < 0 || s < 0) return null;
   return [FOUR[four(b, s + 4).toUpperCase()] || 1, res(v.getUint32(k + 40, true), v.getUint32(k + 44, true)), v.getUint32(k + 8, true) * v.getUint32(k + 24, true) / 6e7];
 }
-const part = async (f, a, z) => new Uint8Array(await f.slice(a, z).arrayBuffer());
+export const part = async (f, a, z) => new Uint8Array(await f.slice(a, z).arrayBuffer());
 // Acha o índice de um MP4 pulando de bloco em bloco. Em filme longo ele fica no fim e pode ser grande.
-async function moov(f) {
+export async function moov(f) {
   for (let p = 0, n = 0; p < f.size - 16 && n < 60; n++) {
     const b = await part(f, p, p + 16), v = new DataView(b.buffer), s = v.getUint32(0), size = s === 1 ? v.getUint32(8) * 2 ** 32 + v.getUint32(12) : s;
-    if (four(b, 4) === 'moov') return part(f, p, p + Math.min(size || f.size, 24e6));
+    if (four(b, 4) === 'moov') return { at: p, b: await part(f, p, p + Math.min(size || f.size, 24e6)) };
     if (size < 8) break; p += size;
   }
-  return new Uint8Array(0);
+  return null;
 }
 
 export async function probe(file) {
   const n = file.name.toLowerCase();
-  let r = null;
-  if (/\.(mkv|webm)$/.test(n)) r = mkv(await part(file, 0, 262144)) || mkv(await part(file, 0, 4 << 20));
-  else if (/\.(mp4|m4v|mov)$/.test(n)) r = mp4(await part(file, 0, 1 << 20)) || mp4(await moov(file)) || mp4(await part(file, Math.max(0, file.size - (6 << 20)), file.size));
+  let r = null, t = '';
+  if (/\.(mkv|webm)$/.test(n)) { let b = await part(file, 0, 262144); r = mkv(b) || mkv(b = await part(file, 0, 4 << 20)); t = mkvText(b)?.t; }
+  else if (/\.(mp4|m4v|mov)$/.test(n)) { const m = await moov(file); r = m && mp4(m.b) || mp4(await part(file, 0, 1 << 20)) || mp4(await part(file, Math.max(0, file.size - (6 << 20)), file.size)); t = m ? mp4Text(m.b, m.at).t : ''; }
   else if (n.endsWith('.avi')) r = avi(await part(file, 0, 65536));
-  else return [1, 0, 0];
-  return r ? [r[0], r[1], Math.round(r[2]) || 0] : [0, 0, 0];
+  else return [1, 0, 0, ''];
+  return r ? [r[0], r[1], Math.round(r[2]) || 0, t] : [0, 0, 0, t];
 }
 
 // Impressão digital por amostras: três trechos de 64 KB do meio do arquivo.

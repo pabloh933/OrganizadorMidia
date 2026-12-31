@@ -8,6 +8,13 @@ const num = (n, one, many) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : ma
 const names = L => L.length > 5 ? `${L.slice(0, 4).join(', ')} e mais ${L.length - 4}` : L.length > 1 ? `${L.slice(0, -1).join(', ')} e ${L.at(-1)}` : L[0];
 const byName = (a, b) => a.localeCompare(b, 'pt', { numeric: true });
 
+// Espaço em MB: quanto os vídeos de M ocupam hoje e quanto vai para Duplicatas e para revisar, que é o que dá para economizar.
+export function space(M) {
+  const r = { now: 0, dup: 0, rev: 0 };
+  for (const [, to, e] of M) if (e[2] >= 0) { r.now += e[1]; if (to.startsWith(DUPS + '/')) r.dup += e[1]; else if (to.startsWith(REVIEW + '/')) r.rev += e[1]; }
+  return { ...r, out: r.dup + r.rev };
+}
+
 // M é a lista de moves(). whole diz se M traz o título inteiro ou só uma subpasta.
 // Devolve {n, titles, old, lines: [{t: frase, a: antes, b: depois}]}.
 export function describe(M, whole = true) {

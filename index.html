@@ -9,9 +9,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 <!-- o número v= evita misturar arquivos antigos do cache com os novos: aumente em todos a cada publicação -->
-<script type="importmap">{"imports":{"./names.js":"./names.js?v=17","./media.js":"./media.js?v=17","./scan.js":"./scan.js?v=17","./online.js":"./online.js?v=17","./gaps.js":"./gaps.js?v=17","./tree.js":"./tree.js?v=17","./clean.js":"./clean.js?v=17","./disk.js":"./disk.js?v=17","./player.js":"./player.js?v=17","./title.js":"./title.js?v=17","./plan.js":"./plan.js?v=17","./pattern.js":"./pattern.js?v=17","./standard.js":"./standard.js?v=17","./dub.js":"./dub.js?v=17","./split.js":"./split.js?v=17","./cut.js":"./cut.js?v=17","./catalog.js":"./catalog.js?v=17","./hidden.js":"./hidden.js?v=17","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
+<script type="importmap">{"imports":{"./names.js":"./names.js?v=18","./media.js":"./media.js?v=18","./scan.js":"./scan.js?v=18","./online.js":"./online.js?v=18","./gaps.js":"./gaps.js?v=18","./tree.js":"./tree.js?v=18","./clean.js":"./clean.js?v=18","./disk.js":"./disk.js?v=18","./player.js":"./player.js?v=18","./title.js":"./title.js?v=18","./plan.js":"./plan.js?v=18","./pattern.js":"./pattern.js?v=18","./standard.js":"./standard.js?v=18","./dub.js":"./dub.js?v=18","./split.js":"./split.js?v=18","./cut.js":"./cut.js?v=18","./catalog.js":"./catalog.js?v=18","./hidden.js":"./hidden.js?v=18","./intro.js":"./intro.js?v=18","./notice.js":"./notice.js?v=18","./server.js":"./server.js?v=18","mediabunny":"./lib/mediabunny.min.mjs","@mediabunny/ac3":"./lib/mediabunny-ac3.min.mjs"}}</script>
 </head>
 <body>
 <div class="app">
@@ -110,11 +110,15 @@
     <div id="hdz" class="zone"><b>Arraste a pasta "<span id="hdr"></span>" do Finder para cá</b><span>O site confere só os nomes e lista o que está escondido. Nada muda na pasta.</span></div>
     <div id="hdl"></div>
   </details>
+  <details id="int" class="hd"><summary>Mensagem no início dos vídeos <small id="itn"></small></summary>
+    <p class="sub">É o texto que aparece nos primeiros segundos no VLC, como o nome de um site. Quem distribuiu o vídeo gravou isso dentro do arquivo, e trocar o nome não tira.</p>
+    <div id="itl"></div>
+  </details>
   <div id="ll"></div>
 </section>
 <section id="gap" class="gls" hidden><div id="gl"></div></section>
 <section id="fmt" class="gls" hidden><h2>Formato dos vídeos</h2><p class="sub">Lido dentro de cada arquivo, não pelo nome. H.265 (HEVC) costuma ocupar menos espaço que H.264 (AVC) com qualidade parecida.</p><div class="cb" id="fb"></div><h2>Onde o H.264 mais ocupa espaço</h2><p class="sub">São os títulos em que converter para H.265 renderia mais. Converter leva tempo e sempre perde um pouco de qualidade.</p><div id="f4"></div><h2>Maiores episódios</h2><p class="sub">Os 20 maiores arquivos de séries e desenhos.</p><div id="fe"></div></section>
-<section id="fim" class="gls" hidden><h2>O que será feito</h2><div id="plan"></div><h2>Como isso vira pasta organizada</h2>
+<section id="fim" class="gls" hidden><h2>Espaço</h2><div id="esp"></div><h2>O que será feito</h2><div id="plan"></div><h2>Como isso vira pasta organizada</h2>
   <ol><li>Marque o que aplicar, manter ou mandar para revisar. Fica salvo neste navegador.</li><li>Copie o resumo abaixo e cole no chat do Claude, com a pasta conectada.</li><li>Ele mostra a lista de "de, para" e move só depois do seu ok. Se preferir, abra um título e use "Organizar esta pasta agora": o site mostra a lista e faz a mudança só dele.</li></ol>
   <p>"Para revisar" separa o título em uma pasta à parte. Nada é apagado.</p>
   <div class="act"><h2>Resumo das escolhas</h2><button id="copy">Copiar</button></div><textarea id="out" readonly aria-label="Resumo das escolhas"></textarea></section>
@@ -158,6 +162,16 @@
   <p id="mw" class="mis" hidden></p>
   <div class="go"><button id="mc">Cancelar</button><button id="mk" hidden>Deixar no plano</button><button id="my" class="pri"></button></div>
 </dialog>
+<dialog id="ntc" aria-labelledby="nt">
+  <h2 id="nt">Tirar a mensagem do início</h2>
+  <p id="np"></p>
+  <div id="nl"></div>
+  <p id="nb" class="mis" hidden></p>
+  <p><b>Tirar agora:</b> o navegador regrava cada vídeo inteiro, então demora como copiar <span id="ng"></span> pela rede. Deixe a aba aberta.</p>
+  <p><b>Comando do servidor:</b> faz o mesmo bem mais rápido, porque troca só o texto. No TrueNAS, abra System, depois Shell, cole, tecle Enter e digite sim. Depois releia a pasta aqui.</p>
+  <p class="sub">No lugar do texto, o VLC mostra o nome do arquivo. Para não mostrar nada, abra Preferências no VLC, clique em Exibir Todos, depois Vídeo, e desmarque "Exibir título da mídia no vídeo".</p>
+  <div class="go"><button id="nx">Cancelar</button><button id="nk">Copiar comando</button><button id="ny" class="pri"></button></div>
+</dialog>
 <dialog id="two" aria-labelledby="twt">
   <h2 id="twt">O organizador já está aberto em outra aba</h2>
   <p id="twop">Duas abas gravariam uma por cima da outra. Continue na outra aba, ou use esta.</p>
@@ -175,6 +189,6 @@
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=18"></script>
 </body>
 </html>

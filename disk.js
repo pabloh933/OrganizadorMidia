@@ -82,7 +82,7 @@ export function folder(root) {
   }
   // da mais funda para a mais rasa
   const tidy = async dirs => { const out = []; for (const d of [...dirs].sort((a, b) => b.length - a.length)) try { if (await prune(d)) out.push(d); } catch { /* a pasta fica */ } return out; };
-  return { file, same, prune, make, tidy, hidden };
+  return { file, same, prune, make, tidy, hidden, rel, dir: p => dir(rel(p.replace(/\/?$/, '/')).slice(0, -1)) };
 }
 // pastas de onde o arquivo saiu, menos a da categoria
 const homes = p => { const a = p.split('/'), L = []; for (let k = a.length - 1; k > (catOf(a[0]) ? 1 : 0); k--) L.push(a.slice(0, k).join('/')); return L; };

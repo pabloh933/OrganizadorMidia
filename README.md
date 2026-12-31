@@ -22,6 +22,9 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Abre o lugar do arquivo no Finder e cria pasta para vídeos soltos.
 - Exclui da pasta o que você confirmar: um arquivo, um título, uma pasta ou tudo o que foi marcado.
 - Acha os arquivos que o Chrome esconde dos sites (nomes com `? : " * |` ou espaço no fim) e prepara o comando que corrige esses nomes no servidor.
+- Tira a mensagem que aparece no início do vídeo no VLC, um texto que quem distribuiu gravou dentro do arquivo: de um título pelo navegador, ou de tudo com um comando no servidor.
+- Relê só a pasta aberta, de um título ou de uma categoria, sem passar pelas outras.
+- Marca quanto a biblioteca ocupa hoje, quanto vai ocupar e quanto as mudanças economizam, no total e em cada título.
 - Busca capas e listas oficiais de episódios pelo título.
 
 ## Como usar
@@ -48,6 +51,16 @@ Quando a pasta só muda de maiúsculas (`h265` para `H265`), os arquivos passam 
 
 Por segurança, o Chrome esconde dos sites os nomes com `? : " * | < >`, com caracteres invisíveis ou com espaço ou ponto no fim. Em **Limpeza**, arraste a pasta do Finder para a página: o site lista o que está escondido e copia um comando em Python para rodar no servidor. O comando mostra a lista, pede confirmação, não sobrescreve nada e guarda os nomes antigos.
 
+## Mensagem no início do vídeo
+
+O VLC mostra nos primeiros segundos o título gravado dentro do arquivo. Quando esse título não é o nome do episódio, o site trata como mensagem. Para tirar, o lugar do texto vira um espaço vazio que os programas pulam: o tamanho do arquivo não muda, e imagem, som e legendas ficam iguais. Vale para MKV, WebM, MP4 e MOV.
+
+O navegador só sabe gravar o arquivo inteiro de novo, então em muitos vídeos demora. O comando em Python para o servidor troca só o texto, mostra o que achou, pede confirmação e sabe desfazer. Se um vídeo ainda estiver sendo semeado por torrent, o programa de torrent vai notar a mudança.
+
+## Reler só uma pasta
+
+**Reler só esta pasta** confere apenas a pasta aberta e mantém o resto como na última leitura. O resultado é o mesmo de reler tudo quando só ela mudou. Se a pasta foi renomeada, ou se um filme solto ganhou uma pasta, o site procura no mesmo lugar e continua no título.
+
 ## Pastas
 
 O site reconhece pastas de primeiro nível com nomes como `Filmes`, `Series` e `Desenhos e Animes`. Sem elas, decide pelo conteúdo: se os arquivos têm número de episódio, é série.
@@ -63,6 +76,8 @@ A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe 
 | `names.js` | limpa nomes e acha temporada e episódio |
 | `scan.js` | percorre a pasta e monta o catálogo |
 | `media.js` | lê codec, resolução e duração |
+| `intro.js` e `notice.js` | acha e tira a mensagem do início, e as telas dela |
+| `server.js` | comandos em Python para rodar no servidor |
 | `gaps.js` | acha o que falta e o que se repete |
 | `tree.js` | calcula os destinos e monta a árvore de pastas |
 | `clean.js` | acha repetidos e arquivos fora do lugar |
@@ -80,7 +95,7 @@ A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe 
 | `app.js` | telas e escolhas |
 | `tests/` | testes das mudanças na pasta, com um servidor simulado que falha de propósito |
 
-Não há etapa de build. Para testar localmente: `python3 -m http.server`. Depois de mexer em `disk.js` ou `catalog.js`, rode `node tests/casos.mjs` e `node tests/pasta.mjs`. Ao publicar uma mudança, aumente o número `v=` em `index.html`, para o navegador não usar arquivos antigos.
+Não há etapa de build. Para testar localmente: `python3 -m http.server`. Depois de mexer em `disk.js`, `scan.js` ou `catalog.js`, rode `node tests/casos.mjs`, `node tests/pasta.mjs` e `node tests/releitura.mjs`. Ao publicar uma mudança, aumente o número `v=` em `index.html`, para o navegador não usar arquivos antigos.
 
 ## Fontes
 

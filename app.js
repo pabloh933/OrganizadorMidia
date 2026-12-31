@@ -1,6 +1,7 @@
 import { VIDEO, barred, catOf, episodeOf, cleanName, fold, legal, safe, yearOf } from './names.js';
 import { CODEC } from './media.js';
-import { allNames, buildCatalog, readFormats } from './scan.js';
+import { foreign } from './intro.js';
+import { buildCatalog, heir, piece, readFormats } from './scan.js';
 import { away, remap, sane, where, without } from './catalog.js';
 import { lookup, login, tvdb, nap } from './online.js';
 import { study } from './gaps.js';
@@ -9,23 +10,24 @@ import { BASE } from './pattern.js';
 import * as standard from './standard.js';
 import { HIDE, erase, folder, relocate, joined, oops, stopped, why } from './disk.js';
 import * as page from './title.js';
-import { describe } from './plan.js';
+import { describe, space } from './plan.js';
 import { english } from './dub.js';
 import * as cutter from './cut.js';
 import * as split from './split.js';
 import * as player from './player.js';
 import * as hidden from './hidden.js';
+import * as notice from './notice.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const STD = { F: 'Filmes', S: 'Series', D: 'Desenhos e Animes' }, HUE = { F: '#f59a3c', S: '#34b877', D: '#5b9bff' };
 const RES = { 2160: '4K', 1080: '1080p', 720: '720p', 480: '480p ou menos', 0: '?' }, ST = { ok: 'Aplicar', skip: 'Manter', rev: 'Para revisar' };
-const T = { fal: 'Faltam episódios', col: 'Coleção incompleta', rep: 'Repetido ou duas versões', mis: 'Temporada na pasta errada', ser: 'É série, está em Desenhos', des: 'É desenho, está em Séries', mix: 'Formatos misturados', men: 'Nome diz H.265, mas não é todo', sol: 'Filme solto, sem pasta', ano: 'Falta o ano', num: 'Episódios sem número padrão', sob: 'Sobras de download', exe: 'Contém um programa', d3: 'Versão 3D', ing: 'Episódios com nome em inglês', dob: 'Mais de um episódio por arquivo', esc: 'Tem arquivos que o Chrome não mostra' };
+const T = { fal: 'Faltam episódios', col: 'Coleção incompleta', rep: 'Repetido ou duas versões', mis: 'Temporada na pasta errada', ser: 'É série, está em Desenhos', des: 'É desenho, está em Séries', mix: 'Formatos misturados', men: 'Nome diz H.265, mas não é todo', sol: 'Filme solto, sem pasta', ano: 'Falta o ano', num: 'Episódios sem número padrão', sob: 'Sobras de download', exe: 'Contém um programa', d3: 'Versão 3D', ing: 'Episódios com nome em inglês', dob: 'Mais de um episódio por arquivo', esc: 'Tem arquivos que o Chrome não mostra', msg: 'Mensagem no início do vídeo' };
 // título que o próprio site já organizou aparece assim, e não como "Manter"
 const said = p => p.k && p.s === 'skip' ? ['ok', 'Organizado'] : [p.s, ST[p.s]];
 const cls = c => [5, 4].includes(c) ? c : c ? 3 : 0;
 const gb = m => m >= 1e6 ? (m / 1e6).toFixed(2).replace('.', ',') + ' TB' : (m / 1e3).toFixed(1).replace('.', ',') + ' GB';
-const mb = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' GB' : m + ' MB';
+const mb = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' GB' : m + ' MB', vol = m => m < 1000 ? mb(m) : gb(m);
 
 /* ---------- memória do navegador ---------- */
 const KEY = 'organizador-midia';
@@ -99,6 +101,7 @@ function digest(i) {
   i.en = english(i, me.R).length; if (i.en > 2) F.add('ing'); else F.delete('ing');
   i.dob = cutter.doubles(i, me.R, me.N).length; if (i.dob > 2) F.add('dob'); else F.delete('dob');
   if (i.hid?.length) F.add('esc'); else F.delete('esc');
+  if (i.files.some(e => foreign(e[5], e[0]))) F.add('msg'); else F.delete('msg');
   i.tip = '';
   if (i.tv && i.c === 'D' && !i.tv.a) { F.add('ser'); i.tip = 'S'; }
   if (i.tv && i.c === 'S' && i.tv.a) { F.add('des'); i.tip = 'D'; }
@@ -200,9 +203,9 @@ function inside_() {
   $('room').hidden = $('ford').hidden = !room; $('fc').hidden = !!room; $('view').textContent = room ? plain ? 'Ver como pasta' : 'Ver em lista' : $('list').classList.contains('gr') ? 'Ver em lista' : 'Ver em grade';
   if (!room) return;
   const L = I.filter(i => i.c === room), n = f => L.filter(i => i.f.includes(f)).length, top = Object.keys(T).map(f => [f, n(f)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 6), free = L.filter(i => !cur(i).s).length;
-  $('room').innerHTML = `<div class="ub"><button data-out>← Estante</button><span></span>${['F', 'S', 'D'].filter(k => k !== room && I.some(i => i.c === k)).map(k => `<button data-cat="${k}">${E(label(k))}</button>`).join('')}</div><h2 class="rt">${E(label(room))}</h2><p class="fm">${L.length} ${L.length === 1 ? 'título' : 'títulos'}, ${L.reduce((a, i) => a + i.v, 0).toLocaleString('pt-BR')} vídeos, ${gb(L.reduce((a, i) => a + i.g, 0))}. ${free ? `${free} sem decisão.` : 'Todos com decisão.'}</p>${top.length ? `<div class="chs">${top.map(([f, c]) => `<button data-ff="${f}" aria-pressed="${$('ff').value === f}">${T[f]} <small>${c}</small></button>`).join('')}</div>` : ''}`;
+  $('room').innerHTML = `<div class="ub"><button data-out>← Estante</button><span></span>${solo_ && catOf(cat.cats[room] || '') === room ? '<button data-again>Reler só esta pasta</button>' : ''}${['F', 'S', 'D'].filter(k => k !== room && I.some(i => i.c === k)).map(k => `<button data-cat="${k}">${E(label(k))}</button>`).join('')}</div><h2 class="rt">${E(label(room))}</h2><p class="fm">${L.length} ${L.length === 1 ? 'título' : 'títulos'}, ${L.reduce((a, i) => a + i.v, 0).toLocaleString('pt-BR')} vídeos, ${gb(L.reduce((a, i) => a + i.g, 0))}. ${free ? `${free} sem decisão.` : 'Todos com decisão.'}</p>${top.length ? `<div class="chs">${top.map(([f, c]) => `<button data-ff="${f}" aria-pressed="${$('ff').value === f}">${T[f]} <small>${c}</small></button>`).join('')}</div>` : ''}`;
 }
-$('room').onclick = e => { const t = e.target.closest('button'), d = t?.dataset; if (!t) return; if ('out' in d) { if (history.state?.p) history.back(); else outside(); } else if (d.cat) enter(d.cat); else if (d.ff) { $('ff').value = $('ff').value === d.ff ? '' : d.ff; lim = 50; list(); } };
+$('room').onclick = e => { const t = e.target.closest('button'), d = t?.dataset; if (!t) return; if ('out' in d) { if (history.state?.p) history.back(); else outside(); } else if ('again' in d) reread(room); else if (d.cat) enter(d.cat); else if (d.ff) { $('ff').value = $('ff').value === d.ff ? '' : d.ff; lim = 50; list(); } };
 $('ford').onchange = () => list();
 // endereço da página: #pasta:F é uma categoria, e o resto é um título
 function route() {
@@ -261,26 +264,48 @@ function formats() {
 }
 
 /* ---------- ler a pasta ---------- */
+// part é a releitura de uma pasta só: {at, has, open, all} de piece(), com name, para a tela, e it, o título aberto
 async function run(source) {
-  if (busy) return; busy = true; stop = false; netRun++;
+  if (busy) return; busy = true; stop = false; netRun++; const { part } = source;
   const on = p => say(p.t + (p.of ? `: ${p.n.toLocaleString('pt-BR')} de ${p.of.toLocaleString('pt-BR')}` : '') + (p.left > 1 ? `. Faltam uns ${Math.ceil(p.left)} min. Pode ir usando, mas deixe esta aba aberta.` : ''), p.of ? p.n / p.of : -1, true);
   try {
     const old = cat, b = await buildCatalog(source, cat, on, () => stop, me.X);
     if (stop) { say('Leitura interrompida.'); return; }
     if (!b.cat.items.length) { say('Não achei vídeos nessa pasta. Escolha a pasta que contém os filmes e as séries.'); return; }
     const { lost } = b.cat, unread = b.cat.bad; delete b.cat.lost; delete b.cat.bad;
-    LIVE = new Map(b.videos.filter(f => f.full).map(f => [f.full, f.get]));
+    const was = LIVE; LIVE = new Map(b.videos.filter(f => f.full).map(f => [f.full, f.old ? was.get(f.full) : f.get]).filter(x => x[1]));
     if (old?.root === b.cat.root && !lost.length && !unread) forgetMarks(b.cat);
-    use(b.cat); await store(); delete me.op; keep();
-    warn(lost.length ? `${lost.length === 1 ? `A pasta "${lost[0]}" não abriu` : `${lost.length} pastas não abriram, entre elas "${lost[0]}"`}. Nela${lost.length > 1 ? 's' : ''} vale a leitura anterior. Confira o servidor e releia.` : unread ? `${unread} ${unread === 1 ? 'vídeo não respondeu' : 'vídeos não responderam'}. Confira o servidor e releia.` : '');
+    // a pasta do título aberto pode ter mudado de nome, ou o vídeo solto ter ganhado uma pasta
+    const at = part?.it && !b.cat.items.some(i => i.id === part.it.id) ? heir(part.it, old, b.cat) : null; if (at && page.now() === part.it.id) page.moved(at.id);
+    const diff = part && changes(old, b.cat);
+    use(b.cat); await store(); if (!part) { delete me.op; keep(); }
+    if (!part || lost.length || unread) warn(lost.length ? `${lost.length === 1 ? `A pasta "${lost[0]}" não abriu` : `${lost.length} pastas não abriram, entre elas "${lost[0]}"`}. Nela${lost.length > 1 ? 's' : ''} vale a leitura anterior. Confira o servidor e releia.` : unread ? `${unread} ${unread === 1 ? 'vídeo não respondeu' : 'vídeos não responderam'}. Confira o servidor e releia.` : '');
     online();
     const done = await readFormats(b, on, () => stop, () => { I.forEach(digest); shelf(); formats(); store(); });
     if (done) news();
     pairs(); I.forEach(digest); refresh(); await store();
     const bad = I.reduce((a, i) => a + (i.k[0]?.[0] || 0), 0);
-    say(done ? `Análise pronta: ${I.length} títulos.` + (bad ? ` ${bad} vídeos não puderam ser lidos.` : '') : 'Leitura interrompida. Clique em "Reler a pasta" para continuar de onde parou.');
+    if (part && done) tell(`Pasta "${at?.r || part.name}" relida${part.it && !at && !by.has(part.it.id) ? '. Ela não tem mais vídeos' : ''}${diff ? ': ' + diff : '. Nada mudou nos vídeos'}.`);
+    else say(done ? `Análise pronta: ${I.length} títulos.` + (bad ? ` ${bad} vídeos não puderam ser lidos.` : '') : `Leitura interrompida. Clique em "${part ? 'Reler só esta pasta' : 'Reler a pasta'}" para continuar de onde parou.`);
   } catch (e) { console.error(e); say('Não consegui ler essa pasta. Confira se ela está conectada e tente de novo.'); } finally { busy = false; }
 }
+// O que mudou em uma pasta relida. Um vídeo que saiu e outro do mesmo tamanho que apareceu são o mesmo, em outro lugar.
+function changes(a, b) {
+  const all = x => new Map(x.items.flatMap(i => i.files.map(e => [from(i, e), e[1]]))), A = all(a), B = all(b), left = new Map(); let came = 0, moved = 0, gone_ = 0, size_ = 0;
+  for (const [p, m] of A) if (!B.has(p)) { gone_++; left.set(m, (left.get(m) || 0) + 1); } else if (B.get(p) !== m) size_++;
+  for (const [p, m] of B) if (!A.has(p)) { if (left.get(m)) { left.set(m, left.get(m) - 1); moved++; gone_--; } else came++; }
+  const sum = M => [...M.values()].reduce((x, y) => x + y, 0), d = sum(B) - sum(A);
+  return [[came, 'vídeo novo', 'vídeos novos'], [moved, 'mudou de nome ou de lugar', 'mudaram de nome ou de lugar'], [gone_, 'saiu', 'saíram'], [size_, 'mudou de tamanho', 'mudaram de tamanho']].filter(x => x[0]).map(([n, one, many]) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`).join(', ') + (d ? `. São ${vol(Math.abs(d))} a ${d < 0 ? 'menos' : 'mais'}` : '');
+}
+// Relê só a pasta aberta: a de um título, ou a de uma categoria (a letra dela). O resto continua como na última leitura.
+async function reread(x) {
+  if (busy) { tell('Espere terminar, ou clique em Parar.'); return; }
+  const h = await reach('read'); if (!h) return; const name = typeof x === 'string' ? label(x) : x.r; let part = null;
+  try { part = await piece(folder(h), cat, x); } catch (e) { console.error(e); tell(`A pasta "${name}" não respondeu. Confira se o servidor está ligado e tente de novo.`); return; }
+  if (!part) { tell(`Não achei a pasta "${name}" no lugar de antes. Clique em "Reler a pasta" para o site procurar em tudo.`); return; }
+  await run({ handle: h, part: { ...part, name, it: typeof x === 'string' ? null : x } });
+}
+const solo_ = !!window.showDirectoryPicker;
 // Marcas de arquivos que não existem mais na pasta.
 function forgetMarks(c) {
   // outra pasta com o mesmo nome não pode apagar as marcas desta
@@ -475,6 +500,12 @@ const auto = L => L.filter(g => sure(g) && !settled(g));
 const rule = () => me.opt.rule || 'h265';
 const waste = L => L.reduce((a, g) => a + g.reduce((t, x) => t + x.e[1], 0) - (kept(g) || best(g, rule())).e[1], 0);
 const look = () => INS ||= inspect(cat, I);
+// o que ainda dá para economizar nos grupos de cópias sem decisão. Um vídeo que está em dois grupos conta uma vez só.
+function spare(L) {
+  const out = new Map();
+  for (const g of L) if (g.kind !== 'diff' && !g.odd && !settled(g)) { const left = g.filter(x => !gone(x.p)), b = left.length > 1 && best(left, rule()); if (b) for (const x of left) if (x !== b) out.set(x.p, x.e[1]); }
+  return [...out.values()].reduce((a, m) => a + m, 0);
+}
 
 function tidy() {
   if (!cat || $('lim').hidden) return;
@@ -493,7 +524,7 @@ function tidy() {
     crowd('empty', 'Pastas vazias', 'Não têm nenhum arquivo visível.', cat.empty || [], p => `<div class="cp"><div><b>${E(p)}</b></div><button class="del" data-deld="${E(p)}">Excluir</button></div>`) +
     (cat.extra ? '' : '<p class="sub">Este catálogo é de uma versão anterior e não traz a lista completa. Clique em "Reler a pasta" para achar sobras.</p>');
   if (!$('ll').innerHTML) $('ll').innerHTML = '<p>Nada fora do lugar.</p>';
-  hidden.draw();
+  hidden.draw(); notice.draw();
 }
 const choose = (L, w) => L.map(x => [x.p, x === w ? 'keep' : 'dup']);
 $('ll').onclick = e => {
@@ -661,14 +692,14 @@ $('dy').onclick = async () => {
     r = await erase(h, d.jobs, (n, of) => say(`Excluindo: ${n + 1} de ${of}`, n / of, true), () => stop);
     if (d.dirs.length && !r.bad.length && !stop) { const F = folder(h); r.dirs.push(...await F.tidy(d.dirs)); r.hidden.push(...[...F.hidden].filter(x => !r.hidden.includes(x))); }
   } catch (e) { console.error(e); odd = true; r.bad.push(['', 'o navegador devolveu um erro']); }
-  forget(r.ok, r.dirs); end(odd);
-  tell((r.ok.length ? `${r.ok.length} ${r.ok.length === 1 ? 'arquivo excluído' : 'arquivos excluídos'} da pasta. ` : r.dirs.length ? 'Pasta excluída. ' : 'Nada foi excluído. ') + tail(r, 'foi excluído', 'foram excluídos'));
+  const weight = weigh(), free = r.ok.reduce((a, p) => a + (weight.get(p) || 0), 0); forget(r.ok, r.dirs); end(odd);
+  tell((r.ok.length ? `${r.ok.length} ${r.ok.length === 1 ? 'arquivo excluído' : 'arquivos excluídos'} da pasta${free ? `, ${vol(free)} a menos` : ''}. ` : r.dirs.length ? 'Pasta excluída. ' : 'Nada foi excluído. ') + tail(r, 'foi excluído', 'foram excluídos'));
 };
 // Tira do catálogo o que saiu da pasta.
 function forget(paths, dirs) {
   if (!paths.length && !dirs.length) return;
-  const day = new Date().toLocaleDateString('sv-SE');
-  me.D = [...me.D, ...paths.map(p => [day, p])].slice(-5000);
+  const day = new Date().toLocaleDateString('sv-SE'), size = weigh();
+  me.D = [...me.D, ...paths.map(p => [day, p, size.get(p) || 0])].slice(-5000);
   without(cat, paths, dirs); for (const p of paths) { delete me.F[p]; delete me.R[p]; delete me.N[p]; LIVE.delete(p); }
   fresh();
 }
@@ -793,17 +824,26 @@ document.addEventListener('click', e => {
 /* ---------- o que será feito ---------- */
 // frases de describe() em lista, com o antes e depois embaixo
 const says = w => `<ul>${w.lines.map(l => `<li>${E(l.t)}${l.a ? `<small>${E(l.a)} <i>→</i> <b>${E(l.b)}</b></small>` : l.b ? `<small><b>${E(l.b)}</b></small>` : ''}</li>`).join('')}</ul>`;
+// marcador de espaço: hoje, depois do plano e a diferença. Tudo em GB, porque em TB uma economia pequena não aparece.
+const gigs = m => m < 1000 ? mb(m) : `${(m / 1000).toLocaleString('pt-BR', { minimumFractionDigits: m < 1e6 ? 1 : 0, maximumFractionDigits: m < 1e6 ? 1 : 0 })} GB`;
+const gauge = ({ now, out }) => `<div class="esp"><p>Hoje <b>${gigs(now)}</b></p><p>Vai ficar <b>${gigs(now - out)}</b></p><p${out ? ' class="eco"' : ''}>Economia <b>${out ? vol(out) : 'nenhuma'}</b></p><i><u style="width:${now ? (now - out) / now * 100 : 100}%"></u></i></div>`;
+const LATER = 'O espaço só é liberado quando você excluir o que foi separado.';
+// a biblioteca inteira, contando o que já foi separado no servidor e ainda não foi excluído
+function ledger(M) { const s = space(M), held = (cat.held || []).reduce((a, h) => a + h[1], 0); return { ...s, held, now: s.now + held, out: s.out + held }; }
+function freed() { const n = me.D.reduce((a, d) => a + (d[2] || 0), 0); return n ? `Excluindo por aqui, você já liberou ${me.D.some(d => d[2] === undefined) ? 'pelo menos ' : ''}<b>${vol(n)}</b>.` : ''; }
 let due = 0;
 function todo(ms = 200) {
   clearTimeout(due); due = setTimeout(() => {
     if (!cat) return;
-    const M = lay(I, cur, false), w = describe(M), t = w.titles.size, dup = marks('dup').length;
+    const M = lay(I, cur, false), w = describe(M), t = w.titles.size, s = ledger(M);
     const head = w.n ? `${t ? `${t.toLocaleString('pt-BR')} ${t === 1 ? 'título' : 'títulos'}, ` : ''}${w.n.toLocaleString('pt-BR')} ${w.n === 1 ? 'arquivo muda' : 'arquivos mudam'}` : '';
-    $('todo').hidden = false; $('todo').innerHTML = `<b>O que será feito</b><span>${w.n ? `${head}${dup ? `, com ${dup.toLocaleString('pt-BR')} ${dup === 1 ? 'duplicata separada' : 'duplicatas separadas'}` : ''}. Nada mudou na pasta ainda.` : 'Nada no plano ainda. Abra um título e clique em Aplicar.'}</span>${w.n ? '<button data-todo>Ver detalhes</button>' : ''}`;
+    $('todo').hidden = false; $('todo').innerHTML = `<b>O que será feito</b><span>${w.n ? `${head}. Nada mudou na pasta ainda.` : 'Nada no plano ainda. Abra um título e clique em Aplicar.'}</span>${gauge(s)}<button data-todo>Ver detalhes</button>`;
     if ($('fim').hidden) return;
+    const more_ = spare(index()), parts = [[s.dup, 'em duplicatas marcadas'], [s.rev, 'para revisar'], [s.held, 'já separados no servidor']].filter(x => x[0]).map(([m, x]) => `${vol(m)} ${x}`);
+    $('esp').innerHTML = `<div class="dn"><div><b>${gigs(s.now)}</b>ocupados hoje</div><div><b>${gigs(s.now - s.out)}</b>depois do plano</div><div class="eco"><b>${s.out ? vol(s.out) : '0 GB'}</b>de economia</div></div><i class="br2"><u style="width:${s.now ? (s.now - s.out) / s.now * 100 : 100}%"></u></i><p class="sub">${s.out ? `A economia vem de ${parts.join(', ')}. ${LATER}` : 'Nenhuma economia marcada ainda. Ela aparece quando você marca duplicatas ou arquivos para revisar.'}${more_ ? ` Há até <b>${vol(more_)}</b> a mais em cópias sem decisão, na aba Duplicatas.` : ''} ${freed()}</p>`;
     const by_ = new Map(); for (const m of M) if (m[3] && w.titles.has(m[3])) (by_.get(m[3]) || by_.set(m[3], []).get(m[3])).push(m);
     const L = [...by_], n = more.todo || 40;
-    $('plan').innerHTML = w.n ? `<div class="wd"><h3>${head}</h3><p>Nada mudou na pasta ainda, e nenhum vídeo será apagado.</p>${t > 1 ? says(w) : ''}<button data-tsv>Baixar lista de mudanças</button></div><h2>Título por título</h2>${L.slice(0, n).map(([i, X]) => { const y = describe(X); return `<details class="wt"><summary><b>${E(cur(i).n)}</b><span>${y.n.toLocaleString('pt-BR')} ${y.n === 1 ? 'arquivo' : 'arquivos'}</span></summary>${says(y)}<button data-ti="${i.ix}">Abrir e ajustar</button></details>`; }).join('')}${L.length > n ? `<button class="more" data-moret>Mostrar mais ${Math.min(60, L.length - n)}</button>` : ''}` : '<p class="sub">Nada no plano ainda. Abra um título e clique em Aplicar, ou use "Aplicar sugestões simples" na aba Organizar.</p>';
+    $('plan').innerHTML = w.n ? `<div class="wd"><h3>${head}</h3><p>Nada mudou na pasta ainda, e nenhum vídeo será apagado.</p>${t > 1 ? says(w) : ''}<button data-tsv>Baixar lista de mudanças</button></div><h2>Título por título</h2>${L.slice(0, n).map(([i, X]) => { const y = describe(X), { out } = space(X); return `<details class="wt"><summary><b>${E(cur(i).n)}</b><span>${y.n.toLocaleString('pt-BR')} ${y.n === 1 ? 'arquivo' : 'arquivos'}${out ? `, economiza ${vol(out)}` : ''}</span></summary>${says(y)}<button data-ti="${i.ix}">Abrir e ajustar</button></details>`; }).join('')}${L.length > n ? `<button class="more" data-moret>Mostrar mais ${Math.min(60, L.length - n)}</button>` : ''}` : '<p class="sub">Nada no plano ainda. Abra um título e clique em Aplicar, ou use "Aplicar sugestões simples" na aba Organizar.</p>';
   }, ms);
 }
 $('todo').onclick = e => { if ('todo' in e.target.dataset) { tab('fim'); $('work').scrollIntoView({ block: 'nearest' }); } };
@@ -816,8 +856,9 @@ const solo = on => {
   document.body.classList.toggle('solo', on); $('tit').hidden = !on; if (on) for (const s of VIEWS) $(s).hidden = true;
 };
 page.setup({
-  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.filter(i => by.get(i.id) === i), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), redo: i => { digest(i); store(); page.draw(); },
+  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
   opt: O, taken: i => taken([i]), F: () => me.F, R: () => me.R, extra: () => cat.extra || [], kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
+  gauge: L => gauge(space(L)), out: L => space(L).out, later: LATER, vol, spare,
   onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
 });
 // Faz na pasta o que está no plano de um título.
@@ -879,7 +920,7 @@ async function cutAll(i, jobs, orig, done) {
   if (ok.length) {
     cat.held ||= [];
     for (const [j, P] of ok) {
-      const e = j.e, cut = i.loose ? p => p : p => p.slice(i.id.length + 1); P.forEach((p, k) => { const E_ = [cut(j.outs[k]), p.mb, e[2], e[3], Math.round(p.seconds / 60)]; if (i.loose) { const r = base(j.outs[k]); cat.items.push({ ...i, id: j.outs[k], r, n: cleanName(r), loose: 1, files: [[r, ...E_.slice(1)]] }); } else i.files.push(E_); });
+      const e = j.e, cut = i.loose ? p => p : p => p.slice(i.id.length + 1); P.forEach((p, k) => { const E_ = [cut(j.outs[k]), p.mb, e[2], e[3], Math.round(p.seconds / 60), '']; if (i.loose) { const r = base(j.outs[k]); cat.items.push({ ...i, id: j.outs[k], r, n: cleanName(r), loose: 1, files: [[r, ...E_.slice(1)]] }); } else i.files.push(E_); });
       if (went.has(j.src)) { i.files = i.files.filter(x => x !== e); cat.held.push([went.get(j.src), ...e.slice(1)]); delete me.R[j.src]; delete me.F[j.src]; } else if (orig === 'rev') me.F[j.src] = 'rev';
       LIVE.delete(j.src);
     }
@@ -894,11 +935,16 @@ async function cutAll(i, jobs, orig, done) {
 }
 standard.setup({ items: () => I, cur, label, E, me, opt, full: O, moves: L => lay(L, i => { const p = cur(i); return { ...p, s: p.s || 'ok' }; }, true, me.F, []), decide, easy, tell, tab, dub: i => { page.open(i); page.dub(); }, hidden: () => !cat || $('pad').hidden });
 
-/* ---------- arquivos que o Chrome esconde ---------- */
-hidden.setup({
-  cat: () => cat, E, tell, save, redo: () => { use(cat); store(); },
-  work: async f => { if (busy) { tell('Espere a leitura terminar, ou clique em Parar.'); return; } busy = true; stop = false; netRun++; try { await f(t => say(t, -1, true), () => stop); if (stop) say('Parado.'); } catch (e) { console.error(e); tell('Não consegui ler os nomes. Tente de novo.'); } finally { busy = false; } },
-});
+/* ---------- arquivos que o Chrome esconde, mensagem no início ---------- */
+// trabalho longo que só lê a pasta, com progresso e Parar
+async function task(f) {
+  if (busy) { tell('Espere a leitura terminar, ou clique em Parar.'); return; }
+  busy = true; stop = false; netRun++;
+  try { const r = await f((t, p = -1) => say(t, p, true), () => stop); if (stop) say('Parado.'); return r; } catch (e) { console.error(e); tell('Não consegui ler a pasta. Tente de novo.'); } finally { busy = false; online(); }
+}
+const copy = async (t, name) => { try { await navigator.clipboard.writeText(t); tell('Comando copiado. Cole no Shell do TrueNAS.'); } catch { save(new Blob([t], { type: 'text/plain' }), name); } };
+hidden.setup({ cat: () => cat, E, tell, copy, task, redo: () => { use(cat); store(); } });
+notice.setup({ cat: () => cat, E, gb: vol, say, tell, copy, task, reach, begin, end, stopped: () => stop, saved: () => { I.forEach(digest); refresh(); store(); } });
 
 /* ---------- começo ---------- */
 // Duas abas abertas gravariam uma por cima da outra, então só uma funciona por vez.

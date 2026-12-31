@@ -1,5 +1,6 @@
 // Casos que já deram problema ou que não podem dar. Uso: node tests/casos.mjs
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { disk } from './servidor.mjs';
 import { erase, relocate } from '../disk.js';
 import { recount, remap, sane } from '../catalog.js';
@@ -85,6 +86,12 @@ test('episódio escondido não conta como faltando', () => {
 test('catálogo estranho não entra', () => {
   assert.throws(() => sane({ v: 1, items: [{ id: 5 }] })); assert.throws(() => sane(null)); assert.throws(() => sane({ v: 1, items: [] }));
   const c = sane({ v: 1, items: [{ id: 'Filmes/A', c: 'F', files: [['a.mkv', '<img>', null], 7, ['', 1]], tv: { s: { 1: '3', x: 2 } } }], extra: [1, 'b'], same: [['a']], held: 'x' }); assert.deepEqual(c.items[0].files, [['a.mkv', 0, 0, 0, 0]]); assert.deepEqual(c.items[0].tv.s, { 1: 3 }); assert.deepEqual(c.extra, ['b']); assert.deepEqual(c.held, []); recount(c);
+});
+test('todo módulo importado existe, com o nome pedido e a mesma versão', () => {
+  const at = new URL('../', import.meta.url), read = f => fs.readFileSync(new URL(f, at), 'utf8'), page = read('index.html'), map = JSON.parse(page.match(/<script type="importmap">(.*?)<\/script>/)[1]).imports, L = fs.readdirSync(at).filter(f => f.endsWith('.js'));
+  const out = Object.fromEntries(L.map(f => { const t = read(f), S = new Set(); for (const [, k, x] of t.matchAll(/^export (?:async )?(function\*?|const|let|class) ([^\n]*)/gm)) for (const m of x.matchAll(/^const|(?:^|, )([\w$]+)(?= =|\()/g)) { if (m[1]) S.add(m[1]); if (k !== 'const' && k !== 'let') break; } for (const m of t.matchAll(/^export \{([^}]*)\}/gm)) m[1].split(',').forEach(x => S.add(x.trim())); return [f, S]; }));
+  for (const f of L) for (const [, names, from] of read(f).matchAll(/^import (?:\{([^}]*)\}|\* as \w+) from '\.\/([\w.]+)';/gm)) { assert(out[from], `${f} pede ${from}`); assert(map['./' + from], `${from} não está no index.html`); for (const n of (names || '').split(',').map(x => x.trim().split(' as ')[0]).filter(Boolean)) assert(out[from].has(n), `${f} pede ${n} de ${from}`); }
+  assert.equal(new Set([...page.matchAll(/\?v=(\d+)/g)].map(m => m[1])).size, 1);
 });
 
 let bad = 0; for (const [n, f] of T) try { await f(); console.log('ok   ', n); } catch (e) { bad++; console.log('FALHOU', n, '\n', e.message); }
