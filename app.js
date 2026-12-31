@@ -18,6 +18,7 @@ import * as player from './player.js';
 import * as hidden from './hidden.js';
 import * as notice from './notice.js';
 import * as backup from './backup.js';
+import * as convert from './convert.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -274,7 +275,7 @@ function formats() {
   const tot = Object.values(S).reduce((a, v) => a + v[1], 0) || 1;
   $('fb').innerHTML = Object.entries(S).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => `<div><span><b class="k${cls(+k)}">${CODEC[k]}</b> ${v[0].toLocaleString('pt-BR')} ${v[0] > 1 ? 'vídeos' : 'vídeo'}, ${gb(v[1])}</span><i class="k${cls(+k)}" style="width:${v[1] / tot * 100}%"></i></div>`).join('');
   const H = I.filter(i => i.k[4]).sort((a, b) => b.k[4][1] - a.k[4][1]).slice(0, 20);
-  $('f4').innerHTML = H.map(i => `<div class="er"><div>${nt(i)}</div><p>${gb(i.k[4][1])} em H.264, ${i.k[4][0]} de ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}</p><i class="k4" style="width:${i.k[4][1] / H[0].k[4][1] * 100}%"></i></div>`).join('') || '<p>Nenhum vídeo em H.264.</p>';
+  $('f4').innerHTML = H.map(i => `<div class="er"><div>${nt(i)}</div><p>${gb(i.k[4][1])} em H.264, ${i.k[4][0]} de ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}${convert.count(i) ? ` <button class="lk" data-hv="${i.ix}">Converter</button>` : ''}</p><i class="k4" style="width:${i.k[4][1] / H[0].k[4][1] * 100}%"></i></div>`).join('') || '<p>Nenhum vídeo em H.264.</p>';
   const X = I.filter(i => i.c !== 'F').flatMap(i => i.files.map(e => [e, i.n])).sort((a, b) => b[0][1] - a[0][1]).slice(0, 20);
   $('fe').innerHTML = X.map(([e, t]) => er(e, X[0][0][1], t)).join('') || '<p>Nenhum episódio.</p>';
 }
@@ -893,7 +894,7 @@ const solo = on => {
   document.body.classList.toggle('solo', on); $('tit').hidden = !on; if (on) for (const s of VIEWS) $(s).hidden = true;
 };
 page.setup({
-  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
+  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), olds: convert.count, reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
   opt: O, taken: i => taken([i]), F: () => me.F, R: () => me.R, extra: () => cat.extra || [], kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
   done, gauge: (L, i) => gauge(space(L), i && me.G[i.id]), weight: P => { const S = new Set(P); return I.reduce((a, i) => a + i.files.reduce((t, e) => t + (S.has(from(i, e)) ? e[1] : 0), 0), 0); }, out: L => space(L).out, later: LATER, vol, spare,
   onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
@@ -982,6 +983,16 @@ async function task(f) {
 const copy = async (t, name) => { try { await navigator.clipboard.writeText(t); tell('Comando copiado. Cole no Shell do TrueNAS.'); } catch { save(new Blob([t], { type: 'text/plain' }), name); } };
 hidden.setup({ cat: () => cat, E, tell, copy, task, redo: () => { use(cat); store(); } });
 backup.setup({ cat: () => cat, cur, E, vol, tell, task, reach, put, take, busy: () => busy, open: visit });
+convert.setup({
+  me, keep, gb: vol, say, tell, reach, begin, end, fresh, busy: () => busy, stopped: () => stop,
+  // o novo fica com o nome e o lugar do original, que passa para os separados
+  swap: ({ i, e, p }, kept, size_) => {
+    (cat.held ||= []).push([kept, ...e.slice(1)]); e[1] = size_; e[2] = 5; LIVE.delete(p); if (cat.same) cat.same = cat.same.map(g => g.filter(q => q !== p)).filter(g => g.length > 1);
+    digest(i); formats(); todo(); if (page.now() === i.id) page.draw(); keep(); store();
+  },
+  both: (p, q) => { const old = (cat.held || []).find(h => h[0] === q); if (!$('ply').open && document.visibilityState === 'visible') player.show([card(p, size(p)), card(q, old)], { title: 'Compare: o novo em H.265 e o original', get: live, kill }); },
+});
+$('fmt').onclick = e => { const d = e.target.dataset; if (d.hv) convert.open([I[d.hv]], `de "${cur(I[d.hv]).n}"`); else if ('hvall' in d) convert.open(I, 'na pasta toda'); };
 notice.setup({ cat: () => cat, E, gb: vol, say, tell, copy, task, reach, begin, end, stopped: () => stop, saved: () => { I.forEach(digest); refresh(); store(); } });
 
 /* ---------- começo ---------- */

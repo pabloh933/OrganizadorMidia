@@ -93,6 +93,7 @@ export function draw() {
   const src_ = dir === null ? null : new Set(cards.get(dir).map(m => m[0])), foreign = english(i, c.R()).filter(x => !src_ || src_.has(x.src)).length;
   const many_ = doubles(i, c.R(), c.me.N).filter(x => !src_ || src_.has(x.src)).map(x => x.src), cut_ = many_.length ? `<button data-u="cut">Dividir episódios <small>${many_.length}</small></button>` : '';
   const pt_ = foreign ? `<button data-u="dub">Nomes em português <small>${foreign}</small></button>` : '';
+  const olds = c.olds(i, pick.size ? pick : src_), hev_ = olds ? `<button data-u="hevc">Converter para H.265 <small>${olds}</small></button>` : '';
   const talk = c.notes(i, src_), say_ = talk === null ? '' : `<button data-u="intro">Tirar mensagem do início${talk ? ` <small>${talk}</small>` : ''}</button>`;
   const dupl = L => L.length ? `<h2>Duplicatas ${dir === null ? 'deste título' : 'nesta pasta'} <small>${L.length}</small></h2>${L.map(c.group).join('')}` : '';
   // o que será feito, em frases, e a lista completa se pedirem
@@ -105,7 +106,7 @@ export function draw() {
     const src = new Set(cards.get(dir).map(m => m[0]));
     A.innerHTML = `${bar(at2, S.length, 'Pasta')}
 <h2 class="cr"><button class="nt" data-u="up">${E(p.n)}</button><i>/</i>${E(dir)}</h2>
-<div class="uf">${view}${pt_}${cut_}${say_}${all_}${side ? '' : c.spot((i.loose ? dirOf(i.id) : i.id) + '/' + dir + '/')}</div>
+<div class="uf">${view}${pt_}${cut_}${say_}${hev_}${all_}${side ? '' : c.spot((i.loose ? dirOf(i.id) : i.id) + '/' + dir + '/')}</div>
 ${bulk}${told(cards.get(dir), false)}${box(dir)}${dupl(same.filter(g => g.some(x => src.has(x.p))))}`;
   } else A.innerHTML = `${bar(at, all.length, 'Título')}
 <div class="uh"><div class="uc"><div class="cv" data-cv="${i.ix}">${c.pic(i)}</div><button data-c="${i.ix}">Trocar capa</button></div>
@@ -118,7 +119,7 @@ ${[i.o, ...i.auto].filter(Boolean).map(n => `<p class="note">${E(n)}</p>`).join(
 <div class="ug"><button class="pri" data-u="apply" ${ch ? '' : 'disabled'}>Organizar esta pasta agora</button>${i.v === 1 ? c.see(from(i, i.files[0])) : ''}${c.spot(i.loose ? i.id : i.id + '/')}<button class="del" data-delt="${i.ix}">Excluir título</button></div></div></div>
 <div class="duo">${told(M, true)}
 ${st.gaps.length || i.m?.length ? `<div class="mis um"><b>Falta</b><ul>${[...st.gaps, ...(i.m || []).map(x => x.replace(/^Falta: /, ''))].map(g => `<li>${E(g)}</li>`).join('')}</ul>${st.gaps.length ? c.HINT : ''}</div>` : ''}</div>
-<div class="uf">${view}${i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>'}${pt_}${cut_}${say_}${all_}</div>
+<div class="uf">${view}${i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>'}${pt_}${cut_}${say_}${hev_}${all_}</div>
 ${bulk}
 ${grid.length ? `<div class="fds">${grid.map(x => x[2]).join('')}</div>` : ''}
 ${st.lost.length > lostT.length ? `<p class="gx fo">Temporadas que não estão na pasta: ${st.lost.slice(lostT.length).map(n => `<i>${n}ª</i>`).join(' ')}</p>` : ''}
@@ -152,7 +153,7 @@ $('u1').addEventListener('click', e => {
     const S = dirs.filter(x => x), n = S.indexOf(dir);
     if (d.u === 'up' || d.u === 'back' && dir !== null) rise(); else if (dir !== null && (d.u === 'prev' || d.u === 'next')) beside(S[n + (d.u === 'prev' ? -1 : 1)]);
     else if (d.u === 'back') { if (history.state?.in) history.back(); else leave(); } else if (d.u === 'prev') open(L[at - 1], 'swap'); else if (d.u === 'next') open(L[at + 1], 'swap');
-    else if (d.u === 'pad') c.visit('pad'); else if (d.u === 'dub') dub(); else if (d.u === 'cut') { const only = dir === null ? null : doubles(i, c.R(), c.me.N).map(x => x.src).filter(p => inside(dir).includes(p)); c.cut(i, only); } else if (d.u === 'again') c.reread(i); else if (d.u === 'intro') c.intro(i, dir === null ? null : new Set((shown.get(dir) || []).map(m => m[0]))); else if (d.u === 'undo') c.undo(); else if (d.u === 'full') { full = !full; draw(); } else if (d.u === 'apply') c.apply(i, plan(i));
+    else if (d.u === 'pad') c.visit('pad'); else if (d.u === 'dub') dub(); else if (d.u === 'cut') { const only = dir === null ? null : doubles(i, c.R(), c.me.N).map(x => x.src).filter(p => inside(dir).includes(p)); c.cut(i, only); } else if (d.u === 'again') c.reread(i); else if (d.u === 'hevc') c.hevc(i, pick.size ? new Set(pick) : dir === null ? null : new Set(inside(dir))); else if (d.u === 'intro') c.intro(i, dir === null ? null : new Set((shown.get(dir) || []).map(m => m[0]))); else if (d.u === 'undo') c.undo(); else if (d.u === 'full') { full = !full; draw(); } else if (d.u === 'apply') c.apply(i, plan(i));
     else if (d.u === 'all') { pick = pick.size ? new Set() : new Set(dir === null ? order(i) : inside(dir)); draw(); }
     else if (d.u === 'season') { const have = [...dirs, ...more].map(seasonNo); side = 1; more.add(seasonDir(c.opt().season, Math.max(0, ...have) + 1)); draw(); c.tell('Temporada criada. Arraste os episódios para ela, ou marque os episódios e mude a temporada.'); }
   } else if (d.sub) enter(d.sub);

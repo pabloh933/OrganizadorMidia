@@ -12,7 +12,7 @@ export const KIND = {
   avc: { id: 'V_MPEG4/ISO/AVC', codec: () => 'avc1.640028', set: { avc: { format: 'avc' } }, q: n => ({ avc: { quantizer: n } }) },
 };
 // Qualidade constante, como o RF do HandBrake: número menor, imagem melhor e arquivo maior. rate é o plano B, uma fração da taxa do original.
-export const LEVEL = { alta: { q: 23, rate: .75 }, media: { q: 26, rate: .55 }, menor: { q: 29, rate: .4 } };
+export const LEVEL = { alta: { q: 25, rate: .7 }, media: { q: 28, rate: .55 }, menor: { q: 31, rate: .4 } };
 
 // O que o vídeo diz sobre si no começo do H.264: bits por cor, formato da cor e se é entrelaçado.
 export function sps(c) {
@@ -24,7 +24,10 @@ export function sps(c) {
     if (bit()) for (let i = 0; i < (r.chroma === 3 ? 12 : 8); i++) if (bit()) { let last = 8, next = 8; for (let j = 0; j < (i < 6 ? 16 : 64); j++) { if (next) next = (last + se() + 256) % 256; last = next || last; } }
   }
   ue(); const t = ue(); if (t === 0) ue(); else if (t === 1) { bit(); se(); se(); const k = ue(); for (let i = 0; i < k; i++) se(); }
-  ue(); bit(); r.w = (ue() + 1) * 16; const h = ue() + 1; r.flat = !!bit(); r.h = h * 16 * (r.flat ? 1 : 2); return r;
+  ue(); bit(); r.w = (ue() + 1) * 16; const h = ue() + 1; r.flat = !!bit(); r.h = h * 16 * (r.flat ? 1 : 2);
+  if (!r.flat) bit(); bit(); if (bit()) for (let k = 0; k < 4; k++) ue();
+  if (bit()) { if (bit() && bits(8) === 255) bits(32); if (bit()) bit(); if (bit()) { bits(3); r.full = bit(); if (bit()) r.colour = [bits(8), bits(8), bits(8)]; } }
+  return r;
 }
 
 // Faixa de vídeo H.264 e o que é preciso para ler e regravar.
@@ -42,7 +45,9 @@ function video(b, d) {
   }
   throw no('não achei o vídeo dentro do arquivo');
 }
-const MATRIX = { bt709: 1, bt470bg: 5, smpte170m: 6, 'bt2020-ncl': 9, rgb: 0 }, TRANSFER = { bt709: 1, smpte170m: 6, 'iec61966-2-1': 13, linear: 8, pq: 16, hlg: 18 }, PRIM = { bt709: 1, bt470bg: 5, smpte170m: 6, bt2020: 9, smpte432: 12 };
+const MATRIX = { bt709: 1, bt470bg: 5, smpte170m: 6, 'bt2020-ncl': 9, rgb: 0 }, TRANSFER = { bt709: 1, smpte170m: 6, 'iec61966-2-1': 13, linear: 8 }, PRIM = { bt709: 1, bt470bg: 5, smpte170m: 6, bt2020: 9 };
+// Cor gravada na faixa: a que o original declara ou, sem declaração, a que os programas supõem pelo tamanho. Assim o tom não muda.
+const tone = (s, w, h) => (s.colour || [2, 2, 2]).map((x, k) => x && x !== 2 || k === 2 && x === 0 && s.colour ? x : w >= 1280 || h > 576 ? 1 : h === 576 && k !== 1 ? 5 : 6);
 // Cabeçalho das faixas, só com a de vídeo trocada.
 function tracks(b, d, v, kind, priv, look) {
   const DROP = [0x86, 0x63A2, 0x258688, 0x3A9697, 0x6D80, 0x6DE7, 0x6DF8, 0x55EE, 0x41E4, CRC, VOID], out = [];
@@ -51,7 +56,7 @@ function tracks(b, d, v, kind, priv, look) {
     const L = [];
     for (const x of kids(b, k.d, k.end)) {
       if (DROP.includes(x.id)) continue; if (x.id !== 0xE0) { L.push(b.subarray(x.at, x.end)); continue; }
-      const s = look.space || {}, num = (id, n) => n === undefined ? [] : [el(id, be(n, 1))], C = v.colour ? [] : [...num(0x55B1, MATRIX[s.matrix]), ...num(0x55BA, TRANSFER[s.transfer]), ...num(0x55BB, PRIM[s.primaries]), ...(s.fullRange === null || s.fullRange === undefined ? [] : num(0x55B9, s.fullRange ? 2 : 1))];
+      const [prim, trans, matrix] = tone(v.sps, look.w, look.h), C = v.colour ? [] : [el(0x55B1, be(matrix, 1)), el(0x55B9, [v.sps.full ? 2 : 1]), el(0x55BA, be(trans, 1)), el(0x55BB, be(prim, 1))];
       L.push(el(0xE0, b.subarray(x.d, x.end), ...(!v.dw && look.dw !== look.w ? [el(0x54B0, be(look.dw, 4)), el(0x54BA, be(look.dh, 4))] : []), ...(C.length ? [el(0x55B0, ...C)] : [])));
     }
     out.push(el(0xAE, ...L, el(0x86, new TextEncoder().encode(kind.id)), el(0x63A2, priv)));
@@ -100,10 +105,12 @@ export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, 
   async function begin() {
     for (const p of pre) if (p.id === INFO) for (const k of kids(p.b, p.d)) if (k.id === 0x2AD7B1) scale = uint(p.b, k.d, k.n);
     track = pre.find(p => p.id === TRACKS); if (!track) throw no('não achei o vídeo dentro do arquivo'); v = video(track.b, track.d);
-    if (v.codec !== 'V_MPEG4/ISO/AVC' || !v.priv || v.priv.length < 12) throw no('o vídeo não está em H.264'); const s = sps(v.priv);
+    if (v.codec !== 'V_MPEG4/ISO/AVC' || !v.priv || v.priv.length < 12) throw no('o vídeo não está em H.264'); const s = v.sps = sps(v.priv);
     if (v.laced || !s.flat) throw no('a imagem é entrelaçada, e converter estragaria o movimento'); if (s.chroma !== 1 || s.depth > 10) throw no('o formato de cor não é aceito pela placa');
     ten = s.depth > 8; const fps = v.step ? Math.min(120, 1e9 / v.step) : 24, width = v.w, height = v.h, hex = k => v.priv[k].toString(16).padStart(2, '0');
-    const read = { codec: `avc1.${hex(1)}${hex(2)}${hex(3)}`, description: v.priv.slice(), codedWidth: s.w, codedHeight: s.h };
+    const [prim, trans, matrix] = tone(s, width, height), named = (o, n) => Object.keys(o).find(k => o[k] === n);
+    // sem isto, o navegador marcaria todo vídeo antigo com a cor de alta definição
+    const read = { colorSpace: { primaries: named(PRIM, prim), transfer: named(TRANSFER, trans), matrix: named(MATRIX, matrix), fullRange: !!s.full }, codec: `avc1.${hex(1)}${hex(2)}${hex(3)}`, description: v.priv.slice(), codedWidth: s.w, codedHeight: s.h };
     if (!(await VideoDecoder.isConfigSupported(read)).supported) throw no('este navegador não abre o vídeo');
     const mins = Math.max(.1, (dur() || 60) / 60), rate = file.size * 8 / (mins * 60);
     const best = { codec: kind.codec(width, height, fps, ten), width, height, framerate: fps, latencyMode: 'quality', hardwareAcceleration: kind === KIND.hevc ? 'prefer-hardware' : 'no-preference', ...kind.set };
@@ -117,7 +124,7 @@ export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, 
     dec = new VideoDecoder({ error: die, output: f => {
       try {
         if (fail) return; const r = f.visibleRect;
-        if (!look) look = { w: r.width, h: r.height, dw: f.displayWidth, dh: f.displayHeight, space: f.colorSpace?.toJSON?.() || {} };
+        if (!look) look = { w: r.width, h: r.height, dw: f.displayWidth, dh: f.displayHeight };
         if (r.width !== width || r.height !== height) { die(no('a imagem muda de tamanho no meio do vídeo')); return; }
         const key = f.timestamp - lastKey >= 5e6; if (key) { lastKey = f.timestamp; if (!marks.length || f.timestamp - marks.at(-1).us >= 2e7) marks.push({ us: f.timestamp, px: thumb(f) }); }
         got++; enc.encode(f, { keyFrame: key, ...(quant ? kind.q(Math.max(1, level.q - (key ? 3 : 0))) : {}) });

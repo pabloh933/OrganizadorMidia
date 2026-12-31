@@ -5,6 +5,7 @@ import { disk } from './servidor.mjs';
 import { erase, folder, relocate } from '../disk.js';
 globalThis.document = { getElementById: () => ({}) };
 const { duplicate, match, seek } = await import('../backup.js');
+const { sps } = await import('../hevc.js');
 import { recount, remap, sane } from '../catalog.js';
 import { barred, cleanName, epTitle, legal, safe, seasonDir, seasonOfFolder } from '../names.js';
 import { moves, alike } from '../tree.js';
@@ -18,6 +19,11 @@ const cat = files => { const c = { v: 1, root: 'midia', cats: {}, items: [], ext
 const opt = { season: 'Temporada', ren: true, dir: true, sea: true, fmt: 'H265', k4: false, tpl: { ...BASE } }, cur = i => ({ s: 'ok', n: i.n, d: i.d }), label = c => ({ F: 'Filmes', S: 'Series', D: 'Desenhos' })[c];
 const plan = c => moves(c.items, cur, label, opt, true, {}, c.extra).map(m => [m[0], m[1]]);
 
+test('o começo do H.264 diz bits, entrelaçado e cor', () => {
+  const read = h => sps(Uint8Array.from(h.match(/../g), x => parseInt(x, 16)));
+  const a = read('0164001fffe100186764001facd9405005bb011000003e90000bb800f183196001000568ebecb22cfdf8f800'), i = read('01640020ffe1001967640020acd940500bbf2e022000007d2000177003e2c5b2c001000468febcb0fdf8f800'), t = read('016e001fffe10019676e001fa6cd9405005bb01100000303e90000bb800f18319601000468efbcb0fdfafa00'), c = read('0164001fffe1001b6764001facd9405005bb016e0a0a0a800001f480005dc0078c18cb01000468efbcb0fdf8f800');
+  assert.deepEqual([a.w, a.h, a.depth, a.flat, a.colour], [1280, 720, 8, true, undefined]); assert.equal(i.flat, false); assert.equal(t.depth, 10); assert.deepEqual([c.full, c.colour], [1, [5, 5, 5]]);
+});
 test('pasta com vídeo que o Chrome esconde nunca sai', async () => {
   const S = disk({ 'Desenhos/Show/1/a.mkv': v('a'), 'Desenhos/Show/1/Quem é?.mkv': v('b') });
   const r = await relocate(S.root, [job('Desenhos/Show/1/a.mkv', 'Desenhos/Show Novo/Temporada 01/a.mkv')]);
