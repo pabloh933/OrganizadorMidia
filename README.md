@@ -10,6 +10,8 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Lê o começo dos vídeos para dizer se são H.264, H.265 ou outro formato, com resolução e duração.
 - Mostra episódios e temporadas que faltam, repetidos, nomes fora do padrão e sobras de download.
 - Sugere nome e pasta de destino. Você decide: aplicar, manter ou revisar.
+- Mostra a árvore de pastas como está e como vai ficar. Dá para arrastar títulos, criar pastas e baixar a lista de mudanças.
+- Aponta cópias repetidas, episódios cortados, programas e sobras de download, e deixa você escolher qual cópia fica.
 - Busca capas e listas oficiais de episódios pelo título.
 
 ## Como usar
@@ -38,6 +40,8 @@ A leitura acontece no navegador. Os vídeos não são enviados e nenhum arquivo 
 | `scan.js` | percorre a pasta e monta o catálogo |
 | `media.js` | lê codec, resolução e duração |
 | `gaps.js` | acha o que falta e o que se repete |
+| `tree.js` | calcula os destinos e monta a árvore de pastas |
+| `clean.js` | acha repetidos e arquivos fora do lugar |
 | `online.js` | capas e listas de episódios |
 | `app.js` | telas e escolhas |
 

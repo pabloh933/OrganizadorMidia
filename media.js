@@ -85,9 +85,10 @@ export async function probe(file) {
   return r ? [r[0], r[1], Math.round(r[2]) || 0] : [0, 0, 0];
 }
 
-// Impressão digital por amostras: três trechos de 64 KB.
+// Impressão digital por amostras: três trechos de 64 KB do meio do arquivo.
+// O começo fica de fora porque a mesma cópia pode ter só o cabeçalho diferente.
 export async function sample(file) {
-  const s = file.size, m = Math.floor(s / 2), a = await part(file, 0, 65536), b = await part(file, m, m + 65536), c = await part(file, Math.max(0, s - 65536), s);
+  const at = k => { const o = Math.floor(file.size * k / 4); return part(file, o, o + 65536); }, a = await at(1), b = await at(2), c = await at(3);
   const all = new Uint8Array(a.length + b.length + c.length); all.set(a); all.set(b, a.length); all.set(c, a.length + b.length);
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', all))].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
 }

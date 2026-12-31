@@ -3,6 +3,8 @@ import { CODEC } from './media.js';
 import { buildCatalog, readFormats } from './scan.js';
 import { lookup, login, tvdb, nap } from './online.js';
 import { study } from './gaps.js';
+import { moves, grow, sorted, REVIEW } from './tree.js';
+import { inspect, best, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const STD = { F: 'Filmes', S: 'Series', D: 'Desenhos e Animes' }, HUE = { F: '#f59a3c', S: '#34b877', D: '#5b9bff' };
@@ -14,8 +16,8 @@ const mb = m => m >= 1000 ? (m / 1000).toFixed(2).replace('.', ',') + ' GB' : m 
 
 /* ---------- memória do navegador ---------- */
 const KEY = 'organizador-midia';
-let me = { P: {}, W: {}, V: {}, U: {}, tv: '' };
-try { me = { ...me, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* começa vazio */ }
+let me = { P: {}, W: {}, V: {}, U: {}, F: {}, tv: '', X: [], opt: { season: 'Temporada', ren: true, all: true, side: 1 } };
+try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); me = { ...me, ...o, opt: { ...me.opt, ...o.opt } }; } catch { /* começa vazio */ }
 tvdb.token = me.tv;
 const keep = () => { try { me.tv = tvdb.token; localStorage.setItem(KEY, JSON.stringify(me)); } catch { say('O navegador não deixou salvar as escolhas. Copie o resumo antes de fechar.'); } };
 const idb = new Promise(ok => { try { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } });
@@ -23,10 +25,14 @@ const kv = async (mode, fn) => { const d = await idb; if (!d) return; return new
 const put = (k, v) => kv('readwrite', s => s.put(v, k)), take = k => kv('readonly', s => s.get(k));
 
 /* ---------- estado ---------- */
-let cat = null, I = [], by = new Map(), lim = 50, hist = [], stop = false, busy = false, netRun = 0, handle = null;
+let cat = null, I = [], by = new Map(), lim = 50, hist = [], stop = false, busy = false, netRun = 0, handle = null, INS = null;
 const cur = i => ({ s: '', n: i.n, d: i.tip || i.d, ...me.P[i.id] });
-const label = c => cat?.cats[c] || STD[c];
+const label = c => c.startsWith('x:') ? c.slice(2) : cat?.cats[c] || STD[c];
+const dests = () => ['F', 'S', 'D', ...me.X.map(n => 'x:' + n)];
 
+let hold = 0;
+// aviso curto que o progresso em segundo plano não apaga na hora
+function tell(t) { say(t); hold = Date.now() + 6000; }
 function say(t, p, canStop) {
   $('msg').hidden = !t; $('msgt').textContent = t || '';
   $('bar').hidden = !(p >= 0); if (p >= 0) $('bar').value = p;
@@ -42,7 +48,7 @@ function digest(i) {
   const real = Object.keys(k).filter(c => +c), n = i.r.normalize('NFC');
   if (s.gaps.length) F.add('fal'); else F.delete('fal');
   if (i.m?.length) F.add('col');
-  if (s.twice > 2 || i.eq) F.add('rep');
+  if (s.twice > 2 || i.eq) F.add('rep'); if (i.f0 && !i.f0.includes('rep') && s.twice < 3 && !i.eq) F.delete('rep');
   if (s.wrong) F.add('mis');
   if (real.length > 1) F.add('mix');
   if (i.c !== 'F' && /h\.? ?26?5|h256|hevc/i.test(n) && real.some(c => c !== '5')) F.add('men');
@@ -66,17 +72,23 @@ function digest(i) {
 
 function use(c) {
   cat = c; I = c.items; by = new Map(I.map(i => [i.id, i])); I.forEach((i, k) => { i.ix = k; });
-  I.forEach(digest);
+  pairs(); I.forEach(digest);
   $('start').hidden = true; $('hero').hidden = $('work').hidden = $('fold').hidden = false;
   $('where').textContent = `${c.root}, lida em ${new Date(c.at).toLocaleDateString('pt-BR')}`;
   $('fc').innerHTML = '<option value="">Todas as pastas</option>' + ['F', 'S', 'D'].filter(k => I.some(i => i.c === k)).map(k => `<option value="${k}">${E(label(k))}</option>`).join('');
   refresh();
 }
+function pairs() {
+  const own = p => by.get(p) || by.get(p.split('/').slice(0, 2).join('/')) || by.get(p.split('/')[0]);
+  for (const i of I) delete i.eq;
+  for (const g of cat.same || []) { const L = g.map(own).filter(Boolean); L.forEach((i, k) => L.forEach((o, n) => { if (k !== n) { const q = i.eq ??= {}; q[o.id] = (q[o.id] || 0) + 1; } })); }
+}
 function refresh() {
+  INS = null;
   const v = $('ff').value, on = Object.keys(T).filter(f => I.some(i => i.f.includes(f)));
   $('ff').innerHTML = '<option value="">Tudo</option><option value="x264">Tem vídeo em H.264</option>' + on.map(f => `<option value="${f}">${T[f]}</option>`).join('');
   $('ff').value = [...$('ff').options].some(o => o.value === v) ? v : '';
-  shelf(); list(); gaps(); formats();
+  shelf(); list(); gaps(); formats(); tree(); tidy();
 }
 const slim = () => ({ ...cat, items: I.map(({ id, top, c, r, n, d, o, z, f0, tv, m, eq, loose, j, x, files }) => ({ id, top, c, r, n, d, o, z, f0, tv, m, eq, loose, j, x, files })) });
 const store = () => put('cat', slim());
@@ -92,8 +104,10 @@ const hit = () => {
 };
 function row(i) {
   const p = cur(i), miss = [...i.st.gaps, ...(i.m || []).map(m => m.replace(/^Falta: /, ''))], notes = [i.o, ...i.auto].filter(Boolean);
-  return `<article class="it" data-k="${i.ix}">${cov(i)}<div class="inf"><input class="n" id="n${i.ix}" aria-label="Nome novo" value="${E(p.n)}"><p class="raw"><i style="color:var(--${i.c})">${E(i.top || label(i.c))}</i> / ${E(i.r)}. ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</p><p class="fm">${fm(i)}</p><button class="eb" data-e aria-expanded="false">${i.v > 1 ? 'Ver episódios' : 'Ver arquivo'}</button><div class="eps" hidden></div>${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${T[f]}</span>`).join('')}</div>` : ''}${miss.length ? `<ul class="mis">${miss.map(m => `<li>Falta: ${E(m)}</li>`).join('')}</ul>` : ''}${notes.map(n => `<p class="note">${E(n)}</p>`).join('')}</div><div class="ct"><select aria-label="Pasta de destino">${['F', 'S', 'D'].map(k => `<option value="${k}"${p.d === k ? ' selected' : ''}>Vai para ${E(label(k))}</option>`).join('')}</select>${Object.entries(ST).map(([k, v]) => `<button data-s="${k}" aria-pressed="${p.s === k}">${v}</button>`).join('')}</div></article>`;
+  return `<article class="it" data-k="${i.ix}">${cov(i)}<div class="inf"><input class="n" id="n${i.ix}" aria-label="Nome novo" value="${E(p.n)}"><p class="raw"><i style="color:var(--${i.c})">${E(i.top || label(i.c))}</i> / ${E(i.r)}. ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</p><p class="fm">${fm(i)}</p><button class="eb" data-e aria-expanded="false">${i.v > 1 ? 'Ver episódios' : 'Ver arquivo'}</button><div class="eps" hidden></div>${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${T[f]}</span>`).join('')}</div>` : ''}${miss.length ? `<ul class="mis">${miss.map(m => `<li>Falta: ${E(m)}</li>`).join('')}</ul>` : ''}${notes.map(n => `<p class="note">${E(n)}</p>`).join('')}</div><div class="ct"><select aria-label="Pasta de destino">${pickD(p)}</select>${pickS(p)}</div></article>`;
 }
+const pickD = p => dests().map(k => `<option value="${E(k)}"${p.d === k ? ' selected' : ''}>Vai para ${E(label(k))}</option>`).join('');
+const pickS = p => Object.entries(ST).map(([k, v]) => `<button data-s="${k}" aria-pressed="${p.s === k}">${v}</button>`).join('');
 function list() { const h = hit(); $('list').innerHTML = h.slice(0, lim).map(row).join('') || '<p>Nenhum título com esses filtros.</p>'; $('more').hidden = h.length <= lim; sum(); }
 const easy = i => !cur(i).s && !i.f.includes('rep') && !i.f.includes('ano');
 function sum() {
@@ -101,7 +115,8 @@ function sum() {
   $('cnt').textContent = `${h.length} ${h.length === 1 ? 'título' : 'títulos'} aqui. ${I.length - n('')} de ${I.length} com decisão.`;
   $('bulk').textContent = e === 1 ? 'Aplicar 1 sugestão simples' : `Aplicar ${e} sugestões simples`; $('bulk').disabled = !e;
   $('st').innerHTML = [['Sem decisão', n(''), 'p'], ['Aplicar', n('ok'), 'ok'], ['Manter', n('skip'), 'skip'], ['Para revisar', n('rev'), 'rev']].map(([a, b, k]) => `<button class="gls" data-f="${k}"><b>${b}</b>${a}</button>`).join('');
-  $('out').value = I.filter(i => cur(i).s).map(i => { const p = cur(i); return ST[p.s] + ': ' + i.id + (p.s === 'ok' ? '  →  ' + label(p.d) + '/' + p.n : ''); }).concat(wants().filter(g => me.W[g.id] === 'q').map(g => `Quero completar: ${g.t}, ${g.w}`)).join('\n') || 'Nenhuma escolha ainda.';
+  $('out').value = I.filter(i => cur(i).s).map(i => { const p = cur(i); return ST[p.s] + ': ' + i.id + (p.s === 'ok' ? '  →  ' + label(p.d) + '/' + p.n : ''); })
+    .concat(Object.keys(me.F).filter(p => me.F[p] === 'rev').sort().map(p => 'Para revisar (arquivo): ' + p)).concat(I.some(i => cur(i).s === 'ok') ? [`Pastas de temporada: ${me.opt.season} 01. Padronizar nomes dos arquivos: ${me.opt.ren ? 'sim' : 'não'}.`] : []).concat(wants().filter(g => me.W[g.id] === 'q').map(g => `Quero completar: ${g.t}, ${g.w}`)).join('\n') || 'Nenhuma escolha ainda.';
 }
 function shelf() {
   $('shelf').innerHTML = ['F', 'S', 'D'].map(c => { const x = I.filter(i => i.c === c); return x.length ? `<div class="sr" style="--c:${HUE[c]}"><b>${E(label(c))}</b> <span>${x.length} ${x.length > 1 ? 'títulos' : 'título'}, ${gb(x.reduce((a, i) => a + i.g, 0))}</span><div class="sp">${x.map((i, k) => `<button data-k="${i.ix}" class="${cur(i).s ? 'on' : ''}" tabindex="-1" title="${E(i.n)}, ${gb(i.g)}" aria-label="${E(i.n)}" style="flex:${Math.max(i.g, 400)} 1 0;height:${78 + (k * 7) % 22}%"></button>`).join('')}</div></div>` : ''; }).join('');
@@ -113,7 +128,11 @@ function paint(i) {
   const n = r.querySelector('.n'); if (n !== document.activeElement) n.value = p.n;
   r.querySelector('select').value = p.d;
 }
-function decide(ch) { const old = []; for (const [i, p] of ch) { old.push([i.id, me.P[i.id]]); me.P[i.id] = { ...cur(i), ...p }; paint(i); } hist.push(old); $('undo').disabled = false; keep(); sum(); }
+function change(ch) { const old = []; for (const [m, k, v] of ch) { old.push([m, k, me[m][k]]); if (v === undefined) delete me[m][k]; else me[m][k] = v; if (m === 'P') paint(by.get(k)); } hist.push(old); after(); }
+const decide = ch => change(ch.map(([i, p]) => ['P', i.id, { ...cur(i), ...p }]));
+const mark = ch => change(ch.map(([p, v]) => ['F', p, v]));
+const UNDO = ['undo', 'undo2', 'undo3'];
+function after() { for (const u of UNDO) $(u).disabled = !hist.length; keep(); sum(); tree(); tidy(); }
 
 /* ---------- o que falta ---------- */
 const wants = () => {
@@ -149,7 +168,7 @@ async function run(source) {
     use(b.cat); await store();
     online();
     const done = await readFormats(b, on, () => stop, () => { I.forEach(digest); shelf(); formats(); store(); });
-    I.forEach(digest); refresh(); await store();
+    pairs(); I.forEach(digest); refresh(); await store();
     const bad = I.reduce((a, i) => a + (i.k[0]?.[0] || 0), 0);
     say(done ? `Análise pronta: ${I.length} títulos.` + (bad ? ` ${bad} vídeos não puderam ser lidos.` : '') : 'Leitura interrompida. Clique em "Reler a pasta" para continuar de onde parou.');
   } catch (e) { console.error(e); say('Não consegui ler essa pasta. Confira se ela está conectada e tente de novo.'); } finally { busy = false; }
@@ -170,7 +189,8 @@ $('again').onclick = async () => {
 $('stop').onclick = () => { stop = true; netRun++; say('Parando…'); };
 
 /* ---------- catálogo em arquivo ---------- */
-$('savec').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(slim())], { type: 'application/json' })); a.download = 'catalogo-midia.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+$('savec').onclick = () => save(new Blob([JSON.stringify(slim())], { type: 'application/json' }), 'catalogo-midia.json');
 document.querySelectorAll('.openc').forEach(b => { b.onclick = () => $('catf').click(); });
 $('catf').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || busy) return;
@@ -196,7 +216,7 @@ async function online(force) {
         if (i.c !== 'F') i.tv = r.tv || null;
         digest(i); document.querySelectorAll(`[data-c="${i.ix}"]`).forEach(b => { b.innerHTML = pic(i); }); keep();
       } catch { bad++; }
-      n++; if (!busy) say(`Buscando capas e listas de episódios: ${n} de ${need.length}. Já pode ir usando.`, n / need.length, true);
+      n++; if (!busy && Date.now() > hold) say(`Buscando capas e listas de episódios: ${n} de ${need.length}. Já pode ir usando.`, n / need.length, true);
       await nap(ms);
     }
   };
@@ -224,7 +244,7 @@ document.addEventListener('click', async e => {
 });
 
 /* ---------- controles ---------- */
-const tab = v => { document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of ['org', 'gap', 'fmt', 'fim']) $(s).hidden = s !== v; };
+const tab = v => { document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of ['org', 'pas', 'lim', 'gap', 'fmt', 'fim']) $(s).hidden = s !== v; tree(); tidy(); };
 $('tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { tab(b.dataset.v); if (cat) $('work').scrollIntoView({ block: 'nearest' }); } };
 $('st').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; $('q').value = $('fc').value = $('ff').value = ''; $('fs').value = b.dataset.f; lim = 50; tab('org'); list(); };
 $('shelf').onclick = e => { const i = I[e.target.dataset.k]; if (!i) return; $('fc').value = $('ff').value = $('fs').value = ''; $('q').value = i.r; tab('org'); list(); $('org').scrollIntoView(); };
@@ -246,10 +266,140 @@ $('list').onchange = e => {
   if (e.target.matches('.n')) { const n = e.target.value.replace(/[/\\:*?"<>|]/g, '').trim() || i.n; e.target.value = n; decide([[i, { n }]]); digest(i); } else if (e.target.matches('select')) decide([[i, { d: e.target.value }]]);
 };
 $('bulk').onclick = () => decide(hit().filter(easy).map(i => [i, { s: 'ok' }]));
-$('undo').onclick = () => { for (const [id, p] of hist.pop() || []) { if (p) me.P[id] = p; else delete me.P[id]; const i = by.get(id); if (i) paint(i); } $('undo').disabled = !hist.length; keep(); sum(); };
+for (const u of UNDO) $(u).onclick = () => { for (const [m, k, v] of (hist.pop() || []).reverse()) { if (v === undefined) delete me[m][k]; else me[m][k] = v; if (m === 'P' && by.get(k)) paint(by.get(k)); } after(); };
 $('gl').onclick = e => { const w = e.target.dataset.w; if (!w) return; const r = e.target.closest('[data-g]'), id = r.dataset.g; if (me.W[id] === w) delete me.W[id]; else me.W[id] = w; keep(); r.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === me.W[id])); sum(); };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('out').value); $('copy').textContent = 'Copiado'; setTimeout(() => { $('copy').textContent = 'Copiar'; }, 2000); } catch { $('out').focus(); $('out').select(); } };
 addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
+
+/* ---------- árvore de pastas ---------- */
+const open = new Set(), KEYS = { ren: 'or', all: 'oa' };
+let nodes = [], edit = '', drag = null;
+const side = () => me.opt.side;
+const files = n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'vídeo' : 'vídeos'}`;
+const FOLD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>', FILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM10 9.5v5l4-2.5z"/></svg>';
+const target = x => side() ? x.path === REVIEW ? 'rev' : dests().find(k => label(k) === x.path) : undefined;
+
+function tree() {
+  if (!cat || $('pas').hidden) return;
+  const s = side(), o = me.opt, all = moves(I, cur, label, o, o.all, me.F, cat.extra), q = $('tq').value.trim().toLowerCase();
+  document.querySelectorAll('[data-side]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.side === s));
+  $('opts').hidden = $('newd').hidden = $('tsv').hidden = !s; if (!s) $('ndf').hidden = true;
+  $('os').value = o.season; for (const k in KEYS) $(KEYS[k]).checked = o[k];
+  const L = q ? all.filter(m => (m[s] + ' ' + (m[3]?.n || '')).toLowerCase().includes(q)) : all, root = grow(L, s, s && !q ? dests().map(label) : []);
+  const vids = all.filter(m => m[2][2] >= 0), n = vids.filter(m => m[0] !== m[1]).length, twins = all.filter(m => m[4]).length;
+  $('psub').textContent = s ? `Prévia: ${n.toLocaleString('pt-BR')} de ${files(vids.length)} mudam de pasta ou de nome${twins ? `, e ${twins} são outra versão de um episódio que já está lá` : ''}. Arraste um título para outra pasta ou clique em Editar. Nada muda no servidor por aqui.` : 'As pastas como estão hoje, na última leitura.';
+  nodes = []; const out = [];
+  const walk = (x, l, max) => {
+    const subs = sorted(x);
+    for (const c of subs) {
+      const k = nodes.push(c) - 1, on = q ? l < 1 || open.has(c.path) || (subs.length < 4 && c.v < 60) : open.has(c.path), i = c.it, p = i && cur(i), t = target(c), mine = s && t?.startsWith('x:') && !c.v;
+      const tag = !s || !i ? '' : p.s ? `<em class="z-${p.s}">${ST[p.s]}</em>` : '<em>Sem decisão</em>';
+      out.push(`<div class="tr${i ? ' ti' : ''}${t ? ' td' : ''}" style="--l:${l}" data-t="${k}"${s && i ? ' draggable="true"' : ''}><button class="tw" aria-expanded="${on}"><span class="ar"></span>${FOLD}<b>${E(c.n)}</b></button><span class="tm">${c.v ? `${files(c.v)}, ${gb(c.g)}` : 'vazia'}</span>${tag}${s && i ? `<button class="te" aria-expanded="${edit === i.id}">Editar</button>` : mine ? '<button class="tx">Remover</button>' : ''}<i style="width:${max ? c.g / max * 100 : 0}%"></i></div>`);
+      if (s && i && edit === i.id && c.path === nodes[k].path) out.push(`<div class="ed" style="--l:${l}" data-t="${k}"><input class="n" aria-label="Nome da pasta" id="ed${i.ix}" value="${E(p.n)}"><div class="ct"><select aria-label="Pasta de destino">${pickD(p)}</select>${pickS(p)}</div><p>Hoje está em: ${E(i.id)}</p></div>`);
+      if (on) walk(c, l + 1, c.g);
+    }
+    const F = [...x.files].sort((a, b) => a.n.localeCompare(b.n, 'pt', { numeric: true }));
+    for (const { n: name, m } of F.slice(0, 400)) out.push(`<div class="tr tf" style="--l:${l}"><span class="tw">${FILE}<span>${E(name)}${s && m[0] !== m[1] && base(m[0]) !== name ? `<small>antes: ${E(base(m[0]))}</small>` : ''}</span></span><span class="tm">${m[2][2] < 0 ? isSub(m[0]) ? 'Legenda' : kindOf('/' + m[0])[1] : `<b class="k${cls(m[2][2])}">${CODEC[m[2][2]]}</b>, ${mb(m[2][1])}`}</span>${s && m[4] ? '<em class="z-rev">Outra versão</em>' : ''}</div>`);
+    if (F.length > 400) out.push(`<p class="sub">E mais ${F.length - 400} arquivos nesta pasta.</p>`);
+  };
+  walk(root, 0, root.g);
+  $('tree').innerHTML = out.join('') || '<p>Nada encontrado.</p>';
+}
+const base = p => p.split('/').pop();
+const opt = (k, v) => { me.opt = { ...me.opt, [k]: v }; keep(); sum(); tree(); };
+document.querySelectorAll('[data-side]').forEach(b => { b.onclick = () => { edit = ''; opt('side', +b.dataset.side); }; });
+$('os').onchange = e => opt('season', e.target.value);
+for (const k in KEYS) $(KEYS[k]).onchange = e => opt(k, e.target.checked);
+$('tq').oninput = () => tree();
+$('tshut').onclick = () => { open.clear(); edit = ''; tree(); };
+$('topen').onclick = () => { for (const x of nodes) if (!x.it) open.add(x.path); tree(); };
+$('newd').onclick = () => { $('ndf').hidden = false; $('ndn').focus(); };
+$('ndx').onclick = () => { $('ndf').hidden = true; $('ndn').value = ''; };
+$('ndf').onsubmit = e => {
+  e.preventDefault();
+  const n = $('ndn').value.split('/').map(x => x.replace(/[\\:*?"<>|]/g, '').trim().replace(/^\.+|\.+$/g, '')).filter(Boolean).join('/'); if (!n) return;
+  if (n.toLowerCase() === REVIEW.toLowerCase() || dests().some(k => label(k).toLowerCase() === n.toLowerCase())) { tell('Essa pasta já existe.'); return; }
+  me.X = [...me.X, n]; $('ndx').onclick(); keep(); list(); tree();
+};
+$('tree').onclick = e => {
+  const r = e.target.closest('[data-t]'); if (!r) return; const x = nodes[r.dataset.t], i = x.it;
+  if (e.target.dataset.s) { decide([[i, { s: cur(i).s === e.target.dataset.s ? '' : e.target.dataset.s }]]); return; }
+  if (e.target.closest('.te')) { edit = edit === i.id ? '' : i.id; tree(); return; }
+  if (e.target.closest('.tx')) { me.X = me.X.filter(n => n !== x.path); keep(); list(); tree(); return; }
+  if (e.target.closest('.tw')) { if (open.has(x.path)) open.delete(x.path); else open.add(x.path); tree(); $('tree').querySelector(`[data-t="${r.dataset.t}"] .tw`)?.focus(); }
+};
+$('tree').onchange = e => {
+  const r = e.target.closest('.ed'); if (!r) return; const i = nodes[r.dataset.t].it;
+  if (e.target.matches('.n')) decide([[i, { n: e.target.value.replace(/[/\\:*?"<>|]/g, '').trim() || i.n }]]); else decide([[i, { d: e.target.value, s: 'ok' }]]);
+};
+$('tree').ondragstart = e => { const r = e.target.closest?.('.ti'); if (!r) return; drag = nodes[r.dataset.t].it; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag.n); setTimeout(() => { if (drag) dock(true); }); };
+const dock = on => { $('dock').hidden = !on; if (on) $('dock').innerHTML = `<b>Soltar em</b>` + [...dests(), 'rev'].map(k => `<span data-k="${E(k)}">${E(k === 'rev' ? REVIEW : label(k))}</span>`).join(''); };
+const land = t => { const i = drag; drag = null; dock(false); decide([[i, t === 'rev' ? { s: 'rev' } : { d: t, s: 'ok' }]]); tell(`"${cur(i).n}" vai para ${t === 'rev' ? REVIEW : label(t)}.`); };
+$('dock').ondragover = e => { $('dock').querySelector('.over')?.classList.remove('over'); const x = e.target.closest?.('[data-k]'); if (drag && x) { e.preventDefault(); x.classList.add('over'); } };
+$('dock').ondrop = e => { const x = e.target.closest?.('[data-k]'); if (!drag || !x) return; e.preventDefault(); land(x.dataset.k); };
+const zone = e => { const r = drag && e.target.closest?.('.td'); return r ? [r, target(nodes[r.dataset.t])] : []; };
+$('tree').ondragover = e => { const [r] = zone(e); $('tree').querySelector('.over')?.classList.remove('over'); if (r) { e.preventDefault(); r.classList.add('over'); } };
+$('tree').ondrop = e => { const [r, t] = zone(e); if (!r) return; e.preventDefault(); land(t); };
+document.addEventListener('dragend', () => { drag = null; dock(false); $('tree').querySelector('.over')?.classList.remove('over'); });
+$('tsv').onclick = () => {
+  const L = moves(I, cur, label, me.opt, false, me.F, cat.extra).filter(m => m[0] !== m[1]);
+  if (!L.length) { tell('Ainda não há mudanças marcadas. Escolha Aplicar ou Para revisar em pelo menos um título.'); return; }
+  save(new Blob(['de\tpara\n' + L.map(m => m[0] + '\t' + m[1]).join('\n') + '\n'], { type: 'text/tab-separated-values' }), 'lista-de-mudancas.tsv');
+};
+
+/* ---------- limpeza ---------- */
+const more = {};
+const dirOf = p => p.slice(0, p.lastIndexOf('/') + 1);
+const info = e => `<b class="k${cls(e[2])}">${CODEC[e[2]]}</b>${e[3] ? ', ' + RES[e[3]] : ''}, ${mb(e[1])}${e[4] ? `, ${e[4]} min` : ''}`;
+const kept = L => { const k = L.filter(x => me.F[x.p] !== 'rev'); return k.length === 1 && L.length > 1 ? k[0] : null; };
+const settled = L => kept(L) || L.every(x => me.F[x.p] === 'keep');
+function crowd(id, title, text, L, row, extra = '') {
+  if (!L.length) return '';
+  const n = more[id] || 15;
+  return `<h2>${title} <small>${L.length.toLocaleString('pt-BR')}</small></h2><p class="sub">${text}</p>${extra}${L.slice(0, n).map(row).join('')}${L.length > n ? `<button class="more" data-more="${id}">Mostrar mais ${Math.min(40, L.length - n)}</button>` : ''}`;
+}
+let G = { same: [], twin: [] };
+const group = kind => (L, k) => { const w = kept(L), a = L.map(x => dirOf(x.p)); return `<div class="gr2" data-g2="${kind}/${k}"><p class="gh"><b>${E(L[0].i.n)}</b>${L.odd ? '<em class="z-rev">Números diferentes: veja qual é o certo</em>' : ''}<button data-all aria-pressed="${L.every(x => me.F[x.p] === 'keep')}">Manter todas</button></p>${L.map((x, n) => `<div class="cp${w ? w === x ? ' yes' : ' no' : ''}"><div><b>${E(base(x.p))}</b><small>${E(a[n] || '')}</small><span>${info(x.e)}</span></div><button data-keep="${n}" aria-pressed="${w === x}">Ficar com esta</button></div>`).join('')}</div>`; };
+const two = p => `<div class="yn"><button data-file="rev" aria-pressed="${me.F[p] === 'rev'}">Para revisar</button><button data-file="keep" aria-pressed="${me.F[p] === 'keep'}">Deixar</button></div>`;
+const auto = L => L.filter(g => !g.odd && !settled(g));
+const waste = L => L.reduce((a, g) => a + g.reduce((s, x) => s + x.e[1], 0) - Math.max(...g.map(x => x.e[1])), 0);
+
+function tidy() {
+  if (!cat || $('lim').hidden) return;
+  INS ||= inspect(cat, I); G = INS;
+  const junk = INS.junk.filter(x => ['exe', 'sob', 'img'].includes(x.k)), rest = INS.junk.filter(x => !junk.includes(x)), wrong = I.filter(i => i.f.includes('ser') || i.f.includes('des')), todo = junk.filter(x => !me.F[x.p]);
+  const rev = Object.keys(me.F).filter(p => me.F[p] === 'rev'), size = new Map(I.flatMap(i => i.files.map(e => [i.loose ? i.id : i.id + '/' + e[0], e[1]])));
+  $('rule').value = me.opt.rule || 'h265';
+  $('lsum').textContent = (cat.same ? `${INS.same.length} grupos de arquivos iguais ocupam ${gb(waste(INS.same))} a mais. ` : '') + (rev.length ? `${rev.length} arquivos marcados para revisar, somando ${gb(rev.reduce((a, p) => a + (size.get(p) || 0), 0))}. ` : '') + 'Nada é apagado: o que você marcar vai para a pasta "Para revisar" quando o plano for aplicado.';
+  const go = (k, L) => auto(L).length ? `<p><button class="pri" data-auto="${k}">Escolher automaticamente em ${auto(L).length} ${auto(L).length > 1 ? 'grupos' : 'grupo'}</button></p>` : '';
+  $('ll').innerHTML =
+    crowd('same', 'Arquivos iguais', 'O mesmo vídeo guardado mais de uma vez. Comparo o tamanho e três trechos de cada arquivo.', INS.same, group('same'), INS.clash.map(c => `<p class="mis alert"><b>${E(c.i.n)}:</b> ${c.n} vídeos são os mesmos em "${E(base(c.d[0]))}" e "${E(base(c.d[1]))}", com números diferentes. Uma das duas pastas está com o conteúdo errado, e a temporada verdadeira pode estar faltando.</p>`).join('') + go('same', INS.same)) +
+    crowd('twin', 'Outra versão do mesmo episódio', 'Mesmo número de episódio, mas arquivos diferentes: original e convertido, ou duas qualidades. O número errado no nome também traz um arquivo para cá.', INS.twin, group('twin'), go('twin', INS.twin)) +
+    crowd('twice', 'Mesmo título em mais de uma pasta', 'Pastas diferentes que parecem ser da mesma série ou do mesmo filme.', INS.twice, L => `<div class="gr2">${L.map(i => `<div class="cp"><div><b>${E(i.n)}</b><small>${E(i.id)}</small><span>${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</span></div><button data-go="${i.ix}">Ver título</button></div>`).join('')}</div>`) +
+    crowd('odd', 'Vídeos que não combinam com a pasta', 'Propaganda, amostras, episódios cortados ou arquivos fora do padrão dos vizinhos.', INS.odd, x => `<div class="cp" data-f="${E(x.p)}"><div><b>${E(base(x.p))}</b><small>${E(dirOf(x.p))}</small><span>${E(x.why)}. ${info(x.e)}</span></div>${two(x.p)}</div>`) +
+    crowd('lost', 'Episódios na pasta de outra temporada', 'Vão para a temporada certa quando você aplicar o título.', INS.lost, x => { const p = cur(x.i); return `<div class="cp"><div><b>${E(x.i.n)}</b><span>${x.n} ${x.n > 1 ? 'episódios' : 'episódio'} da temporada ${x.s} na pasta da ${x.f}</span></div><button data-ok="${x.i.ix}" aria-pressed="${p.s === 'ok'}">Aplicar título</button></div>`; }) +
+    crowd('wrong', 'Títulos na categoria errada', 'Série com atores na pasta de desenhos, ou o contrário.', wrong, i => { const t = i.f.includes('ser') ? 'S' : 'D', p = cur(i); return `<div class="cp"><div><b>${E(i.n)}</b><small>${E(i.id)}</small></div><button data-mv="${i.ix}/${t}" aria-pressed="${p.s === 'ok' && p.d === t}">Mover para ${E(label(t))}</button></div>`; }) +
+    crowd('junk', 'Arquivos que não são mídia', 'Programas, atalhos, imagens e textos que vieram com os downloads.', [...junk].sort((a, b) => (b.k === 'exe') - (a.k === 'exe')), x => `<div class="cp${x.k === 'exe' ? ' bad' : ''}" data-f="${E(x.p)}"><div><b>${E(base(x.p))}</b><small>${E(dirOf(x.p))}</small><span>${E(x.t)}${x.k === 'exe' ? '. Não abra: programa não deveria estar entre vídeos' : ''}</span></div>${two(x.p)}</div>`, todo.length ? `<p><button class="pri" data-junk>Marcar ${todo.length} para revisar</button></p>` : '') +
+    crowd('rest', 'Outros arquivos', 'Não são vídeo nem legenda, mas podem ser seus. Confira antes de tirar.', rest, x => `<div class="cp" data-f="${E(x.p)}"><div><b>${E(base(x.p))}</b><small>${E(dirOf(x.p))}</small><span>${E(x.t)}</span></div>${two(x.p)}</div>`) +
+    crowd('empty', 'Pastas vazias', 'Não têm nenhum arquivo visível.', cat.empty || [], p => `<div class="cp"><div><b>${E(p)}</b></div></div>`) +
+    (cat.extra ? '' : '<p class="sub">Este catálogo é de uma versão anterior e não traz a lista completa. Clique em "Reler a pasta" para achar arquivos iguais e sobras.</p>');
+  if (!$('ll').innerHTML) $('ll').innerHTML = '<p>Nada fora do lugar.</p>';
+}
+$('rule').onchange = e => { opt('rule', e.target.value); tidy(); };
+const choose = (L, w) => L.map(x => [x.p, x === w ? 'keep' : 'rev']);
+$('ll').onclick = e => {
+  const t = e.target, d = t.dataset;
+  if (d.more) { more[d.more] = (more[d.more] || 15) + 40; tidy(); return; }
+  if (d.auto) { mark(auto(G[d.auto]).flatMap(L => choose(L, best(L, me.opt.rule || 'h265')))); return; }
+  if ('junk' in d) { mark(G.junk.filter(x => ['exe', 'sob', 'img'].includes(x.k) && !me.F[x.p]).map(x => [x.p, 'rev'])); return; }
+  if (d.go) { const i = I[d.go]; $('fc').value = $('ff').value = $('fs').value = ''; $('q').value = i.r; tab('org'); list(); $('org').scrollIntoView(); return; }
+  if (d.ok) { const i = I[d.ok]; decide([[i, { s: cur(i).s === 'ok' ? '' : 'ok' }]]); return; }
+  if (d.mv) { const [k, c] = d.mv.split('/'); decide([[I[k], { d: c, s: 'ok' }]]); return; }
+  if (d.file) { const p = t.closest('[data-f]').dataset.f; mark([[p, me.F[p] === d.file ? undefined : d.file]]); return; }
+  const g = t.closest('[data-g2]'); if (!g) return; const [k, n] = g.dataset.g2.split('/'), L = G[k][n];
+  if ('all' in d) mark(L.map(x => [x.p, L.every(y => me.F[y.p] === 'keep') ? undefined : 'keep']));
+  else if (d.keep) mark(kept(L) === L[d.keep] ? L.map(x => [x.p, undefined]) : choose(L, L[d.keep]));
+};
 
 /* ---------- começo ---------- */
 srcT();

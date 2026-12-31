@@ -17,6 +17,8 @@
   <div class="br"><img src="icon.svg" width="42" height="42" alt=""><div>Organizador da mídia<small id="where">Filmes, séries e desenhos</small></div></div>
   <nav id="tabs" aria-label="Seções">
     <button data-v="org" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Organizar</button>
+    <button data-v="pas" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 4v14a2 2 0 0 0 2 2h4M4 9h6M13 5h7v5h-7zM13 15h7v5h-7z"/></svg>Pastas</button>
+    <button data-v="lim" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 8h11v11H8zM5 15V5h10"/></svg>Limpeza</button>
     <button data-v="gap" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>O que falta</button>
     <button data-v="fmt" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Formatos</button>
     <button data-v="fim" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 7 2 2 3-4M4 17l2 2 3-4M13 7h7M13 17h7"/></svg>Meu plano</button>
@@ -60,6 +62,24 @@
   <div class="act"><p id="cnt"></p><button id="view" aria-pressed="false">Ver em grade</button><button id="undo" disabled>Desfazer</button><button id="bulk" class="pri">Aplicar sugestões</button></div>
   <div id="list"></div><button class="more" id="more">Mostrar mais</button>
 </section>
+<section id="pas" class="gls" hidden>
+  <div class="seg" role="group" aria-label="Qual visão das pastas"><button data-side="0" aria-pressed="false">Como está</button><button data-side="1" aria-pressed="true">Como vai ficar</button></div>
+  <p class="sub" id="psub"></p>
+  <div class="opts" id="opts">
+    <label>Pasta de temporada <select id="os"><option value="Temporada">Temporada 01</option><option value="Season">Season 01</option></select></label>
+    <label class="ck"><input type="checkbox" id="or"> Padronizar nomes dos arquivos</label>
+    <label class="ck"><input type="checkbox" id="oa"> Mostrar também as sugestões sem decisão</label>
+  </div>
+  <div class="act"><input type="search" id="tq" placeholder="Buscar nas pastas" aria-label="Buscar nas pastas"><button id="topen">Abrir pastas</button><button id="tshut">Fechar tudo</button><button id="newd">Nova pasta</button><button id="undo2" disabled>Desfazer</button><button id="tsv">Baixar lista de mudanças</button></div>
+  <form id="ndf" hidden><input id="ndn" placeholder="Ex.: Animes ou Filmes/Disney" aria-label="Nome da pasta nova" autocomplete="off"><button class="pri">Criar pasta</button><button type="button" id="ndx">Cancelar</button></form>
+  <div id="tree"></div>
+</section>
+<section id="lim" class="gls" hidden>
+  <h2 class="h1">Repetidos e fora do lugar</h2>
+  <p class="sub" id="lsum"></p>
+  <div class="opts"><label>Ao escolher qual cópia fica, preferir <select id="rule"><option value="h265">H.265</option><option value="res">maior resolução</option><option value="big">arquivo maior</option><option value="small">arquivo menor</option></select></label><button id="undo3" disabled>Desfazer</button></div>
+  <div id="ll"></div>
+</section>
 <section id="gap" class="gls" hidden><div id="gl"></div></section>
 <section id="fmt" class="gls" hidden><h2>Formato dos vídeos</h2><p class="sub">Lido dentro de cada arquivo, não pelo nome. H.265 (HEVC) costuma ocupar menos espaço que H.264 (AVC) com qualidade parecida.</p><div class="cb" id="fb"></div><h2>Onde o H.264 mais ocupa espaço</h2><p class="sub">São os títulos em que converter para H.265 renderia mais. Converter leva tempo e sempre perde um pouco de qualidade.</p><div id="f4"></div><h2>Maiores episódios</h2><p class="sub">Os 20 maiores arquivos de séries e desenhos.</p><div id="fe"></div></section>
 <section id="fim" class="gls" hidden><h2>Como isso vira pasta organizada</h2>
@@ -69,6 +89,7 @@
 </main>
 </div>
 </div></div>
+<div id="dock" class="gls" hidden></div>
 <input type="file" id="dir" webkitdirectory multiple hidden>
 <input type="file" id="catf" accept=".json,application/json" hidden>
 <noscript><p class="gls">Este site precisa de JavaScript para ler a pasta.</p></noscript>

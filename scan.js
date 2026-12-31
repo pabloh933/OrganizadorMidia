@@ -12,7 +12,7 @@ async function pool(list, size, fn, stop) {
 
 // Aceita uma pasta do seletor moderno (handle) ou a lista de arquivos do seletor comum.
 export async function listFiles(source, on, stop) {
-  const out = [];
+  const out = [], empty = [];
   if (source.handle) {
     const root = source.handle.name, dirs = [[source.handle, '']];
     await (async () => {
@@ -24,26 +24,29 @@ export async function listFiles(source, on, stop) {
           while (dirs.length && busy < 8) {
             const [h, base] = dirs.pop(); busy++;
             (async () => {
+              let any = false;
               for await (const [name, x] of h.entries()) {
-                if (SKIP.test(name)) continue;
+                if (SKIP.test(name) || name.startsWith('._')) continue;
+                any = true;
                 if (x.kind === 'directory') dirs.push([x, base + name + '/']); else out.push({ p: base + name, get: () => x.getFile() });
               }
+              if (!any && base) empty.push(base.slice(0, -1));
             })().catch(e => { if (!base) no(e); }).finally(() => { busy--; on?.(out.length); next(); });
           }
         };
         next();
       });
     })();
-    return { root, files: out };
+    return { root, files: out, empty };
   }
   const L = [...source.files], root = (L[0]?.webkitRelativePath || '').split('/')[0];
-  for (const f of L) { const p = f.webkitRelativePath.split('/').slice(1); if (!p.some(x => SKIP.test(x))) out.push({ p: p.join('/'), size: f.size, get: async () => f }); }
-  return { root, files: out };
+  for (const f of L) { const p = f.webkitRelativePath.split('/').slice(1); if (!p.some(x => SKIP.test(x) || x.startsWith('._'))) out.push({ p: p.join('/'), size: f.size, get: async () => f }); }
+  return { root, files: out, empty };
 }
 
 export async function buildCatalog(source, old, on, stop) {
   on({ t: 'Listando arquivos' });
-  const { root, files } = await listFiles(source, n => on({ t: `Listando arquivos: ${n}` }), stop);
+  const { root, files, empty } = await listFiles(source, n => on({ t: `Listando arquivos: ${n}` }), stop);
   const videos = files.filter(f => VIDEO.test(f.p) && !/(^|\/)\.(unwanted|_)/.test(f.p));
   for (const f of videos) f.v = true;
   let n = 0;
@@ -52,9 +55,10 @@ export async function buildCatalog(source, old, on, stop) {
     if (++n % 50 === 0) on({ t: 'Vendo tamanhos', n, of: videos.length });
   }, stop);
 
-  const pre = catOf(root) ? root + '/' : '', cats = {}, map = new Map(), prev = new Map((old?.items || []).map(i => [i.id, i]));
+  const pre = catOf(root) ? root + '/' : '', cats = {}, extra = [], map = new Map(), prev = new Map((old?.items || []).map(i => [i.id, i]));
   for (const f of files) {
     const full = nfc(pre + f.p), a = full.split('/'), c = catOf(a[0]);
+    if (!f.v) extra.push(full);
     if (c && a.length > 1) cats[c] ??= a[0];
     const deep = c && a.length > 1, id = deep ? a[0] + '/' + a[1] : a[0], loose = a.length === (deep ? 2 : 1);
     if (loose && !VIDEO.test(id)) continue;
@@ -73,6 +77,7 @@ export async function buildCatalog(source, old, on, stop) {
     const it = { id: i.id, top: i.top, c: i.c, r: i.r, n: o?.n || cleanName(i.r), d: o?.d || i.c, loose: i.loose ? 1 : 0, j: i.j, x: i.x, files: [] };
     for (const k of ['o', 'z', 'f0', 'tv', 'm']) if (o?.[k]) it[k] = o[k];
     for (const v of i.files) {
+      v.f.full = i.loose ? i.id : i.id + '/' + v.rel;
       const mb = Math.round(v.f.size / 1e6), s = seen.get(v.rel), e = [v.rel, mb, 0, 0, 0];
       if (s && s[1] === mb && s[2]) e.splice(2, 3, s[2], s[3], s[4]); else work.push([v.f, e]);
       it.files.push(e); v.f.e = e; v.f.it = it;
@@ -81,12 +86,12 @@ export async function buildCatalog(source, old, on, stop) {
   }
   const order = { F: 0, S: 1, D: 2 };
   items.sort((a, b) => order[a.c] - order[b.c] || a.n.localeCompare(b.n, 'pt', { numeric: true }));
-  const cat = { v: 1, root, at: new Date().toISOString(), cats, items, gaps: old?.gaps || [] };
+  const cat = { v: 1, root, at: new Date().toISOString(), cats, items, extra, empty: empty.map(p => nfc(pre + p)), same: old?.same || [], gaps: old?.gaps || [] };
   return { cat, videos, work };
 }
 
 // Segunda etapa: formato de cada vídeo e arquivos iguais. Pode ser interrompida e retomada.
-export async function readFormats({ videos, work }, on, stop, saved) {
+export async function readFormats({ cat, videos, work }, on, stop, saved) {
   let n = 0;
   const t0 = Date.now();
   await pool(work, 12, async ([f, e]) => {
@@ -97,14 +102,13 @@ export async function readFormats({ videos, work }, on, stop, saved) {
   }, stop);
   if (stop?.()) return false;
   const by = new Map();
-  for (const f of videos) if (f.size > 2e7 && f.it) (by.get(f.size) || by.set(f.size, []).get(f.size)).push(f);
+  for (const f of videos) if (f.size > 2e6 && f.it) (by.get(f.size) || by.set(f.size, []).get(f.size)).push(f);
   const same = [...by.values()].filter(v => v.length > 1).flat();
   n = 0;
   await pool(same, 8, async f => { try { f.h = f.size + ':' + await sample(await f.get()); } catch { f.h = ''; } if (++n % 10 === 0) on({ t: 'Comparando arquivos iguais', n, of: same.length }); }, stop);
   if (stop?.()) return false;
   const groups = new Map();
   for (const f of same) if (f.h) (groups.get(f.h) || groups.set(f.h, []).get(f.h)).push(f);
-  for (const f of videos) if (f.it) delete f.it.eq;
-  for (const g of groups.values()) if (g.length > 1) for (const f of g) { const eq = f.it.eq ??= {}; for (const o of g) if (o !== f) eq[o.it.id] = (eq[o.it.id] || 0) + 1; }
+  cat.same = [...groups.values()].filter(g => g.length > 1).map(g => g.map(f => f.full).sort());
   return true;
 }
