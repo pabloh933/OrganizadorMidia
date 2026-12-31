@@ -6,16 +6,33 @@ import { moves, from, REVIEW, DUPS } from './tree.js';
 const $ = i => document.getElementById(i);
 const base = p => p.split('/').pop(), dirOf = p => p.slice(0, Math.max(0, p.lastIndexOf('/')));
 const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>';
-let c = null, id = '', side = 1, sort = 'n', pick = new Set(), pen = '', more = new Set(), back = null, dragged = null, dirs = [];
+let c = null, id = '', side = 1, sort = 'n', pick = new Set(), pen = '', more = new Set(), back = null, dragged = null, dirs = [], dir = null, topY = 0, shown = new Map();
+const FOLD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 
 export function setup(ctx) { c = ctx; }
 export const now = () => id;
 const it = () => c.by().get(id);
-export function open(i, prev) { if (!i) return; if (!id) back = { y: scrollY, tab: c.tabNow() }; if (id !== i.id) { pick = new Set(); pen = ''; more = new Set(); } id = i.id; if (prev !== 'hash') history[prev === 'swap' ? 'replaceState' : 'pushState']({ t: id }, '', '#' + encodeURIComponent(id)); c.solo(true); draw(); scrollTo(0, 0); }
+// dir é a subpasta aberta; null é a pasta do título
+const tag = () => '#' + encodeURIComponent(id + (dir === null ? '' : '::' + dir));
+const seasonNo = d => { const m = d.match(/(?:^|\/)(?:Temporada|Season) (\d+)$/i); return m ? +m[1] : seasonOfFolder(d + '/x'); };
+export function open(i, prev, d = null) {
+  if (!i) return;
+  if (!id) back = { y: scrollY, tab: c.tabNow() };
+  const up = id === i.id && dir !== null && d === null;
+  if (id !== i.id) { more = new Set(); topY = 0; }
+  if (id !== i.id || dir !== d) { pick = new Set(); pen = ''; }
+  id = i.id; dir = d;
+  if (prev !== 'hash') history[prev === 'swap' ? 'replaceState' : 'pushState']({ t: id }, '', tag());
+  c.solo(true); draw(); scrollTo(0, up ? topY : 0);
+}
+// entra em uma subpasta, passa para a vizinha ou volta para o título
+function enter(d) { topY = scrollY; dir = d; pick = new Set(); pen = ''; history.pushState({ t: id, up: 1 }, '', tag()); draw(); scrollTo(0, 0); }
+function beside(d) { dir = d; pick = new Set(); pen = ''; history.replaceState(history.state, '', tag()); draw(); scrollTo(0, 0); }
+function rise() { if (history.state?.up) history.back(); else open(it(), 'swap'); }
 // o título mudou de lugar na pasta
-export function moved(to) { if (!id) return; id = to; pen = ''; pick = new Set(); history.replaceState({ t: id }, '', '#' + encodeURIComponent(id)); }
-export function leave(quiet) { if (!id) return; id = ''; c.solo(false); if (!quiet) { c.tab(back?.tab || 'org'); scrollTo(0, back?.y || 0); } if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
-export function fromHash() { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* endereço inválido */ } const i = h && c.by().get(h); if (i) open(i, 'hash'); else if (id) leave(); }
+export function moved(to) { if (!id) return; id = to; pen = ''; pick = new Set(); history.replaceState(history.state, '', tag()); }
+export function leave(quiet) { if (!id) return; id = ''; dir = null; c.solo(false); if (!quiet) { c.tab(back?.tab || 'org'); scrollTo(0, back?.y || 0); } if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
+export function fromHash() { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* endereço inválido */ } const [t, d] = h.split('::'), i = t && c.by().get(t); if (i) open(i, 'hash', d ?? null); else if (id) leave(); }
 
 const plan = i => { const p = c.cur(i), as = () => ({ ...p, s: p.s || 'ok' }); return moves([i], as, c.label, c.opt(), true, c.F(), c.extra().filter(x => x.startsWith(i.id + '/') || i.loose && dirOf(x) === dirOf(i.id)), c.R()).filter(m => m[3] === i || !i.loose); };
 const home = i => { const p = c.cur(i); return p.s === 'skip' ? (i.loose ? dirOf(i.id) : i.id) : p.s === 'rev' ? REVIEW + '/' + i.id : c.label(p.d) + '/' + (safe(p.n) || i.r); };
@@ -44,12 +61,35 @@ export function draw() {
   if (side) for (const d of more) if (!cards.has(d)) cards.set(d, []);
   // o que falta, já contando os ajustes feitos aqui
   const st = side && i.c !== 'F' ? study({ ...i, files: V.filter(m => !away(m[1])).map(m => [cut(m[1], h), ...m[2].slice(1)]) }) : i.st;
-  const lack = new Map(st.miss), num = d => { const m = d.match(/(?:^|\/)(?:Temporada|Season) (\d+)$/i); return m ? +m[1] : seasonOfFolder(d + '/x'); };
-  const K = [...cards.keys()].sort((a, b) => ([REVIEW, DUPS].includes(a) - [REVIEW, DUPS].includes(b)) || a.localeCompare(b, 'pt', { numeric: true }));
-  dirs = K;
+  const lack = new Map(st.miss), num = seasonNo;
+  const vids = d => cards.get(d).filter(m => m[2][2] >= 0), size = d => vids(d).reduce((a, m) => a + m[2][1], 0), many = n => `${n} ${n === 1 ? 'vídeo' : 'vídeos'}`, apart = d => [REVIEW, DUPS].includes(d);
+  const K = [...cards.keys()].sort((a, b) => (apart(a) - apart(b)) || (sort === 't' && size(b) - size(a)) || a.localeCompare(b, 'pt', { numeric: true }));
+  dirs = K; shown = cards;
+  // a subpasta aberta pode ter outro nome na outra visão, ou ter ficado vazia
+  if (dir !== null && !cards.has(dir)) { const n = num(dir); dir = (n && K.find(d => num(d) === n)) || null; history.replaceState(history.state, '', tag()); }
+  const holes = d => i.c !== 'F' && !apart(d) && num(d) && lack.get(num(d)) || [];
+  // uma pasta com os arquivos dentro
+  const box = d => { const L = [...cards.get(d)], W = vids(d), miss = holes(d), key = side ? m => m[1] : m => m[0]; L.sort(sort === 't' ? (a, b) => b[2][1] - a[2][1] : (a, b) => key(a).localeCompare(key(b), 'pt', { numeric: true })); return `<div class="fo" data-card="${E(d)}"><p class="fh">${W.length ? `<input type="checkbox" data-allin aria-label="Selecionar a pasta" ${W.every(m => pick.has(m[0])) ? 'checked' : ''}>` : ''}<b>${E(d || 'Direto na pasta do título')}</b><span>${many(W.length)}, ${gb(size(d))}</span></p>${L.map(m => file(i, m, h)).join('')}${miss.length ? `<p class="gx">Falta: ${miss.slice(0, 40).map(n => `<i>E${n}</i>`).join(' ')}${miss.length > 40 ? ` e mais ${miss.length - 40}` : ''}</p>` : ''}${L.length ? '' : '<p class="gx">Vazia. Arraste episódios para cá.</p>'}</div>`; };
+  // uma subpasta fechada: clicar entra nela
+  const tile = d => { const W = vids(d), miss = holes(d).length, on = W.filter(m => pick.has(m[0])).length; return `<div class="fd${apart(d) ? ' away' : ''}${on ? ' on' : ''}" data-card="${E(d)}">${W.length ? `<input type="checkbox" data-allin aria-label="Selecionar ${E(d)}" ${on === W.length ? 'checked' : ''}>` : ''}<button data-sub="${E(d)}">${FOLD}<b>${E(d)}</b><small>${W.length ? `${many(W.length)}, ${gb(size(d))}` : 'Vazia'}</small>${miss ? `<em>${miss === 1 ? 'Falta 1 episódio' : `Faltam ${miss} episódios`}</em>` : ''}</button></div>`; };
+  const ghost = n => `<div class="fd no"${side ? ` data-card="${E(c.opt().season)} ${String(n).padStart(2, '0')}"` : ''}><div>${FOLD}<b>${E(c.opt().season)} ${String(n).padStart(2, '0')}</b><small>Não está na pasta</small></div></div>`;
+  const S = K.filter(d => d), lostT = sort === 't' ? [] : st.lost.slice(0, 12), grid = [...S.map(d => [apart(d) ? 1e6 : num(d) || 0, d, tile(d)]), ...lostT.map(n => [n, '', ghost(n)])];
+  if (lostT.length && !S.some(d => d.includes('/'))) grid.sort((a, b) => a[0] - b[0]);
+  const at2 = S.indexOf(dir);
   if (pen && !M.some(m => m[0] === pen)) pen = '';
   const old = document.activeElement, act = old?.id, spot = [old?.value, old?.selectionStart, old?.selectionEnd], A = $('u1'), typed = ['bs', 'be', 'bd'].map(k => [k, $(k)?.value]);
-  A.innerHTML = `<div class="ub"><button data-u="back">← Voltar</button><span>${at + 1} de ${all.length}</span><button data-u="prev" ${at < 1 ? 'disabled' : ''}>Anterior</button><button data-u="next" ${at >= all.length - 1 ? 'disabled' : ''}>Próximo</button><button id="undo5" data-u="undo" ${c.canUndo() ? '' : 'disabled'}>Desfazer</button></div>
+  const bar = (n, of, what) => `<div class="ub"><button data-u="back">← ${dir === null ? 'Voltar' : E(p.n)}</button><span>${n + 1} de ${of}</span><button data-u="prev" ${n < 1 ? 'disabled' : ''}>${what} anterior</button><button data-u="next" ${n >= of - 1 ? 'disabled' : ''}>Próxim${what === 'Título' ? 'o título' : 'a pasta'}</button><button id="undo5" data-u="undo" ${c.canUndo() ? '' : 'disabled'}>Desfazer</button></div>`;
+  const view = `<div class="seg" role="group" aria-label="Visão da pasta"><button data-side1="0" aria-pressed="${!side}">Como está</button><button data-side1="1" aria-pressed="${!!side}">Como vai ficar</button></div><label>Ordem <select id="us"><option value="n">por nome</option><option value="t"${sort === 't' ? ' selected' : ''}>maiores primeiro</option></select></label>`;
+  const bulk = `<div class="us" ${pick.size ? '' : 'hidden'}><b>${pick.size} ${pick.size === 1 ? 'selecionado' : 'selecionados'}</b>${i.c === 'F' ? '' : `<label>Temporada <input type="number" id="bs" min="0" max="999"></label><button data-b="s">Mudar</button><label>Numerar a partir de <input type="number" id="be" min="0" max="9999" value="1"></label><button data-b="e">Numerar</button>`}<label>Pasta <input id="bd" placeholder="Ex.: Extras"></label><button data-b="d">Colocar</button><button data-b="dup">Marcar como duplicata</button><button data-b="rev">Para revisar</button><button data-b="orig">Voltar ao automático</button><button class="kil" data-b="del">Excluir</button></div>`;
+  const all_ = `<button data-u="all">${pick.size ? 'Limpar seleção' : 'Selecionar tudo'}</button>`;
+  const dupl = L => L.length ? `<h2>Duplicatas ${dir === null ? 'deste título' : 'nesta pasta'} <small>${L.length}</small></h2>${L.map(c.group).join('')}` : '';
+  if (dir !== null) {
+    const src = new Set(cards.get(dir).map(m => m[0]));
+    A.innerHTML = `${bar(at2, S.length, 'Pasta')}
+<h2 class="cr"><button class="nt" data-u="up">${E(p.n)}</button><i>/</i>${E(dir)}</h2>
+<div class="uf">${view}${all_}${side ? '' : c.spot((i.loose ? dirOf(i.id) : i.id) + '/' + dir + '/')}</div>
+${bulk}${box(dir)}${dupl(same.filter(g => g.some(x => src.has(x.p))))}`;
+  } else A.innerHTML = `${bar(at, all.length, 'Título')}
 <div class="uh"><div class="uc"><div class="cv" data-cv="${i.ix}">${c.pic(i)}</div><button data-c="${i.ix}">Trocar capa</button></div>
 <div class="ui"><label class="ul">Nome da pasta<input class="n" id="un" value="${E(p.n)}"></label>
 <div class="ur"><select id="ud" aria-label="Pasta de destino">${c.pickD(p)}</select>${c.pickS(p)}</div>
@@ -60,18 +100,20 @@ ${[i.o, ...i.auto].filter(Boolean).map(n => `<p class="note">${E(n)}</p>`).join(
 <div class="ug"><button class="pri" data-u="apply" ${ch ? '' : 'disabled'}>Organizar esta pasta agora</button>${i.v === 1 ? c.see(from(i, i.files[0])) : ''}${c.spot(i.loose ? i.id : i.id + '/')}<button class="del" data-delt="${i.ix}">Excluir título</button></div></div></div>
 ${ch ? '' : '<p class="note">Nada para mudar aqui: a pasta já está como no plano.</p>'}
 ${st.gaps.length || i.m?.length ? `<div class="mis um"><b>Falta</b><ul>${[...st.gaps, ...(i.m || []).map(x => x.replace(/^Falta: /, ''))].map(g => `<li>${E(g)}</li>`).join('')}</ul></div>` : ''}
-<div class="uf"><div class="seg" role="group" aria-label="Visão da pasta"><button data-side1="0" aria-pressed="${!side}">Como está</button><button data-side1="1" aria-pressed="${!!side}">Como vai ficar</button></div><label>Ordem <select id="us"><option value="n">por nome</option><option value="t"${sort === 't' ? ' selected' : ''}>maiores primeiro</option></select></label>${i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>'}<button data-u="all">${pick.size ? 'Limpar seleção' : 'Selecionar tudo'}</button></div>
-<div class="us" ${pick.size ? '' : 'hidden'}><b>${pick.size} ${pick.size === 1 ? 'selecionado' : 'selecionados'}</b>${i.c === 'F' ? '' : `<label>Temporada <input type="number" id="bs" min="0" max="999"></label><button data-b="s">Mudar</button><label>Numerar a partir de <input type="number" id="be" min="0" max="9999" value="1"></label><button data-b="e">Numerar</button>`}<label>Pasta <input id="bd" placeholder="Ex.: Extras"></label><button data-b="d">Colocar</button><button data-b="dup">Marcar como duplicata</button><button data-b="rev">Para revisar</button><button data-b="orig">Voltar ao automático</button><button class="kil" data-b="del">Excluir</button></div>
-${K.map(d => { const L = cards.get(d), W = L.filter(m => m[2][2] >= 0), s = num(d), miss = i.c !== 'F' && s ? lack.get(s) || [] : [], key = side ? m => m[1] : m => m[0]; L.sort(sort === 't' ? (a, b) => b[2][1] - a[2][1] : (a, b) => key(a).localeCompare(key(b), 'pt', { numeric: true })); return `<div class="fo" data-card="${E(d)}"><p class="fh">${W.length ? `<input type="checkbox" data-allin aria-label="Selecionar a pasta" ${W.every(m => pick.has(m[0])) ? 'checked' : ''}>` : ''}<b>${E(d || 'Direto na pasta do título')}</b><span>${W.length} ${W.length === 1 ? 'vídeo' : 'vídeos'}, ${gb(W.reduce((a, m) => a + m[2][1], 0))}</span></p>${L.map(m => file(i, m, h)).join('')}${miss.length && ![REVIEW, DUPS].includes(d) ? `<p class="gx">Falta: ${miss.slice(0, 40).map(n => `<i>E${n}</i>`).join(' ')}${miss.length > 40 ? ` e mais ${miss.length - 40}` : ''}</p>` : ''}${L.length ? '' : '<p class="gx">Vazia. Arraste episódios para cá.</p>'}</div>`; }).join('')}
-${st.lost.length ? `<p class="gx fo">Temporadas que não estão na pasta: ${st.lost.map(n => `<i>${n}ª</i>`).join(' ')}</p>` : ''}
-${same.length ? `<h2>Duplicatas deste título <small>${same.length}</small></h2>${same.map(c.group).join('')}` : ''}
+<div class="uf">${view}${i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>'}${all_}</div>
+${bulk}
+${grid.length ? `<div class="fds">${grid.map(x => x[2]).join('')}</div>` : ''}
+${st.lost.length > lostT.length ? `<p class="gx fo">Temporadas que não estão na pasta: ${st.lost.slice(lostT.length).map(n => `<i>${n}ª</i>`).join(' ')}</p>` : ''}
+${cards.has('') ? box('') : ''}
+${dupl(same)}
 ${junk.length ? `<h2>Outros arquivos na pasta <small>${junk.length}</small></h2>${junk.map(x => `<div class="cp" data-f="${E(x)}"><div><b>${E(base(x))}</b><small>${E(dirOf(x))}</small><span>${c.kind(x)}</span></div>${c.two(x)}</div>`).join('')}` : ''}`;
-  for (const [k, v] of typed) if (v !== undefined && $(k)) $(k).value = v;
+  for (const [k, v] of typed) if (v !== undefined && pick.size && $(k)) $(k).value = v;
   if (act && A.querySelector('#' + CSS.escape(act))) { const el = $(act); el.focus(); if (el.matches('input')) try { if (el.type === 'number') el.select(); else if (el.value === spot[0]) el.setSelectionRange(spot[1], spot[2]); else el.select(); } catch { /* campo sem cursor */ } }
 }
 
 const adjust = (P, f) => { const R = c.R(), i = it(), ch = P.map(p => { const v = f({ ...(R[p] || {}) }, p); return ['R', p, v && Object.keys(v).length ? v : undefined]; }); if (c.cur(i).s !== 'ok') ch.push(['P', i.id, { ...c.cur(i), s: 'ok' }]); c.change(ch); };
 const into = (Q, d) => { const i = it(), h = home(i), at = new Map(plan(i).map(m => [m[0], card(m[1], h)])), P = Q.filter(p => at.get(p) !== d); if (!P.length) return; const m = d.match(/^(?:Temporada|Season) (\d+)$/i); if (d === REVIEW || d === DUPS) c.mark(P.map(p => [p, d === DUPS ? 'dup' : 'rev'])); else { const F = P.filter(p => ['dup', 'rev'].includes(c.F()[p])); if (F.length) c.mark(F.map(p => [p, undefined])); adjust(P, r => { delete r.d; delete r.s; if (m) r.s = +m[1]; else r.d = d; return r; }); } };
+const inside = d => (shown.get(d) || []).filter(m => m[2][2] >= 0).map(m => m[0]);
 const int = x => { const v = parseInt($(x)?.value, 10); return Number.isFinite(v) && v >= 0 ? v : null; };
 const clean = v => v.split('/').map(x => x.replace(/[\\:*?"<>|]/g, '').trim().replace(/^\.+|\.+$/g, '')).filter(Boolean).join('/');
 const order = i => plan(i).filter(m => m[2][2] >= 0).sort((a, b) => (side ? a[1].localeCompare(b[1], 'pt', { numeric: true }) : a[0].localeCompare(b[0], 'pt', { numeric: true }))).map(m => m[0]);
@@ -88,11 +130,14 @@ $('u1').addEventListener('click', e => {
   const i = it(); if (!i) return;
   if (d.u) {
     const L = c.items(), at = L.indexOf(i);
-    if (d.u === 'back') leave(); else if (d.u === 'prev') open(L[at - 1], 'swap'); else if (d.u === 'next') open(L[at + 1], 'swap');
+    const S = dirs.filter(x => x), n = S.indexOf(dir);
+    if (d.u === 'up' || d.u === 'back' && dir !== null) rise(); else if (dir !== null && (d.u === 'prev' || d.u === 'next')) beside(S[n + (d.u === 'prev' ? -1 : 1)]);
+    else if (d.u === 'back') leave(); else if (d.u === 'prev') open(L[at - 1], 'swap'); else if (d.u === 'next') open(L[at + 1], 'swap');
     else if (d.u === 'undo') c.undo(); else if (d.u === 'apply') c.apply(i, plan(i));
-    else if (d.u === 'all') { pick = pick.size ? new Set() : new Set(order(i)); draw(); }
-    else if (d.u === 'season') { const have = [...plan(i).map(m => (m[1].match(/\/(?:Temporada|Season) (\d+)\//i) || [])[1]), ...[...more].map(x => (x.match(/(\d+)$/) || [])[1])].filter(Boolean).map(Number); side = 1; more.add(`${c.opt().season} ${String(Math.max(0, ...have) + 1).padStart(2, '0')}`); draw(); c.tell('Temporada criada no fim da lista. Arraste os episódios para ela.'); }
-  } else if (d.side1) { side = +d.side1; draw(); }
+    else if (d.u === 'all') { pick = pick.size ? new Set() : new Set(dir === null ? order(i) : inside(dir)); draw(); }
+    else if (d.u === 'season') { const have = [...plan(i).map(m => (m[1].match(/\/(?:Temporada|Season) (\d+)\//i) || [])[1]), ...[...more].map(x => (x.match(/(\d+)$/) || [])[1])].filter(Boolean).map(Number); side = 1; more.add(`${c.opt().season} ${String(Math.max(0, ...have) + 1).padStart(2, '0')}`); draw(); c.tell('Temporada criada. Arraste os episódios para ela, ou marque os episódios e mude a temporada.'); }
+  } else if (d.sub) enter(d.sub);
+  else if (d.side1) { side = +d.side1; draw(); }
   else if (d.s && t.closest('.ur')) c.decide([[i, { s: c.cur(i).s === d.s ? '' : d.s }]]);
   else if ('pen' in d) { pen = pen === row.dataset.p ? '' : row.dataset.p; draw(); }
   else if ('orig' in d) adjust([row.dataset.p], () => null);
@@ -113,7 +158,7 @@ $('u1').addEventListener('change', e => {
   else if (t.id === 'ud') c.decide([[i, { d: t.value, s: 'ok' }]]);
   else if (t.id === 'us') { sort = t.value; draw(); }
   else if (t.matches('.ckp')) { if (t.checked) pick.add(p); else pick.delete(p); draw(); }
-  else if ('allin' in t.dataset) { t.closest('.fo').querySelectorAll('.fi').forEach(f => { if (f.querySelector('input.ckp')) { if (t.checked) pick.add(f.dataset.p); else pick.delete(f.dataset.p); } }); draw(); }
+  else if ('allin' in t.dataset) { for (const q of inside(t.closest('[data-card]').dataset.card)) if (t.checked) pick.add(q); else pick.delete(q); draw(); }
   else if (t.id === 'pes' || t.id === 'pee') { const k = t.id === 'pes' ? 's' : 'e', v = int(t.id); later(() => adjust([p], r => { if (v == null) delete r[k]; else r[k] = v; if (k === 's') delete r.d; return r; })); }
   else if (t.id === 'pen') { const v = t.value.replace(/[/\\:*?"<>|]/g, '').trim(); later(() => adjust([p], r => { if (v) r.n = v; else delete r.n; return r; })); }
   else if (t.id === 'ped') { const v = clean(t.value); later(() => adjust([p], r => { r.d = v; delete r.s; return r; })); }
@@ -121,7 +166,7 @@ $('u1').addEventListener('change', e => {
 $('u1').addEventListener('dragstart', e => { const r = e.target.closest?.('.fi'); if (!r) return; const p = r.dataset.p; dragged = pick.has(p) ? [...pick] : [p]; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', base(p)); if (side) setTimeout(() => { if (!dragged) return; $('dock').innerHTML = '<b>Soltar em</b>' + dirs.filter(d => d).map(d => `<span data-in="${c.E(d)}">${c.E(d)}</span>`).join(''); $('dock').hidden = dirs.length < 2; }); });
 $('dock').addEventListener('dragover', e => { const x = e.target.closest?.('[data-in]'); if (dragged && x) { e.preventDefault(); x.classList.add('over'); } });
 $('dock').addEventListener('drop', e => { const x = e.target.closest?.('[data-in]'), P = dragged; if (!P || !x) return; e.preventDefault(); dragged = null; $('dock').hidden = true; into(P, x.dataset.in); });
-$('u1').addEventListener('dragover', e => { const o = dragged && side && e.target.closest?.('.fo[data-card]'); $('u1').querySelector('.over')?.classList.remove('over'); if (o) { e.preventDefault(); o.classList.add('over'); } });
-$('u1').addEventListener('drop', e => { const o = dragged && side && e.target.closest?.('.fo[data-card]'), P = dragged; dragged = null; $('dock').hidden = true; if (!o) return; e.preventDefault(); into(P, o.dataset.card); });
+$('u1').addEventListener('dragover', e => { const o = dragged && side && e.target.closest?.('[data-card]'); $('u1').querySelector('.over')?.classList.remove('over'); if (o) { e.preventDefault(); o.classList.add('over'); } });
+$('u1').addEventListener('drop', e => { const o = dragged && side && e.target.closest?.('[data-card]'), P = dragged; dragged = null; $('dock').hidden = true; if (!o) return; e.preventDefault(); into(P, o.dataset.card); });
 document.addEventListener('dragend', () => { dragged = null; $('u1').querySelector('.over')?.classList.remove('over'); });
 addEventListener('popstate', () => c && fromHash());

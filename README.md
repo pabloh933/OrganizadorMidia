@@ -10,7 +10,7 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Lê o começo dos vídeos para dizer se são H.264, H.265 ou outro formato, com resolução e duração.
 - Mostra episódios e temporadas que faltam, repetidos, nomes fora do padrão e sobras de download.
 - Sugere nome e pasta de destino. Você decide: aplicar, manter ou revisar.
-- Abre cada título em uma página só dele: temporadas como pastas, episódios que faltam no lugar, e ajuste de temporada, número, nome e pasta de cada arquivo, um a um ou vários de uma vez. O botão **Organizar esta pasta agora** aplica só aquele título.
+- Abre cada título em uma página só dele: temporadas como subpastas em que se entra com um clique, episódios que faltam no lugar, e ajuste de temporada, número, nome e pasta de cada arquivo, um a um ou vários de uma vez. O botão **Organizar esta pasta agora** aplica só aquele título.
 - Mostra a árvore de pastas como está e como vai ficar. Dá para arrastar títulos, criar pastas e baixar a lista de mudanças.
 - Reúne as duplicatas por título, com escolha automática só quando título e duração batem, e pode separá-las em uma pasta `Duplicatas` em vez de apagar.
 - Aponta cópias repetidas, episódios cortados, programas e sobras de download, e deixa você escolher qual cópia fica.
