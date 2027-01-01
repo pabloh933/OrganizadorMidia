@@ -95,7 +95,7 @@ A leitura acontece no navegador. Nenhum vídeo sai do computador sem você manda
 | `episode.js` | ficha de um vídeo |
 | `explorer.js` | no Windows, o link que abre o Explorador na pasta do arquivo |
 | `float.js` | avisos que flutuam no pé da tela e somem sozinhos |
-- `calm.js`: tela simples ou completa, menus "Mais", quadros que abrem, "?" e filtros recolhidos.
+| `calm.js` | tela simples ou completa, menus "Mais", quadros que abrem, "?" e filtros recolhidos |
 | `sync.js` | junta o que foi feito em duas máquinas, por arquivos em `.organizador`, dentro da pasta |
 | `update.js` | avisa quando há versão nova e recarrega a página |
 | `quality.js` | nota de qualidade do convertido: escolhe os trechos, mede e mostra |
