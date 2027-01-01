@@ -80,7 +80,7 @@ O site reconhece pastas de primeiro nível com nomes como `Filmes`, `Series` e `
 
 ## Privacidade
 
-A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe na pasta para excluir, mover ou renomear o que você mandou, sempre com confirmação. Só os títulos são consultados no TVMaze, na Wikipédia e, se você conectar, no TheTVDB. Catálogo e escolhas ficam no seu navegador.
+A leitura acontece no navegador. Nenhum vídeo sai do computador sem você mandar. O site só mexe na pasta para excluir, mover ou renomear o que você mandou, sempre com confirmação. Só os títulos são consultados no TVMaze, na Wikipédia e, se você conectar, no TheTVDB. Se você configurar o Telegram e clicar em enviar, os vídeos daquele título vão para o seu grupo. As chaves do robô ficam só no navegador. Catálogo e escolhas ficam no seu navegador.
 
 ## Arquivos
 
@@ -93,6 +93,7 @@ A leitura acontece no navegador. Os vídeos não são enviados. O site só mexe 
 | `hevc.js`, `convert.js` | conversão para H.265 e troca segura do arquivo |
 | `mend.js` | anota cada troca e desfaz a que parou no meio; mantém a tela ligada |
 | `episode.js` | ficha de um vídeo |
+| `telegram.js` | envio de um título para um grupo do Telegram, com um robô do usuário |
 | `opening.js` | tirar a intro |
 | `folders.js` | visão de pastas em Organizar |
 | `monitor.js` | uso do computador |
