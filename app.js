@@ -94,9 +94,9 @@ const taken = L => {
 };
 const lay = (L, as, all, F = me.F, extra = cat.extra) => moves(L, as, label, O(), all, F, extra, me.R, taken(L));
 
-let hold = 0, reading = false;
+let hold = 0, reading = false, ground = false, run_ = false;
 // aviso curto que o progresso em segundo plano não apaga na hora
-function tell(t) { say(t); hold = Date.now() + 6000; }
+function tell(t) { ground = false; say(t); hold = Date.now() + 6000; }
 // aviso que fica até ser resolvido
 function warn(t) { const q = !t && half(); if (q) t = HALF; $('warn').hidden = !t; $('warnt').textContent = t || ''; $('warna').textContent = half() ? 'Arrumar e reler' : 'Reler a pasta'; }
 // troca de arquivo que parou no meio, nesta pasta
@@ -104,7 +104,7 @@ const half = () => cat && me.Q?.[cat.root], HALF = 'A última troca de arquivo p
 function say(t, p, canStop) {
   if ($('cfg').open && p === undefined) { $('cfm').hidden = !t; $('cfm').textContent = t || ''; }
   $('msg').hidden = !t; $('msgt').textContent = t || '';
-  $('msx').hidden = busy && canStop; flag(t, canStop || p >= 0);
+  $('msx').hidden = busy && canStop; run_ = !!t && (canStop || p >= 0); flag(t, run_, canStop && !busy);
   $('bar').hidden = !(p >= 0); if (p >= 0) $('bar').value = p;
   $('stop').hidden = !canStop; $('usb').hidden = $('cvo').hidden = !canStop || me.op !== 'converter'; $('msg').classList.toggle('cvgo', !$('cvo').hidden);
 }
@@ -462,7 +462,7 @@ async function online(force) {
         if (i.c !== 'F') i.tv = r.tv || null;
         digest(i); document.querySelectorAll(`[data-cv="${i.ix}"]`).forEach(b => { b.innerHTML = pic(i); }); keep();
       } catch { bad++; }
-      n++; if (!busy && Date.now() > hold) say(`Buscando capas e listas de episódios: ${n} de ${need.length}. Já pode ir usando.`, n / need.length, true);
+      n++; if (!busy && (n === 1 ? Date.now() > hold : ground && !$('msg').hidden)) { ground = true; say(`Buscando capas e listas de episódios: ${n} de ${need.length}. Já pode ir usando.`, n / need.length, true); }
       await nap(ms);
     }
   };
@@ -471,7 +471,7 @@ async function online(force) {
   await store(); refresh();
   if (had && !tvdb.token) { srcT(); keep(); tell('O TheTVDB pediu para conectar de novo. Abra os Ajustes, na engrenagem, e depois Capas.'); return; }
   const no = I.filter(i => !me.V[i.id]).length;
-  if (!busy && Date.now() > hold) say(bad ? `${bad} ${bad === 1 ? 'título não respondeu' : 'títulos não responderam'}. Para buscar de novo, abra Capas, nos Ajustes.` : no ? `Capas prontas. ${no} ${no === 1 ? 'título ficou' : 'títulos ficaram'} sem capa: clique no quadrado para buscar com outro nome.` : '');
+  if (!busy && Date.now() > hold && (bad || no || ground && !$('msg').hidden)) say(bad ? `${bad} ${bad === 1 ? 'título não respondeu' : 'títulos não responderam'}. Para buscar de novo, abra Capas, nos Ajustes.` : no ? `Capas prontas. ${no} ${no === 1 ? 'título ficou' : 'títulos ficaram'} sem capa: clique no quadrado para buscar com outro nome.` : '');
 }
 const srcT = () => { $('srct').textContent = tvdb.token ? 'TheTVDB conectado.' : 'As capas vêm do TVMaze e da Wikipédia. Conecte o TheTVDB para achar mais.'; };
 $('tvf').onsubmit = async e => {
@@ -1134,7 +1134,7 @@ standard.setup({ items: () => I, cur, label, E, me, opt, full: O, moves: L => la
 async function task(f) {
   if (busy) { tell('Espere a leitura terminar, ou clique em Parar.'); return; }
   busy = true; stop = false; netRun++;
-  try { const r = await f((t, p = -1) => say(t, p, true), () => stop); if (stop) say('Parado.'); return r; } catch (e) { console.error(e); tell('Não consegui ler a pasta. Tente de novo.'); } finally { busy = false; online(); }
+  try { const r = await f((t, p = -1) => say(t, p, true), () => stop); if (stop) say('Parado.'); else if (run_) say(''); return r; } catch (e) { console.error(e); tell('Não consegui ler a pasta. Tente de novo.'); } finally { busy = false; online(); }
 }
 const copy = async (t, name) => { try { await navigator.clipboard.writeText(t); tell('Comando copiado. Cole no Shell do TrueNAS.'); } catch { save(new Blob([t], { type: 'text/plain' }), name); } };
 hidden.setup({ cat: () => cat, E, tell, copy, task, redo: () => { use(cat); store(); } });
