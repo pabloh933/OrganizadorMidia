@@ -37,6 +37,9 @@ const show = q => Math.round(q.v / TOP * (q.seen ? 100 : 20)) * (q.seen ? 1 : 5)
 const soft = (q, long) => { const n = show(q); return `<em class="ql ql-${tint(n)} ${q.seen ? 'seen' : 'est'}" title="${q.seen ? 'Analisado: nível de compressão lido dentro do arquivo' : 'Estimativa rápida, sem abrir o arquivo'}. ${LOOK(n)}.">${long ? q.seen ? 'Qualidade ' : 'Qualidade cerca de ' : '≈ '}${n}%</em>`; };
 // selo da linha do vídeo: a nota medida, se houver, a analisada ou a estimada
 export const mark = (p, e) => { const g = pill(p, e); if (g) return g; const q = guess(e); return q ? soft(q) : ''; };
+// nota para comparar e listar: t é a faixa (g, m ou r), e sure diz se foi medida ou analisada
+export const rank = (p, e) => { const r = of(p, e); if (r) return { v: pct(r), t: tone(r.n), sure: true }; const q = guess(e); return q && { v: show(q), t: tint(show(q)), sure: !!q.seen }; };
+export const badge = (v, sure) => soft({ v: v / 100 * TOP, seen: sure });
 // topo da página do título: o que foi medido e, para o resto, a nota analisada ou estimada
 export const head = i => {
   const G = i.files.filter(e => !of(from(i, e), e)).map(guess).filter(Boolean), done = title(i); if (!G.length) return done; const mid = L => ({ v: L.reduce((s, q) => s + q.v, 0) / L.length, seen: L.every(q => q.seen) }), m = mid(G), low = G.reduce((a, q) => q.v < a.v ? q : a), n = G.filter(q => q.seen).length;
@@ -77,10 +80,10 @@ export async function grade(L, after) {
 // quadro da pasta toda, na aba Formatos
 const every = () => c.items().flatMap(i => i.files.map(e => [from(i, e), e, i]));
 export function board() {
-  const L = every().filter(x => able(x[1])), n = L.filter(x => x[1][7] > 0).length, K = { g: 0, m: 0, r: 0 }, N = x => x.toLocaleString('pt-BR'), T = new Map();
-  for (const [p, e, i] of every()) { const r = of(p, e), q = r ? null : guess(e); if (!r && !q) continue; K[r ? tone(r.n) : tint(show(q))]++; if (q?.seen) { const t = T.get(i) || [0, 0]; t[0] += q.v; t[1]++; T.set(i, t); } }
-  const all = K.g + K.m + K.r, low = [...T].map(([i, t]) => [i, { v: t[0] / t[1], seen: true }, t[1]]).filter(x => show(x[1]) < 80).sort((a, b) => a[1].v - b[1].v).slice(0, 12);
-  $('qbd').innerHTML = `<p class="sub">${n ? `${N(n)} de ${N(L.length)} vídeos analisados.${n < L.length ? ' Os outros têm só a estimativa rápida.' : ''}` : 'Por enquanto, as notas são uma estimativa rápida, feita sem abrir os vídeos.'} A análise lê dentro de cada arquivo quanto ele foi comprimido. Não muda nada na pasta.</p>${all ? `<div class="qsp" role="img" aria-label="${N(K.g)} bons, ${N(K.m)} razoáveis, ${N(K.r)} fracos">${['g', 'm', 'r'].map(k => K[k] ? `<i class="ql-${k}" style="flex:${K[k]}"></i>` : '').join('')}</div><p class="qsl"><span class="ql ql-g">${N(K.g)} bons</span> <span class="ql ql-m">${N(K.m)} razoáveis</span> <span class="ql ql-r">${N(K.r)} fracos</span></p>` : ''}<p class="act"><button class="pri" data-grall>${!n ? 'Analisar a pasta toda' : n < L.length ? `Continuar: faltam ${N(L.length - n)}` : 'Analisar tudo de novo'}</button></p>${low.length ? `<h3>Os mais fracos entre os analisados</h3><div class="qlo">${low.map(([i, q, k]) => `<button data-ti="${i.ix}">${soft(q)} <span>${c.E(i.n)}</span> <small>${vids(k)}</small></button>`).join('')}</div>` : ''}`;
+  const L = every().filter(x => able(x[1])), n = L.filter(x => x[1][7] > 0).length, K = { g: 0, m: 0, r: 0 }, N = x => x.toLocaleString('pt-BR');
+  for (const [p, e] of every()) { const r = of(p, e), q = r ? null : guess(e); if (!r && !q) continue; K[r ? tone(r.n) : tint(show(q))]++; }
+  const all = K.g + K.m + K.r;
+  $('qbd').innerHTML = `<p class="sub">${n ? `${N(n)} de ${N(L.length)} vídeos analisados.${n < L.length ? ' Os outros têm só a estimativa rápida.' : ''}` : 'Por enquanto, as notas são uma estimativa rápida, feita sem abrir os vídeos.'} A análise lê dentro de cada arquivo quanto ele foi comprimido. Não muda nada na pasta.</p>${all ? `<div class="qsp" role="img" aria-label="${N(K.g)} bons, ${N(K.m)} razoáveis, ${N(K.r)} fracos">${['g', 'm', 'r'].map(k => K[k] ? `<i class="ql-${k}" data-wt="${k}" style="flex:${K[k]}"></i>` : '').join('')}</div><p class="qsl">${[['g', 'bons'], ['m', 'razoáveis'], ['r', 'fracos']].map(([k, t]) => `<button class="ql ql-${k}" data-wt="${k}" title="Ver a lista">${N(K[k])} ${t}</button>`).join(' ')}</p>` : ''}<p class="act"><button class="pri" data-grall>${!n ? 'Analisar a pasta toda' : n < L.length ? `Continuar: faltam ${N(L.length - n)}` : 'Analisar tudo de novo'}</button></p>`; c.listed();
 }
 export function gradeAll() { const L = every().filter(x => able(x[1])), R = L.filter(x => !(x[1][7] > 0)); return grade((R.length ? R : L).map(x => [x[0], x[1]]), board); }
 

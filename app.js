@@ -28,6 +28,7 @@ import * as telegram from './telegram.js';
 import * as explorer from './explorer.js';
 import { flag } from './float.js';
 import * as calm from './calm.js';
+import * as weak from './weak.js';
 import * as sync from './sync.js';
 import * as update from './update.js';
 import * as quality from './quality.js';
@@ -177,7 +178,7 @@ function pairs() {
 function refresh() {
   INS = null;
   const v = $('ff').value, on = Object.keys(T).filter(f => I.some(i => i.f.includes(f)));
-  $('ff').innerHTML = '<option value="">Tudo</option><option value="x264">Tem vídeo em H.264</option>' + on.map(f => `<option value="${f}">${T[f]}</option>`).join('');
+  $('ff').innerHTML = '<option value="">Tudo</option><option value="x264">Tem vídeo em H.264</option><option value="xlow">Tem vídeo fraco</option><option value="xsub">Para substituir</option>' + on.map(f => `<option value="${f}">${T[f]}</option>`).join('');
   $('ff').value = [...$('ff').options].some(o => o.value === v) ? v : '';
   shelf(); list(); gaps(); formats(); tree(); tidy(); dupes(); page.draw(); todo(); standard.draw(); backup.draw();
 }
@@ -199,19 +200,25 @@ const tools = p => `<span class="tl">${VID.test(p) ? `<button data-see="${E(p)}"
 const er = (e, mx, t, p) => `<div class="er">${p ? tools(p) : ''}<div>${E(t ? t + ': ' + e[0] : e[0])}</div><p><b class="k${cls(e[2])}">${CODEC[e[2]]}</b>${e[3] ? ', ' + RES[e[3]] : ''}, ${mb(e[1])}${e[4] ? `, ${e[4]} min, ${Math.round(e[1] / e[4])} MB por minuto` : ''}</p><i class="k${cls(e[2])}" style="width:${Math.max(1, e[1] / mx * 100)}%"></i></div>`;
 const hit = () => {
   const q = fold($('q').value.trim()), c = $('fc').value, f = $('ff').value, s = $('fs').value;
-  return I.filter(i => { const p = cur(i); return (!q || fold(i.r + ' ' + p.n).includes(q)) && (!c || i.c === c) && (!f || (f === 'x264' ? i.k[4] : i.f.includes(f))) && (!s || (s === 'p' ? !p.s : s === 'fim' ? done(i) : p.s === s && !done(i))); });
+  return I.filter(i => { const p = cur(i); return (!q || fold(i.r + ' ' + p.n).includes(q)) && (!c || i.c === c) && (!f || (f === 'x264' ? i.k[4] : f === 'xlow' ? weak.weak(i) : f === 'xsub' ? weak.wanted(i) : i.f.includes(f))) && (!s || (s === 'p' ? !p.s : s === 'fim' ? done(i) : p.s === s && !done(i))); });
 };
 function row(i) {
   const p = cur(i), miss = [...i.st.gaps, ...(i.m || []).map(m => m.replace(/^Falta: /, ''))], notes = [i.o, ...i.auto].filter(Boolean);
-  return `<article class="it${done(i) ? ' fim' : ''}" data-k="${i.ix}">${cov(i)}<div class="inf"><h3>${nt(i, p.n)}<em class="seal">✓ Organizado</em>${done(i) ? ` <button class="lk nof" data-nofim="${i.ix}">Desmarcar</button>` : ''}</h3><p class="raw"><x-t><i style="color:var(--${i.c})">${E(i.top || label(i.c))}</i> / ${E(i.r)}. </x-t>${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</p><x-t><p class="fm">${fm(i)}</p></x-t><div class="ib"><button class="eb" data-ti="${i.ix}">Abrir</button>${i.v === 1 ? see(from(i, i.files[0])) : ''}${calm.menu('it', [i.loose ? `<button class="mk" data-mkd="${i.ix}">Criar pasta e colocar dentro</button>` : '', `<button class="spot" data-dir="${E(i.loose ? i.id : i.id + '/')}">${IC.dir}Abrir na pasta</button>`, `<button class="del" data-delt="${i.ix}">Excluir título</button>`])}</div>${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${T[f]}</span>`).join('')}</div>` : ''}<x-t>${miss.length ? `<ul class="mis">${miss.map(m => `<li>Falta: ${E(m)}</li>`).join('')}</ul>` : ''}${notes.map(n => `<p class="note">${E(n)}</p>`).join('')}</x-t></div><div class="ct"><select aria-label="Pasta de destino">${pickD(p)}</select>${pickS(p)}</div></article>`;
+  return `<article class="it${done(i) ? ' fim' : ''}" data-k="${i.ix}">${cov(i)}<div class="inf"><h3>${nt(i, p.n)}<em class="seal">✓ Organizado</em>${done(i) ? ` <button class="lk nof" data-nofim="${i.ix}">Desmarcar</button>` : ''}</h3><p class="raw"><x-t><i style="color:var(--${i.c})">${E(i.top || label(i.c))}</i> / ${E(i.r)}. </x-t>${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</p><x-t><p class="fm">${fm(i)}</p></x-t><div class="ib">${codec(i)}<button class="eb" data-ti="${i.ix}">Abrir</button>${i.v === 1 ? see(from(i, i.files[0])) : ''}${calm.menu('it', [i.loose ? `<button class="mk" data-mkd="${i.ix}">Criar pasta e colocar dentro</button>` : '', `<button class="spot" data-dir="${E(i.loose ? i.id : i.id + '/')}">${IC.dir}Abrir na pasta</button>`, `<button class="del" data-delt="${i.ix}">Excluir título</button>`])}</div>${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${T[f]}</span>`).join('')}</div>` : ''}<x-t>${miss.length ? `<ul class="mis">${miss.map(m => `<li>Falta: ${E(m)}</li>`).join('')}</ul>` : ''}${notes.map(n => `<p class="note">${E(n)}</p>`).join('')}</x-t></div><div class="ct"><select aria-label="Pasta de destino">${pickD(p)}</select>${pickS(p)}</div></article>`;
 }
 // uma pasta que saiu da lista continua aparecendo no título que ainda aponta para ela
 const pickD = p => [...new Set([...dests(), p.d])].map(k => `<option value="${E(k)}"${p.d === k ? ' selected' : ''}>Vai para ${E(label(k))}</option>`).join('');
 const pickS = p => Object.entries(ST).map(([k, v]) => `<button data-s="${k}" aria-pressed="${p.s === k}">${v}</button>`).join('');
+// formato do título: em H.264 vira o botão de converter, e o resto é só a etiqueta
+const codec = i => {
+  const K = Object.entries(i.k).filter(x => x[1][0]), old = K.find(([k]) => k === '4'), n = old ? convert.count(i) : 0, mix = K.length > 1;
+  if (!old) return K.sort((a, b) => b[1][0] - a[1][0]).map(([k]) => `<em class="cd c${cls(+k)}">${CODEC[k]}</em>`).join(' ');
+  const t = `H.264${mix ? ` em ${old[1][0].toLocaleString('pt-BR')}` : ''}`; return n ? `<button class="cd c4" data-hv="${i.ix}" title="Converter para H.265">${t}<b>Converter</b></button>` : `<em class="cd c4" title="Por enquanto, só MKV converte">${t}</em>`;
+};
 // título como pasta, na visão de dentro de uma categoria
 function tile(i) {
   const p = cur(i), w = i.f.slice(0, 2), c = Object.keys(i.k).filter(k => +k).map(k => CODEC[k]).join(' e ');
-  return `<article class="ft${p.s ? ' s-' + p.s : ''}${done(i) ? ' fim' : ''}" data-k="${i.ix}">${cov(i)}<div><h3>${nt(i, p.n)}</h3><small>${i.v.toLocaleString('pt-BR')} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</small><x-t><small>${[c, i.q.map(q => RES[q]).join(' e ')].filter(Boolean).join(', ')}</small>${i.d1 ? `<small class="when">Adicionado em ${day(i.d1)}</small>` : ''}</x-t>${p.s ? `<em class="z-${said(p)[0]}">${p.s === 'ok' ? 'No plano' : (said(p)[0] === 'fim' ? '✓ ' : '') + said(p)[1]}</em>` : ''}${w.map((f, k) => k ? `<x-t><em>${T[f]}</em></x-t>` : `<em>${T[f]}</em>`).join('')}<x-t>${i.f.length > 2 ? `<em>e mais ${i.f.length - 2}</em>` : ''}</x-t></div></article>`;
+  return `<article class="ft${p.s ? ' s-' + p.s : ''}${done(i) ? ' fim' : ''}" data-k="${i.ix}">${cov(i)}<div><h3>${nt(i, p.n)}</h3><small>${i.v.toLocaleString('pt-BR')} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</small>${codec(i)}<x-t><small>${[c, i.q.map(q => RES[q]).join(' e ')].filter(Boolean).join(', ')}</small>${i.d1 ? `<small class="when">Adicionado em ${day(i.d1)}</small>` : ''}</x-t>${p.s ? `<em class="z-${said(p)[0]}">${p.s === 'ok' ? 'No plano' : (said(p)[0] === 'fim' ? '✓ ' : '') + said(p)[1]}</em>` : ''}${w.map((f, k) => k ? `<x-t><em>${T[f]}</em></x-t>` : `<em>${T[f]}</em>`).join('')}<x-t>${i.f.length > 2 ? `<em>e mais ${i.f.length - 2}</em>` : ''}</x-t></div></article>`;
 }
 const SORT = { n: (a, b) => cur(a).n.localeCompare(cur(b).n, 'pt', { numeric: true }), t: (a, b) => b.g - a.g, p: (a, b) => b.f.length - a.f.length || b.g - a.g, d: (a, b) => b.d1 - a.d1 || SORT.n(a, b) };
 // a ordem escolhida, com o que já está organizado sempre no fim
@@ -257,11 +264,12 @@ const easy = i => !cur(i).s && !cur(i).no && !i.f.includes('rep') && !i.f.includ
 function sum() {
   const h = hit(), e = h.filter(easy).length, n = k => I.filter(i => cur(i).s === k && (!k || !done(i))).length;
   $('cnt').textContent = `${h.length} ${h.length === 1 ? 'título' : 'títulos'} `;
+  const old = I.filter(i => i.k[4] && (!$('fc').value || i.c === $('fc').value)).length, on4 = $('ff').value === 'x264'; $('f264').hidden = !old && !on4; $('f264').textContent = `${on4 ? '✓ ' : ''}Só os em H.264 (${old})`; $('f264').setAttribute('aria-pressed', on4);
   $('unfs').hidden = $('fs').value !== 'fim' || !h.length; $('unfs').textContent = h.length === 1 ? 'Desmarcar este' : `Desmarcar os ${h.length}`;
   $('bulk').textContent = e === 1 ? 'Aplicar 1 sugestão simples' : `Aplicar ${e} sugestões simples`; $('bulk').disabled = !e;
   $('st').innerHTML = [['Para organizar', n(''), 'p'], ['No plano', n('ok'), 'ok'], ['Manter', n('skip'), 'skip'], ['Organizados', I.filter(done).length, 'fim'], ['Para revisar', n('rev'), 'rev']].map(([a, b, k]) => `<button class="gls${b ? '' : ' z'}" data-f="${k}" aria-pressed="${$('fs').value === k}"><b>${b}</b>${a}</button>`).join('');
   $('out').value = I.filter(i => cur(i).s).map(i => { const p = cur(i); return said(p)[1] + ': ' + i.id + (p.s === 'ok' ? '  →  ' + label(p.d) + '/' + folderName(i, p, O(), me.F) : ''); })
-    .concat(Object.keys(me.F).filter(p => me.F[p] === 'rev').sort().map(p => 'Para revisar (arquivo): ' + p)).concat(marks('dup').sort().map(p => 'Duplicata (arquivo): ' + p)).concat(me.D.map(([d, p]) => `Já excluído em ${d.split('-').reverse().join('/')}: ${p}`)).concat(I.some(i => cur(i).s === 'ok') ? [`Pastas de temporada: ${seasonDir(me.opt.season, 1)}. Padronizar nomes dos arquivos: ${me.opt.ren ? 'sim' : 'não'}.`] : []).concat(wants().filter(g => me.W[g.id] === 'q').map(g => `Quero completar: ${g.t}, ${g.w}`)).join('\n') || 'Nenhuma escolha ainda.';
+    .concat(Object.keys(me.F).filter(p => me.F[p] === 'rev').sort().map(p => 'Para revisar (arquivo): ' + p)).concat(marks('dup').sort().map(p => 'Duplicata (arquivo): ' + p)).concat(me.D.map(([d, p]) => `Já excluído em ${d.split('-').reverse().join('/')}: ${p}`)).concat(I.some(i => cur(i).s === 'ok') ? [`Pastas de temporada: ${seasonDir(me.opt.season, 1)}. Padronizar nomes dos arquivos: ${me.opt.ren ? 'sim' : 'não'}.`] : []).concat(wants().filter(g => me.W[g.id] === 'q').map(g => `Quero completar: ${g.t}, ${g.w}`)).concat(weak.lines().map(t => 'Quero substituir: ' + t)).join('\n') || 'Nenhuma escolha ainda.';
 }
 function shelf() {
   $('shelf').innerHTML = ['F', 'S', 'D'].map(c => { const x = I.filter(i => i.c === c); return x.length ? `<div class="sr" style="--c:${HUE[c]}"><button class="cat" data-cat="${c}"><b>${E(label(c))}</b> <span>${x.length} ${x.length > 1 ? 'títulos' : 'título'}, ${gb(x.reduce((a, i) => a + i.g, 0))}</span><i>Abrir</i></button><div class="sp">${x.map((i, k) => `<button data-k="${i.ix}" class="${cur(i).s ? 'on' : ''}${done(i) ? ' fim' : ''}" tabindex="-1" title="${E(i.n)}, ${gb(i.g)}" aria-label="${E(i.n)}" style="flex:${Math.max(i.g, 400)} 1 0;height:${78 + (k * 7) % 22}%"></button>`).join('')}</div></div>` : ''; }).join('');
@@ -512,14 +520,16 @@ const visit = v => { if (v === 'pad') { config('pad'); return; } page.leave(true
 document.querySelector('aside').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) visit(b.dataset.v); const g = e.target.closest('[data-cfg]'); if (g) config(g.dataset.cfg); });
 $('st').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; $('q').value = $('fc').value = $('ff').value = ''; $('fs').value = b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.f; lim = 50; folders.less(); tab('org'); list(); };
 $('shelf').onclick = e => { const k = e.target.closest('[data-cat]')?.dataset.cat; if (k) { enter(k); return; } page.open(I[e.target.dataset.k]); };
+$('f264').onclick = () => { $('ff').value = $('ff').value === 'x264' ? '' : 'x264'; lim = 50; folders.less(); list(); };
 for (const x of ['q', 'fc', 'ff', 'fs']) $(x).oninput = () => { lim = 50; folders.less(); list(); };
 $('more').onclick = () => { lim += 50; list(); };
 $('view').onclick = e => { const w = e.target.dataset.w; if (!w) return; if (room) plain = w === 'l'; else { me.vw = w; keep(); } lim = 50; list(); };
-folders.setup({ quality, duo: i => convert.duo(i, I), sheet: p => convert.active(p) ? convert.panel() : episode.open(p), me, E, cur, done, label, cov, tools, cls, CODEC, RES, mb, gb, keep, list, states: Object.entries(ST), at: k => I[k], name: (i, p) => folderName(i, p, O(), me.F), simple: L => L.filter(easy).length, apply: k => { decide(hit().filter(i => i.c === k && easy(i)).map(i => [i, { s: 'ok' }])); list(); } });
+folders.setup({ quality, codec, duo: i => convert.duo(i, I), sheet: p => convert.active(p) ? convert.panel() : episode.open(p), me, E, cur, done, label, cov, tools, cls, CODEC, RES, mb, gb, keep, list, states: Object.entries(ST), at: k => I[k], name: (i, p) => folderName(i, p, O(), me.F), simple: L => L.filter(easy).length, apply: k => { decide(hit().filter(i => i.c === k && easy(i)).map(i => [i, { s: 'ok' }])); list(); } });
 $('list').onclick = e => {
   if (vw() === 'p' && folders.click(e)) return;
   const a = e.target.closest('.it,.ft,.tt'); if (!a) return; const i = I[a.dataset.k], t = e.target;
-  if (t.dataset.s) decide([[i, { s: cur(i).s === t.dataset.s ? '' : t.dataset.s }]]);
+  if (t.closest('[data-hv]')) convert.open([i], `de "${cur(i).n}"`);
+  else if (t.dataset.s) decide([[i, { s: cur(i).s === t.dataset.s ? '' : t.dataset.s }]]);
   else if (!a.matches('.tt') && !t.closest('button,select,input,summary') && !String(getSelection())) page.open(i);
 };
 $('list').onchange = e => {
@@ -876,7 +886,7 @@ function arrive(ok, names, then) {
   for (const [a, b, whole, made] of went) {
     if (made) for (const k of ['V', 'U']) if (me[k][a] !== undefined) me[k][b] = me[k][a];
     if (whole && me.G[a] && a !== b) { me.G[b] = (me.G[b] || 0) + me.G[a]; delete me.G[a]; }
-    if (whole) { const w = me.W['e:' + a]; for (const [k, x] of [['V', a], ['U', a], ['P', a], ['W', 'e:' + a]]) delete me[k][x]; if (w) me.W['e:' + b] = w; }
+    if (whole) { const w = me.W['e:' + a], sb = me.W['s:' + a]; for (const [k, x] of [['V', a], ['U', a], ['P', a], ['W', 'e:' + a], ['W', 's:' + a]]) delete me[k][x]; if (sb) me.W['s:' + b] = sb; if (w) me.W['e:' + b] = w; }
   }
   then?.(went); backup.moved(ok); telegram.moved(ok, went); fresh();
 }
@@ -1161,14 +1171,16 @@ const JOB = {
   both: (p, q) => { const old = (cat.held || []).find(h => h[0] === q) || size(q), j = me.J?.[q]; if (!$('ply').open && document.visibilityState === 'visible') player.show([card(p, size(p)), card(q, old)], { title: 'Compare: o novo e o original', get: live, kill, start: j?.k === 'intro' ? Math.max(0, (j.j || 0) - 4) : undefined }); },
 };
 convert.setup({ ...JOB, E, RES, rate: done => quality.run(done.map(([p, q]) => [{ p: q, e: size(q) || (cat.held || []).find(h => h[0] === q) }, { p, e: size(p) }]).filter(([a, b]) => a.e && b.e)), pill: quality.pill });
-quality.setup({ items: () => I, store, me, keep, tell, E, gb: vol, task, busy: () => busy, file: p => live(p), linked: () => !!handle && !lost_, redraw: () => { if (page.now()) page.draw(); }, face: (a, b) => FACE(a, b) });
+weak.setup({ items: () => I, me, keep, tell, E, label, cov, nt, cls, CODEC, RES, mb, gb, sheet: p => episode.open(p), changed: () => sum() });
+quality.setup({ items: () => I, store, me, keep, tell, E, gb: vol, task, busy: () => busy, file: p => live(p), linked: () => !!handle && !lost_, listed: () => weak.draw(), redraw: () => { if (page.now()) page.draw(); }, face: (a, b) => FACE(a, b) });
 episode.setup({ quality, E, cls, CODEC, RES, mb, day, cur, items: () => I, R: () => me.R, F: () => me.F, dest: page.dest, notes: notice.count, subs: p => { const s = p.replace(/\.\w+$/, ''); return (cat.extra || []).filter(x => isSub(x) && x.startsWith(s + '.')).length; }, change, mark, see: watch, reveal, ask,
   // só lê se a permissão já existe: abrir a ficha não deve pedir nada
   peek: async p => { if (LIVE.has(p)) return LIVE.get(p)(); if (!handle || off() || await handle.queryPermission?.({ mode: 'read' }) !== 'granted') return null; return (await folder(handle).file(p))?.h.getFile() || null; },
   hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), opening: opening.start, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), duo: i => convert.duo(i, I), face: (a, b) => FACE(a, b), keepOld: (i, a, b) => keepOld(i, a, b),
   closed: () => { if (!page.now() && at_ === 'org' && vw() === 'p') list(); } });
 opening.setup({ ...JOB, E, cur, live: p => live(p) });
-$('fmt').onclick = e => { const d = e.target.dataset; if (d.hv) convert.open([I[d.hv]], `de "${cur(I[d.hv]).n}"`); else if ('hvall' in d) convert.open(I, 'na pasta toda'); else if ('usb' in d) monitor.open(); };
+$('fmt').onchange = weak.change;
+$('fmt').onclick = e => { if (weak.click(e)) return; const d = e.target.dataset; if (d.hv) convert.open([I[d.hv]], `de "${cur(I[d.hv]).n}"`); else if ('hvall' in d) convert.open(I, 'na pasta toda'); else if ('usb' in d) monitor.open(); };
 telegram.setup({ busy: () => busy, tell, config, cur, E, vol, done, task, reach, put, take, img: i => me.V[i.id] || '', own: i => !!me.U[i.id], subs: p => { const s = p.replace(/\.\w+$/, ''); return (cat.extra || []).filter(x => isSub(x) && x.startsWith(s + '.')); }, redraw: () => { if (cat && page.now()) page.draw(); }, fake: location.hostname === 'localhost' ? window.__tg : null });
 monitor.setup({ win: WIN, tell, save }); $('usb').onclick = monitor.open; $('cvu').onclick = monitor.open;
 // fechar também cala a busca de capas até o próximo aviso
