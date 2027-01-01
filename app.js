@@ -26,6 +26,7 @@ import * as episode from './episode.js';
 import { lamp, mend } from './mend.js';
 import * as telegram from './telegram.js';
 import * as explorer from './explorer.js';
+import { flag } from './float.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -99,6 +100,7 @@ const half = () => cat && me.Q?.[cat.root], HALF = 'A última troca de arquivo p
 function say(t, p, canStop) {
   if ($('cfg').open && p === undefined) { $('cfm').hidden = !t; $('cfm').textContent = t || ''; }
   $('msg').hidden = !t; $('msgt').textContent = t || '';
+  $('msx').hidden = busy && canStop; flag(t, canStop || p >= 0);
   $('bar').hidden = !(p >= 0); if (p >= 0) $('bar').value = p;
   $('stop').hidden = !canStop; $('usb').hidden = $('cvo').hidden = !canStop || me.op !== 'converter'; $('msg').classList.toggle('cvgo', !$('cvo').hidden);
 }
@@ -1151,7 +1153,9 @@ opening.setup({ ...JOB, E, cur, live: p => live(p) });
 $('fmt').onclick = e => { const d = e.target.dataset; if (d.hv) convert.open([I[d.hv]], `de "${cur(I[d.hv]).n}"`); else if ('hvall' in d) convert.open(I, 'na pasta toda'); else if ('usb' in d) monitor.open(); };
 telegram.setup({ busy: () => busy, tell, config, cur, E, vol, done, task, reach, put, take, img: i => me.V[i.id] || '', own: i => !!me.U[i.id], subs: p => { const s = p.replace(/\.\w+$/, ''); return (cat.extra || []).filter(x => isSub(x) && x.startsWith(s + '.')); }, redraw: () => { if (cat && page.now()) page.draw(); }, fake: location.hostname === 'localhost' ? window.__tg : null });
 monitor.setup({ win: WIN, tell, save }); $('usb').onclick = monitor.open; $('cvu').onclick = monitor.open;
-$('msg').onclick = e => { if (!$('cvo').hidden && !e.target.closest('#stop,#usb') && !String(getSelection())) convert.panel(); };
+// fechar também cala a busca de capas até o próximo aviso
+$('msx').onclick = () => { $('msg').hidden = true; if (!busy) hold = Infinity; };
+$('msg').onclick = e => { if (!$('cvo').hidden && !e.target.closest('#stop,#usb,#msx') && !String(getSelection())) convert.panel(); };
 notice.setup({ cat: () => cat, E, gb: vol, say, tell, copy, task, reach, begin, end, stopped: () => stop, saved: () => { I.forEach(digest); refresh(); store(); } });
 
 /* ---------- começo ---------- */

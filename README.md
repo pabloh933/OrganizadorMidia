@@ -94,6 +94,7 @@ A leitura acontece no navegador. Nenhum vídeo sai do computador sem você manda
 | `mend.js` | anota cada troca e desfaz a que parou no meio; mantém a tela ligada |
 | `episode.js` | ficha de um vídeo |
 | `explorer.js` | no Windows, o link que abre o Explorador na pasta do arquivo |
+| `float.js` | avisos que flutuam no pé da tela e somem sozinhos |
 | `telegram.js` | envio de um título para um grupo do Telegram, com um robô do usuário |
 | `opening.js` | tirar a intro |
 | `folders.js` | visão de pastas em Organizar |
