@@ -533,7 +533,7 @@ $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('o
 addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
 
 /* ---------- árvore de pastas ---------- */
-const open = new Set(), KEYS = { ren: 'or', all: 'oall' };
+const open = new Set(), KEYS = { ren: 'or', all: 'osug' };
 let nodes = [], drag = null;
 const side = () => me.opt.side;
 const files = n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'vídeo' : 'vídeos'}`;
