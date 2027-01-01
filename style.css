@@ -335,3 +335,25 @@ dialog .wd{padding:10px 14px;margin:8px 0;max-height:240px;overflow:auto}dialog 
 .ql.est,.cp>em.ql.est{background:none;box-shadow:inset 0 0 0 1.5px currentColor;font-weight:600}.ql.est{opacity:.95}.qtl .ql{display:inline-block;margin-bottom:4px}
 .ql.est,.cp>em.ql.est{box-shadow:none;outline:1.5px dashed currentColor;outline-offset:-1.5px}.ql.seen,.cp>em.ql.seen{background:none;box-shadow:inset 0 0 0 1.5px currentColor}.qsp{display:flex;gap:3px;height:16px;border-radius:99px;overflow:hidden;margin:12px 0 10px}.qsp i.ql-g{background:var(--S)}.qsp i.ql-m{background:var(--F)}.qsp i.ql-r{background:light-dark(#b3261e,#ff9d94)}.qsl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.qlo{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}.qlo button{display:inline-flex;align-items:center;gap:8px;max-width:100%}.qlo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #msg{position:relative;overflow:hidden}#mst{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--ac);transform-origin:left}
+/* acertos da versão 58 */
+.fi em.ql{border:0;padding:3px 11px;font-weight:650}.fi em.ql-g{background:light-dark(#dcf5e7,#143824);color:var(--S)}.fi em.ql-m{background:light-dark(#ffe9d2,#4a2f14);color:var(--F)}.fi em.ql-r{background:light-dark(#fde2e0,#4a1c19);color:light-dark(#b3261e,#ff9d94)}.fi em.ql.est,.fi em.ql.seen{background:none}
+.up{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px}.up span{min-width:0}
+.ub span{flex:1 0 auto;white-space:nowrap}
+.ug button,.ug .see,.ug .spot{font-size:15px;min-height:42px;border-radius:99px;padding-inline:16px}
+.cat{align-items:center}.dn b{white-space:nowrap}.qsl .ql{white-space:nowrap}
+.hvqa{padding:12px 14px;border:1px solid var(--ln);border-radius:16px}.hvqa input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--ac)}
+#xpd{width:min(640px,calc(100vw - 24px))}
+#list.gr .it,#list.gr .it *,.ft small{min-width:0;overflow-wrap:anywhere}
+@media(max-width:1180px){.ur select{flex-basis:100%}}
+@media(max-width:700px){.dn div{display:block}.hvq{grid-template-columns:minmax(0,1fr)!important}.ub span{order:0}.ub{gap:6px 8px}#pdl h3{overflow-wrap:anywhere}}
+@media(max-width:600px){#tabs{grid-template-columns:repeat(3,minmax(0,1fr))}#tabs button{font-size:14.5px;padding-inline:4px;min-height:38px}aside>.todo{display:none}.tgsg button,#tgd .seg button{padding-inline:12px;line-height:1.2}}
+@media(min-width:641px){#xpd .go{flex-wrap:nowrap}#xpd .go button{white-space:nowrap}}
+@media(max-width:600px){#list.gr .it *{white-space:normal}#dup .ba select,#dup select{flex:1 1 100%}}
+.syn{font-size:12.5px!important;line-height:1.35}
+@media(min-width:901px){.foot{position:sticky;bottom:0;z-index:2}.foot::before{content:"";position:absolute;inset:-10px -12px -12px;z-index:-1;background:linear-gradient(transparent,light-dark(#eaf1fd,#101b33) 12px)}aside:not(:has(.dr~.dr)) .foot::before{display:none}}
+@media(min-width:901px) and (min-height:781px) and (max-height:940px){aside:has(.dr~.dr){gap:8px;padding-block:12px}aside:has(.dr~.dr) #tabs{gap:0}aside:has(.dr~.dr) #tabs button{min-height:31px}aside:has(.dr~.dr) #discs{gap:0;padding:6px}aside:has(.dr~.dr) .dk{padding-block:3px}aside:has(.dr~.dr) .todo{gap:2px;padding:8px 12px}}
+@media(min-width:901px) and (max-height:690px){aside>.todo{display:none}}
+@media(min-width:901px) and (min-height:781px) and (max-height:860px){aside:has(.dr~.dr) #tabs button{min-height:28px}aside:has(.dr~.dr) .todo{font-size:13px;gap:0}}
+@media(min-width:901px) and (max-height:780px){aside:has(.dr~.dr~.dr)>.todo{display:none}}
+.ft{grid-template-columns:minmax(0,1fr)}
+@media(max-width:480px){.ft small{font-size:12.5px;letter-spacing:-.01em}}

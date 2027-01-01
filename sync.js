@@ -163,7 +163,7 @@ export async function run(ask) {
 // linha da lateral
 export function line() {
   if (!S || state === 'off') return '';
-  const t = when && new Date(when), h = t ? (t.toDateString() === new Date().toDateString() ? 'às ' : t.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ', ') + t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const t = when && new Date(when), h = t ? (t.toDateString() === new Date().toDateString() ? '' : t.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ', ') + t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
   if (state === 'on' && !need) return `<p class="syn on">${other ? `Sincronizado. ${c.E(other)} ${h}` : 'Esperando a outra máquina'}</p>`;
   return `<p class="syn">${state === 'bad' ? 'A sincronia falhou' : need ? 'Falta reler a pasta uma vez' : 'Usa em outra máquina?'} ${need && state === 'on' ? '' : '<button class="lk" data-syn>Sincronizar</button>'}</p>`;
 }

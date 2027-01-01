@@ -130,7 +130,7 @@ ${bulk}${told(cards.get(dir), false)}${box(dir)}${void_(dir)}${dupl(same.filter(
 <div class="uh"><div class="uc"><div class="cv" data-cv="${i.ix}">${c.pic(i)}</div><button data-c="${i.ix}">Trocar capa</button></div>
 <div class="ui"><label class="ul">Nome do título<input class="n" id="un" value="${E(p.n)}"></label>
 <div class="ur"><select id="ud" aria-label="Pasta de destino">${c.pickD(p)}</select>${c.pickS(p)}</div>
-<p class="up"><span>Hoje</span> ${E(i.id)}<br><span>Vai ficar</span> <b>${E(home(i))}</b> <button class="lk" data-u="pad">Mudar padrão</button></p>
+<div class="up"><span>Hoje</span><div>${E(i.id)}</div><span>Vai ficar</span><div><b>${E(home(i))}</b> <button class="lk" data-u="pad">Mudar padrão</button></div></div>
 <p class="fm">${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}. ${c.fm(i)}</p>
 ${(q => q ? `<p class="qtl">${q}</p>` : '')(c.quality.head(i))}
 ${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${c.T[f]}</span>`).join('')}</div>` : ''}
