@@ -1,8 +1,8 @@
 // O catálogo: confere o que foi aberto e acompanha cada mudança na pasta sem precisar ler tudo de novo.
 import { catOf, cleanName, episodeOf, plain } from './names.js';
-import { from, owner, REVIEW, DUPS } from './tree.js';
+import { aside, from, owner } from './tree.js';
 
-export const away = p => p.startsWith(REVIEW + '/') || p.startsWith(DUPS + '/');
+export const away = p => !!aside(p);
 
 // De que título é um arquivo. A leitura da pasta usa esta mesma regra, então o catálogo atualizado fica igual ao de uma nova leitura.
 // known são as pastas criadas no site: contam como categoria, e não como um título.

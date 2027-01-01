@@ -7,9 +7,9 @@ globalThis.document = { getElementById: () => ({}) };
 const { duplicate, match, seek } = await import('../backup.js');
 const { sps } = await import('../hevc.js');
 const { common, find, widen } = await import('../opening.js');
-import { recount, remap, sane } from '../catalog.js';
+import { away, recount, remap, sane } from '../catalog.js';
 import { barred, cleanName, epTitle, legal, safe, seasonDir, seasonOfFolder } from '../names.js';
-import { moves, alike, pairs } from '../tree.js';
+import { moves, alike, pairs, aside, origin, trail } from '../tree.js';
 import { buildCatalog } from '../scan.js';
 import { study } from '../gaps.js';
 import { BASE } from '../pattern.js';
@@ -111,9 +111,16 @@ test('pasta de temporada como "1 Temporada", e quem tinha outro jeito passa para
   assert.deepEqual(P.map(x => x[1].split('/')[2]), ['1 Temporada', '2 Temporada', '3 Temporada', '10 Temporada', '11 Temporada']); assert.deepEqual([1, 10, 0].map(n => seasonOfFolder(seasonDir('1', n) + '/x')), [1, 10, 0]);
   assert.deepEqual(['1', 'Temporada', 'Season'].map(k => seasonDir(k, 3)), ['3 Temporada', 'Temporada 03', 'Season 03']);
 });
+test('para revisar fica na pasta do arquivo e acompanha quando ela muda de nome', () => {
+  const c = cat([['Series/Casa', 'S', ['S01/Casa - S01E01.mkv', 'S01/Casa - S01E02.mkv']]]), cur = i => ({ n: i.n, d: i.c, s: 'ok' }), go = F => new Map(moves(c.items, cur, k => ({ F: 'Filmes', S: 'Series', D: 'Desenhos' })[k], opt, true, F).map(m => [m[0], m[1]]));
+  assert.equal(go({ 'Series/Casa/S01/Casa - S01E02.mkv': 'rev' }).get('Series/Casa/S01/Casa - S01E02.mkv'), 'Series/Casa/Temporada 01/Para revisar/Casa - S01E02.mkv');
+  const skip = moves(c.items, i => ({ n: i.n, d: i.c, s: 'skip' }), k => k, opt, true, { 'Series/Casa/S01/Casa - S01E02.mkv': 'rev' }).map(m => m[1]); assert(skip.includes('Series/Casa/S01/Para revisar/Casa - S01E02.mkv'));
+  assert.deepEqual([origin('Para revisar/F/A/x.mkv'), origin('F/A/Para revisar/x.mkv'), origin('Duplicatas/F/x.mkv'), aside('F/A/Para revisar.mkv'), away('F/Para Revisar/x.mkv')], ['F/A/x.mkv', 'F/A/x.mkv', 'F/x.mkv', '', true]);
+  assert.deepEqual(trail([{ from: 'S/Casa/S02/b.mkv', to: 'S/Casa X/S02/b.mkv' }, { from: 'S/Casa/S01/a.mkv', to: 'S/Casa X/1 Temporada/a.mkv' }], [['S/Casa/S01/Para revisar/a.mkv', 5], ['S/Casa/S03/Para revisar/c.mkv', 6], ['S/Outra/Para revisar/d.mkv', 7]]).map(j => j.to), ['S/Casa X/1 Temporada/Para revisar/a.mkv', 'S/Casa X/S03/Para revisar/c.mkv']);
+});
 test('legenda não troca de dono', () => {
   const c = cat([['Series/Casa', 'S', ['S01E01.mkv', 'S01E10.mkv']]]); c.extra = ['Series/Casa/S01E10.srt', 'Series/Casa/S01E01.en.srt', 'Series/Casa/S01E1.srt']; const P = new Map(plan(c));
-  assert.equal(P.get('Series/Casa/S01E10.srt'), 'Series/Casa/Temporada 01/Casa - S01E10.srt'); assert.equal(P.get('Series/Casa/S01E01.en.srt'), 'Series/Casa/Temporada 01/Casa - S01E01.en.srt'); assert(P.get('Series/Casa/S01E1.srt').startsWith('Para revisar/'));
+  assert.equal(P.get('Series/Casa/S01E10.srt'), 'Series/Casa/Temporada 01/Casa - S01E10.srt'); assert.equal(P.get('Series/Casa/S01E01.en.srt'), 'Series/Casa/Temporada 01/Casa - S01E01.en.srt'); assert.equal(P.get('Series/Casa/S01E1.srt'), 'Series/Casa/Temporada 01/Para revisar/S01E1.srt');
 });
 test('subpasta que não abre mantém a leitura anterior', async () => {
   const S = disk({ 'Series/Casa/1/S01E01.mkv': v('a'), 'Series/Casa/2/S02E01.mkv': v('b') }), first = await buildCatalog({ handle: S.root }, null, () => {}, () => false);

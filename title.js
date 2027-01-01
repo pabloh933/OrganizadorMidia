@@ -4,7 +4,7 @@ import { doubles } from './cut.js';
 import { canTranslate, english, find, translate } from './dub.js';
 import { study } from './gaps.js';
 import { describe } from './plan.js';
-import { moves, from, folderName, CONV, REVIEW, DUPS } from './tree.js';
+import { moves, from, folderName, CONV, REVIEW, DUPS, aside } from './tree.js';
 
 const $ = i => document.getElementById(i);
 const base = p => p.split('/').pop(), dirOf = p => p.slice(0, Math.max(0, p.lastIndexOf('/')));
@@ -43,12 +43,12 @@ export function fromHash() { let h = ''; try { h = decodeURIComponent(location.h
 
 export const dest = (i, p) => plan(i).find(m => m[0] === p)?.[1] || p;
 const plan = i => { const p = c.cur(i), as = () => ({ ...p, s: p.s || 'ok' }); return moves([i], as, c.label, c.opt(), true, c.F(), c.extra().filter(x => x.startsWith(i.id + '/') || i.loose && dirOf(x) === dirOf(i.id)), c.R(), c.taken(i)).filter(m => m[3] === i || !i.loose); };
-const home = i => { const p = c.cur(i); return p.s === 'skip' ? (i.loose ? dirOf(i.id) : i.id) : p.s === 'rev' ? REVIEW + '/' + i.id : c.label(p.d) + '/' + folderName(i, p, c.opt(), c.F()); };
+const home = i => { const p = c.cur(i); return p.s === 'skip' || p.s === 'rev' ? (i.loose ? dirOf(i.id) : i.id) : c.label(p.d) + '/' + folderName(i, p, c.opt(), c.F()); };
 const bare = p => base(p).replace(/\.\w+$/, '');
 const cut = (p, h) => p.startsWith(h + '/') ? p.slice(h.length + 1) : p;
-const away = p => p.startsWith(REVIEW + '/') || p.startsWith(DUPS + '/');
+const away = p => !!aside(p);
 // em qual pasta do título o arquivo aparece
-const card = (t, h) => away(t) ? t.slice(0, t.indexOf('/')) : dirOf(cut(t, h));
+const card = (t, h) => away(t) ? aside(t) : dirOf(cut(t, h));
 const code = ep => ep ? `T${ep.s} E${ep.e.join('-')}${ep.l || ''}` : '';
 
 function file(i, m, h) {
@@ -107,13 +107,15 @@ export function draw() {
     const room = whole || out ? `${c.gauge(L, whole && i)}${out || spare ? `<p>${out ? c.later + ' ' : ''}${spare ? `Dá para economizar até ${c.vol(spare)}${out ? ' a mais' : ''} nas duplicatas sem decisão, no fim desta página.` : ''}</p>` : ''}` : '';
     return `<div class="wd"><h3>${whole ? 'O que será feito' : 'O que será feito nesta pasta'}</h3>${room}${w.n ? `<p>${p.s === 'ok' ? 'Está no plano, e a pasta ainda não mudou.' : p.s === 'rev' ? 'Você marcou "Para revisar".' : 'É a sugestão do site. Nada muda até você mandar.'}</p>${c.says(w)}<p>Nenhum vídeo é apagado.${whole && w.old ? ' A pasta antiga só sai se ficar vazia.' : ''}</p>${whole && i.hid?.length ? `<p class="mis">${i.hid.length === 1 ? '1 vídeo tem um nome que o Chrome não mostra e ficaria' : `${i.hid.length} vídeos têm nomes que o Chrome não mostra e ficariam`} na pasta antiga. <button class="lk" data-hid>Ver como corrigir</button></p>` : ''}<button data-u="full" aria-expanded="${full}">${full ? 'Fechar a lista' : `Ver ${w.n === 1 ? 'o arquivo' : `os ${w.n.toLocaleString('pt-BR')} arquivos`}`}</button>${full ? `<div class="wl">${X.slice(0, 400).map(m => `<div>${E(m[0])}<b>${E(m[1])}</b></div>`).join('')}${X.length > 400 ? `<div>e mais ${X.length - 400}</div>` : ''}</div>` : ''}` : `<p>${p.s === 'skip' && !p.k ? 'Nada. Você marcou "Manter", então a pasta fica como está.' : 'Nada. Já está organizado.'}</p>`}</div>`;
   };
-  const face_ = two_.length ? `<section class="duo2"><h2>Para comparar <small>${two_.length}</small></h2><p class="sub">Assista aos dois lado a lado e escolha qual fica. Nada sai da pasta sem você confirmar.</p>${two_.slice(0, wide2 ? 999 : 8).map(([a, b]) => `<div class="cp" data-a="${E(a.p)}" data-z="${E(b.p)}"><div><b>${E(base(b.p))}</b><span>${b.k === 'intro' ? `Sem a intro: ${b.cut ? `<b class="okt">${b.cut < 90 ? `${Math.round(b.cut)} s` : `${Math.round(b.cut / 60)} min`} a menos</b>` : `${a.e[4]} <i>→</i> <b class="okt">${b.e[4]} min</b>`}, ${c.mb(a.e[1])} <i>→</i> ${c.mb(b.e[1])}` : `${b.k === 'novo' ? 'Outra versão' : 'Convertido'}: ${c.vol(a.e[1])} <i>→</i> <b class="okt">${c.vol(b.e[1])}</b>, ${Math.round(Math.abs(1 - b.e[1] / Math.max(1, a.e[1])) * 100)}% ${b.e[1] > a.e[1] ? 'maior' : 'menor'}`}${a.held ? '. O original está em "Para revisar"' : ''}</span></div><button class="pri" data-cmp2>Comparar</button><button data-win>Ficar com o novo</button><button data-lose>Ficar com o original</button></div>`).join('')}${two_.length > 8 && !wide2 ? `<button class="more" data-all2>Mostrar os ${two_.length}</button>` : ''}</section>` : '';
+  const far_ = two_.some(([a]) => /^para revisar\/.+\//i.test(a.p));
+  const face_ = two_.length ? `<section class="duo2"><h2>Para comparar <small>${two_.length}</small></h2><p class="sub">Assista aos dois lado a lado e escolha qual fica. Nada sai da pasta sem você confirmar.${far_ ? ' <button data-rehome>Trazer os originais para esta pasta</button>' : ''}</p>${two_.slice(0, wide2 ? 999 : 8).map(([a, b]) => `<div class="cp" data-a="${E(a.p)}" data-z="${E(b.p)}"><div><b>${E(base(b.p))}</b><span>${b.k === 'intro' ? `Sem a intro: ${b.cut ? `<b class="okt">${b.cut < 90 ? `${Math.round(b.cut)} s` : `${Math.round(b.cut / 60)} min`} a menos</b>` : `${a.e[4]} <i>→</i> <b class="okt">${b.e[4]} min</b>`}, ${c.mb(a.e[1])} <i>→</i> ${c.mb(b.e[1])}` : `${b.k === 'novo' ? 'Outra versão' : 'Convertido'}: ${c.vol(a.e[1])} <i>→</i> <b class="okt">${c.vol(b.e[1])}</b>, ${Math.round(Math.abs(1 - b.e[1] / Math.max(1, a.e[1])) * 100)}% ${b.e[1] > a.e[1] ? 'maior' : 'menor'}`}${a.held ? '. O original está em "Para revisar"' : ''}</span></div><button class="pri" data-cmp2>Comparar</button><button data-win>Ficar com o novo</button><button data-lose>Ficar com o original</button></div>`).join('')}${two_.length > 8 && !wide2 ? `<button class="more" data-all2>Mostrar os ${two_.length}</button>` : ''}</section>` : '';
+  const void_ = d => { const root = i.loose ? '' : i.id + '/' + (d === null ? '' : d ? d + '/' : ''), L = root && !(d !== null && side) ? c.empty().filter(p => p.startsWith(root)) : []; return L.length ? `<section class="emp"><h2>Pastas vazias <small>${L.length}</small></h2>${L.length > 1 ? `<p class="sub"><button class="del" data-dele="${E(root)}">Excluir as ${L.length} pastas vazias</button></p>` : ''}${L.slice(0, 30).map(p => `<div class="cp"><div><b>${E(p.slice(i.id.length + 1))}</b></div><button class="del" data-deld="${E(p)}">Excluir</button></div>`).join('')}</section>` : ''; };
   if (dir !== null) {
     const src = new Set(cards.get(dir).map(m => m[0]));
     A.innerHTML = `${bar(at2, S.length, 'Pasta')}
 <h2 class="cr"><button class="nt" data-u="up">${E(p.n)}</button><i>/</i>${E(dir)}</h2>
 ${face_}<div class="uf">${view}${pt_}${cut_}${say_}${hev_}${int_}${old_}${all_}${side ? '' : c.spot((i.loose ? dirOf(i.id) : i.id) + '/' + dir + '/')}</div>
-${bulk}${told(cards.get(dir), false)}${box(dir)}${dupl(same.filter(g => g.some(x => src.has(x.p))))}`;
+${bulk}${told(cards.get(dir), false)}${box(dir)}${void_(dir)}${dupl(same.filter(g => g.some(x => src.has(x.p))))}`;
   } else A.innerHTML = `${bar(at, all.length, 'Título')}
 <div class="uh"><div class="uc"><div class="cv" data-cv="${i.ix}">${c.pic(i)}</div><button data-c="${i.ix}">Trocar capa</button></div>
 <div class="ui"><label class="ul">Nome do título<input class="n" id="un" value="${E(p.n)}"></label>
@@ -131,6 +133,7 @@ ${bulk}
 ${grid.length ? `<div class="fds">${grid.map(x => x[2]).join('')}</div>` : ''}
 ${st.lost.length > lostT.length ? `<p class="gx fo">Temporadas que não estão na pasta: ${st.lost.slice(lostT.length).map(n => `<i>${n}ª</i>`).join(' ')}</p>` : ''}
 ${cards.has('') ? box('') : ''}
+${void_(null)}
 ${dupl(same)}
 ${junk.length ? `<h2>Outros arquivos na pasta <small>${junk.length}</small></h2>${junk.map(x => `<div class="cp" data-f="${E(x)}"><div><b>${E(base(x))}</b><small>${E(dirOf(x))}</small><span>${c.kind(x)}</span></div>${c.two(x)}</div>`).join('')}` : ''}`;
   for (const [k, v] of half) if ($(k)) $(k).value = v; else dirty.delete(k);

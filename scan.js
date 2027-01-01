@@ -3,7 +3,7 @@ import { VIDEO, catOf, cleanName, episodeOf, legal, nm, yearOf } from './names.j
 import { probe, sample } from './media.js';
 import { LABEL, read } from './intro.js';
 import { recount, sort, where } from './catalog.js';
-import { from } from './tree.js';
+import { aside, from } from './tree.js';
 
 export const SKIP = /^(\.@__thumb|@eadir|#recycle|\$recycle\.bin|system volume information|\.trash.*|\.ds_store|thumbs\.db)$/i;
 const nfc = s => s.normalize('NFC');
@@ -39,6 +39,7 @@ export async function listFiles(source, on, stop) {
             for await (const x of h.entries()) L.push(x);
             for (const [name, x] of L) {
               if (SKIP.test(name) || name.startsWith('._')) continue;
+              if (name === '.ignore' && /(^|\/)para revisar\/$/i.test(base)) continue; // aviso do próprio site para o Jellyfin
               any = true;
               if (x.kind !== 'directory') out.push({ p: base + name, get: () => x.getFile() }); else if (!pick || pick(name)) dirs.push([x, base + name + '/']);
             }
@@ -116,7 +117,7 @@ export async function buildCatalog(source, old, on, stop, known = []) {
   for (const f of files) {
     const full = nfc(pre + f.p), w = where(full, known);
     // o que já foi separado pelo site não volta para a análise
-    if (/^(duplicatas|para revisar)\//i.test(f.p)) { const p = nfc(f.p), mb = Math.round(f.size / 1e6), o = was.get(p); f.full = p; if (f.v) { const h = o && o[1] === mb ? o : [p, mb, 0, 0, 0]; stamp(h, f.at, h[6]); held.push(h); } continue; }
+    if (aside(f.p)) { const p = nfc(f.p), mb = Math.round(f.size / 1e6), o = was.get(p); f.full = p; if (f.v) { const h = o && o[1] === mb ? o : [p, mb, 0, 0, 0]; stamp(h, f.at, h[6]); held.push(h); } continue; }
     if (!f.v) extra.push(full);
     if (w.c && full.includes('/')) cats[w.c] ??= full.split('/')[0];
     if (!f.v) continue;

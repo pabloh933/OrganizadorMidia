@@ -5,7 +5,7 @@ import { VIDEO, barred, cleanName, episodeOf, legal } from './names.js';
 import { duplicate } from './backup.js';
 import { lamp } from './mend.js';
 import { isSub } from './clean.js';
-import { CONV, from, pairs, REVIEW } from './tree.js';
+import { CONV, aside, beside as near_, from, origin, pairs, REVIEW } from './tree.js';
 
 const $ = i => document.getElementById(i), num = n => n.toLocaleString('pt-BR'), vids = n => `${num(n)} ${n === 1 ? 'vídeo' : 'vídeos'}`, base = p => p.split('/').pop(), dirOf = p => p.slice(0, Math.max(0, p.lastIndexOf('/')));
 let c = null, now = null; export const TMP = ' (convertendo).mkv', KEEP = .9;
@@ -27,7 +27,7 @@ const within = (p, id) => p === id || p.startsWith(id + '/');
 function stored(i) {
   const J = c.me.J || {}, name = p => cleanName(p.split('/')[1] || '').toLowerCase(), mine = name(i.id), out = []; let at = null;
   for (const h of c.cat().held || []) {
-    if (!h[0].startsWith(REVIEW + '/') || !VIDEO.test(h[0])) continue; const link = J[h[0]], rel = h[0].slice(REVIEW.length + 1);
+    if (aside(h[0]) !== REVIEW || !VIDEO.test(h[0])) continue; const link = J[h[0]], rel = origin(h[0]);
     if (link ? !within(link.to, i.id) : !within(rel, legal(i.id)) && !(rel.split('/')[0] === i.id.split('/')[0] && name(rel) === mine)) continue;
     at ||= new Map(i.files.filter(e => !e[0].startsWith(CONV + '/')).map(e => [from(i, e), e])); let p = link ? link.to : [...at.keys()].find(q => legal(q) === rel);
     if (!link && !p && !i.loose) { const q = episodeOf(rel.split('/').slice(2).join('/')), S = q ? [...at].filter(([, e]) => { const z = episodeOf(e[0]); return z && (!e[4] || !h[4] || Math.abs(h[4] - e[4]) <= 8) && z.s === q.s && z.e.join() === q.e.join() && (z.l || '') === (q.l || ''); }) : []; if (S.length === 1) p = S[0][0]; }
@@ -52,7 +52,7 @@ export function duo(i, items) {
 }
 const span = m => m < 1.5 ? '1 min' : m < 90 ? `${Math.round(m)} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} dias`;
 
-const TELL = { new: ['O original não muda de lugar nem é apagado.', 'Enquanto os dois existirem, a pasta ocupa mais. Depois de assistir, abra o título e clique em "Excluir originais convertidos".'], swap: [`O original vai para "${REVIEW}", na pasta principal, e não é apagado.`, 'O espaço só é liberado quando você excluir os originais, em Duplicatas, "Já separadas no servidor".'] };
+const TELL = { new: ['O original não muda de lugar nem é apagado.', 'Enquanto os dois existirem, a pasta ocupa mais. Depois de assistir, abra o título e clique em "Excluir originais convertidos".'], swap: [`O original vai para "${REVIEW}", dentro da própria pasta do vídeo, e não é apagado.`, 'O espaço só é liberado quando você excluir os originais, em Duplicatas, "Já separadas no servidor".'] };
 const paint = () => { for (const b of document.querySelectorAll('[data-q]')) b.setAttribute('aria-pressed', b.dataset.q === c.me.hq); for (const b of document.querySelectorAll('[data-hw]')) b.setAttribute('aria-pressed', b.dataset.hw === c.me.hw); $('hvw').innerHTML = TELL[c.me.hw].map(t => `<li>${t}</li>`).join(''); };
 export async function open(L, where, only) {
   if (c.busy()) { c.tell('Espere terminar, ou clique em Parar.'); return; }
@@ -97,9 +97,9 @@ async function beside(root, F, x, on) {
 // Um vídeo no lugar do original: grava ao lado, confere, separa o original e só então põe o novo no lugar dele.
 export async function trade(root, F, x, tail, maker) {
   const { p, e } = x, [f, file] = await source(F, x);
-  const name = base(p).replace(/\.mkv$/i, '') + tail, tmp = dirOf(p) ? dirOf(p) + '/' + name : name, d = f.up; let out = REVIEW + '/' + legal(p);
+  const name = base(p).replace(/\.mkv$/i, '') + tail, tmp = dirOf(p) ? dirOf(p) + '/' + name : name, d = f.up; const spot_ = near_(dirOf(legal(p)), base(legal(p))); let out = spot_;
   // já há um guardado com esse nome, de um corte anterior: os dois ficam
-  for (let k = 2; await F.file(out); k++) { if (k > 20) throw oops(`já existe um arquivo com esse nome em "${REVIEW}"`); out = `${REVIEW}/${legal(p).replace(VIDEO, '')} (${k})${p.match(VIDEO)[0]}`; }
+  for (let k = 2; await F.file(out); k++) { if (k > 20) throw oops(`já existe um arquivo com esse nome em "${REVIEW}"`); out = `${spot_.replace(VIDEO, '')} (${k})${p.match(VIDEO)[0]}`; }
   const drop = () => d.removeEntry(name).then(() => c.note(), e => { if (e.name === 'NotFoundError') c.note(); }); await drop(); c.note({ p, out, tmp, mb: e[1] });
   let r = null; try { r = await maker(file, await d.getFileHandle(name, { create: true })); } catch (err) { await drop(); throw err; }
   const mb = r.mb, a = await relocate(root, [{ from: p, to: out, mb: e[1] }]);

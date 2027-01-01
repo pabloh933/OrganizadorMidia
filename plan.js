@@ -1,6 +1,6 @@
 // Explica em frases o que o plano vai fazer na pasta.
 import { seasonOfFolder } from './names.js';
-import { REVIEW, DUPS } from './tree.js';
+import { REVIEW, DUPS, aside } from './tree.js';
 import { isSub } from './clean.js';
 
 const base = p => p.split('/').pop(), dirOf = p => p.slice(0, Math.max(0, p.lastIndexOf('/')));
@@ -11,7 +11,7 @@ const byName = (a, b) => a.localeCompare(b, 'pt', { numeric: true });
 // Espaço em MB: quanto os vídeos de M ocupam hoje e quanto vai para Duplicatas e para revisar, que é o que dá para economizar.
 export function space(M) {
   const r = { now: 0, dup: 0, rev: 0 };
-  for (const [, to, e] of M) if (e[2] >= 0) { r.now += e[1]; if (to.startsWith(DUPS + '/')) r.dup += e[1]; else if (to.startsWith(REVIEW + '/')) r.rev += e[1]; }
+  for (const [, to, e] of M) if (e[2] >= 0) { r.now += e[1]; if (aside(to) === DUPS) r.dup += e[1]; else if (aside(to)) r.rev += e[1]; }
   return { ...r, out: r.dup + r.rev };
 }
 
@@ -25,8 +25,8 @@ export function describe(M, whole = true) {
     const [src, to, e, i, twin, home] = m, vid = e[2] >= 0;
     if (vid) vids++;
     if (src !== to) { n++; if (i) titles.add(i); }
-    if (to !== src && to.startsWith(DUPS + '/')) { dup.push(m); continue; }
-    if (to !== src && to.startsWith(REVIEW + '/')) { (vid ? rev : isSub(src) ? revSub : other).push(m); continue; }
+    if (to !== src && aside(to) === DUPS) { dup.push(m); continue; }
+    if (to !== src && aside(to)) { (vid ? rev : isSub(src) ? revSub : other).push(m); continue; }
     if (!vid) { if (src !== to && isSub(src)) subs++; continue; }
     const a = i.loose ? '' : dirOf(src.slice(i.id.length + 1)), b = home && to.startsWith(home + '/') ? dirOf(to.slice(home.length + 1)) : a, x = T.get(i) || T.set(i, { home: home || i.id, was: new Set(), will: new Set() }).get(i);
     if (!i.loose) x.was.add(a); x.will.add(b);
@@ -46,7 +46,7 @@ export function describe(M, whole = true) {
   }
   const one = titles.size < 2;
   if (whole) {
-    if (!T.size && rev.length && rev.length === vids) say(one ? `O título inteiro vai para a pasta "${REVIEW}".` : `${num(titles.size, 'título vai', 'títulos vão')} para a pasta "${REVIEW}".`);
+    if (!T.size && rev.length && rev.length === vids) say(one ? `Os vídeos do título vão para uma pasta "${REVIEW}", dentro da pasta em que estão.` : `${num(titles.size, 'título vai', 'títulos vão')} para uma pasta "${REVIEW}", dentro da própria pasta.`);
     if (fresh.length) say(one ? 'Cria uma pasta para o título e coloca o vídeo dentro.' : `Cria pasta para ${num(fresh.length, 'filme solto', 'filmes soltos')}.`, '', one ? fresh[0] : '');
     if (box.length) say(one ? 'A pasta do título muda de nome.' : `${num(box.length, 'pasta de título muda', 'pastas de títulos mudam')} de nome.`, ...box[0]);
     if (going.length) say(one ? `O título vai de "${going[0][0]}" para "${going[0][1]}".` : `${num(going.length, 'título muda', 'títulos mudam')} de categoria.`, ...(one ? [] : [`${going[0][0]}/${base(going[0][2].id)}`, going[0][1]]));

@@ -4,6 +4,24 @@ import { CODEC } from './media.js';
 import { facts, fill, has, split } from './pattern.js';
 
 export const REVIEW = 'Para revisar', DUPS = 'Duplicatas';
+// O que precisa de revisão fica ao lado de onde estava: uma pasta "Para revisar" dentro da própria pasta do arquivo. Duplicatas vão para uma pasta só, na principal.
+// Até a versão 45, "Para revisar" também ficava na principal, e esses arquivos continuam sendo reconhecidos.
+const up = p => p.slice(0, Math.max(0, p.lastIndexOf('/')));
+export const aside = p => /^duplicatas\//i.test(p) ? DUPS : /(?:^|\/)para revisar\//i.test(p) ? REVIEW : '';
+export const beside = (dir, name) => (dir ? dir + '/' : '') + REVIEW + '/' + name;
+// De onde um arquivo separado veio.
+export const origin = p => /^duplicatas\//i.test(p) ? p.slice(p.indexOf('/') + 1) : p.replace(/(^|\/)para revisar\//i, '$1');
+// Quando a pasta muda de nome, o que está guardado dentro dela vai junto. jobs é o que vai mudar: {from, to}.
+export function trail(jobs, held) {
+  const D = new Map(), own = new Set(jobs.map(j => j.from)), out = [], full = new Set(jobs.map(j => j.to.toLowerCase()).concat(held.map(h => h[0].toLowerCase())));
+  for (const j of jobs) { if (aside(j.from) || aside(j.to)) continue; let a = up(j.from), b = up(j.to); while (a && b) { if (!D.has(a)) D.set(a, b); const x = a.split('/').pop(), y = b.split('/').pop(); if (x !== y) break; a = up(a); b = up(b); } }
+  for (const h of held) {
+    if (aside(h[0]) !== REVIEW || /^para revisar\//i.test(h[0]) || own.has(h[0])) continue; const home = up(origin(h[0])); let d, k = home;
+    for (; k; k = up(k)) if (D.has(k)) { d = D.get(k) + home.slice(k.length); break; } if (d === undefined || d === home) continue;
+    const name = h[0].split('/').pop(); let to = beside(d, name); for (let n = 2; full.has(to.toLowerCase()); n++) to = beside(d, name.replace(/(\.\w+)?$/, ` (${n})$1`)); full.add(to.toLowerCase()); out.push({ from: h[0], to, mb: h[1], held: true });
+  }
+  return out;
+}
 // pasta, dentro do título, em que ficam os vídeos convertidos enquanto o original existir
 export const CONV = 'Convertidos H265';
 // Pares [original, convertido] de um título: o convertido repete, dentro dessa pasta, o caminho do original.
@@ -65,8 +83,8 @@ function seasons(i, p, opt, R, ov) {
 function wanted(i, p, e, dest, opt, big, name, season, r = {}) {
   const src = from(i, e), file = base(src), ext = (file.match(VIDEO) || [''])[0].toLowerCase(), old = i.loose ? '' : i.id;
   if (p.s === 'skip') return [src, old];
-  const aside = [REVIEW + '/' + legal(src), old && REVIEW + '/' + legal(old)];
-  if (p.s === 'rev') return aside;
+  const away = [beside(up(legal(src)), legal(file)), old];
+  if (p.s === 'rev') return away;
   const home = dest + '/' + name, own = r.n ? safe(r.n) + ext : '';
   const to = x => { const k = x.lastIndexOf('/'), d = r.d ?? (opt.sea || i.loose || r.s != null ? x.slice(0, Math.max(0, k)) : e[0].slice(0, Math.max(0, e[0].lastIndexOf('/')))); return [home + '/' + (d ? d + '/' : '') + (own || x.slice(k + 1)), home]; };
   const film = n => opt.ren ? (safe(fill(dated(opt.tpl.M, n, opt), facts([e], n, file, opt))) || safe(n)) + ext : file;
@@ -74,7 +92,7 @@ function wanted(i, p, e, dest, opt, big, name, season, r = {}) {
     if (i.files.length === 1) return to(film(p.n));
     if (!many(p.n)) {
       if (e === big) return to(film(p.n));
-      if (e[1] < big[1] * .1 && !own && r.d == null) return aside;
+      if (e[1] < big[1] * .1 && !own && r.d == null) return away;
     }
     return to(film(cleanName(file)));
   }
@@ -98,13 +116,17 @@ export function moves(items, cur, label, opt, all, ov = {}, extra = [], R = {}, 
     // o original vem antes, porque o convertido acompanha o lugar dele
     for (const e of mate.size ? [...i.files].sort((a, b) => mate.has(a) - mate.has(b)) : i.files) {
       const twin = row.get(mate.get(e)), src = from(i, e), gone = p.s !== 'rev' && AWAY[ov[src]];
-      const [to, home] = gone ? [gone + '/' + legal(src), i.loose ? '' : gone + '/' + legal(i.id)] : twin && p.s !== 'skip' && p.s !== 'rev' && !R[src] ? [`${twin[1]}/${CONV}/${twin[0].slice(twin[1].length + 1)}`, twin[1]] : wanted(i, p, e, dest, opt, big, name, season, R[src]);
+      const [to, home] = gone === REVIEW ? [beside(up(legal(src)), legal(base(src))), i.loose ? '' : i.id] : gone ? [gone + '/' + legal(src), i.loose ? '' : gone + '/' + legal(i.id)] : twin && p.s !== 'skip' && p.s !== 'rev' && !R[src] ? [`${twin[1]}/${CONV}/${twin[0].slice(twin[1].length + 1)}`, twin[1]] : wanted(i, p, e, dest, opt, big, name, season, R[src]);
       if (!gone) row.set(e, [to, home]);
       want.push([src, to, e, i, false, home]);
       // quem já está no lugar certo fica com o nome, e a outra versão é que ganha a diferença
       if (to === src) used.set(low(to), e[2]);
     }
   }
+  // o que vai para revisar acompanha a pasta: se ela muda de nome, ele fica dentro da nova
+  const D = new Map(); for (const [src, to, , i, , home] of want) if (!aside(to)) { const k = i.ix + '|' + i.id + '|' + up(src); if (!D.has(k)) D.set(k, [up(to), home]); }
+  const nextTo = (i, src) => { const s = state.get(i.id), d = D.get(i.ix + '|' + i.id + '|' + up(src)); if (d) return d; if (!s || s[1].s === 'skip' || s[1].s === 'rev') return [up(legal(src)), i.loose ? '' : i.id]; const h = s[2] + '/' + s[3], r = i.loose ? '' : up(src).slice(i.id.length + 1); return i.loose ? [s[2], ''] : [h + (r ? '/' + legal(r) : ''), h]; };
+  for (const m of want) if (aside(m[1]) === REVIEW) { const [d, h] = nextTo(m[3], m[0]); m[1] = beside(d, legal(base(m[0]))); m[5] = h; }
   for (const m of want) {
     const [src, , e, i] = m; let to = m[1];
     if (to !== src) {
@@ -123,14 +145,15 @@ export function moves(items, cur, label, opt, all, ov = {}, extra = [], R = {}, 
   for (const src of extra) {
     const hit = owner(state, src), sub = SUB.test(src), dir = src.slice(0, src.lastIndexOf('/') + 1);
     let to = src, home = '', i = hit?.[0] || null;
-    if (ov[src] === 'rev') to = REVIEW + '/' + legal(src);
+    const rev = () => beside(hit ? nextTo(hit[0], src)[0] : up(legal(src)), legal(base(src)));
+    if (ov[src] === 'rev') to = rev();
     else if (sub) {
       // a legenda acompanha o vídeo de mesmo nome, ou o único vídeo da pasta
       const L = near.get(dir) || [], v = L.filter(x => src.startsWith(x[0]) && !/^[\p{L}\d]/u.test(src.slice(x[0].length))).sort((x, y) => y[0].length - x[0].length)[0] || (L.length === 1 && i ? L[0] : null);
       if (v && v[0] === v[1] && state.get(v[2].id)[1].s === 'skip') i = v[2]; // o vídeo fica, a legenda também
       else if (v) { i = v[2]; to = v[1] + src.match(/(?:[._ -](?:pt[-_]?br|por|pob|pt|br|eng|en|spa|es|portugu[eê]s|portuguese|brazilian|english|ingl[eê]s|spanish|espanhol|forced|for[cç]ada|sdh|cc))*\.\w+$/i)[0]; }
-      else if (hit && hit[1].s !== 'skip') to = REVIEW + '/' + legal(src);
-    } else if (hit && hit[1].s !== 'skip' && ov[src] !== 'keep') to = REVIEW + '/' + legal(src);
+      else if (hit && hit[1].s !== 'skip') to = rev();
+    } else if (hit && hit[1].s !== 'skip' && ov[src] !== 'keep') to = rev();
     else if (hit && hit[1].s === 'ok') to = `${hit[2]}/${hit[3]}/${src.slice(i.id.length + 1)}`;
     if (to !== src) for (let n = 2, t = to; held(low(to)) !== undefined; n++) { const k = t.lastIndexOf('.'); to = k > t.lastIndexOf('/') ? `${t.slice(0, k)} (${n})${t.slice(k)}` : `${t} (${n})`; }
     used.set(low(to), 0);

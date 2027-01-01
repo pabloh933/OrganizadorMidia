@@ -6,6 +6,7 @@ import { sample } from './media.js';
 const key = n => n.normalize('NFC').replace(/[\uE000-\uF8FF?]/g, '?'), low = s => s.normalize('NFC').toLowerCase();
 // arquivos e miniaturas que o sistema cria sozinho e que podem sair junto com a pasta
 const TRASH = /^(\.ds_store|thumbs\.db|desktop\.ini|\._.*)$/i, THUMB = /^(\.@__thumb|@eadir)$/i;
+const ASIDE = 'para revisar';
 export const HIDE = 'o nome tem ? : " * | ou espaço no fim, e o Chrome não mexe em nomes assim';
 export const stopped = e => ['NotAllowedError', 'NoModificationAllowedError', 'SecurityError'].includes(e?.name);
 // erro que já traz a explicação para a tela
@@ -51,6 +52,8 @@ export function folder(root) {
         // uma pasta que acabou de sair com o mesmo nome pode demorar um instante para liberar o lugar
         else { memo.set(at, await calm(() => up.getDirectoryHandle(n, { create: true }), true)); made.unshift(pre + at); born.add(at); }
         real.set(at, name);
+        // avisa o Jellyfin para não mostrar o que está separado como outra versão do episódio
+        if (low(n) === ASIDE && made[0] === pre + at) try { await (await memo.get(at).getFileHandle('.ignore', { create: true })).createWritable().then(w => w.close()); } catch { /* sem o aviso, a pasta funciona igual */ }
       }
       up = memo.get(at); now += (now ? '/' : '') + name;
     }
@@ -69,7 +72,7 @@ export function folder(root) {
       const L = [], trash = [], thumbs = [];
       for await (const e of c[1].entries()) L.push(e);
       for (const [x, h] of L) {
-        if (h.kind === 'file') { if (!TRASH.test(x)) return false; trash.push(x); }
+        if (h.kind === 'file') { if (!TRASH.test(x) && !(x === '.ignore' && low(n) === ASIDE)) return false; trash.push(x); }
         else if (THUMB.test(x)) { if (!await small(h)) return false; thumbs.push([x, h]); }
         else if (SKIP.test(x) || !await prune(p + '/' + x)) return false;
       }
@@ -188,7 +191,7 @@ export async function relocate(root, jobs, on, stop, copy) {
       if (++row >= (stopped(e) ? 3 : 8)) { out.cut = true; halt = true; }
     }
   }
-  await F.tidy(from_); out.hidden = [...F.hidden];
+  out.dirs = await F.tidy(from_); out.hidden = [...F.hidden];
   for (const j of jobs) { const p = at.get(j.from); if (p !== j.from) out.ok.push([j.from, p]); if (!done.has(j.from) && !out.bad.some(b => b[0] === j.from)) out.left.push({ ...j, from: p }); }
   return out;
 }

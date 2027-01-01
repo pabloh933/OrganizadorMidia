@@ -33,7 +33,7 @@ z.ondrop = async e => {
   await c.task(async (say, stop) => {
     const L = await allNames(en, (d, f) => say(`Conferindo os nomes: ${d.toLocaleString('pt-BR')} pastas, ${f.toLocaleString('pt-BR')} arquivos`), stop); if (stop()) return;
     const pre = catOf(cat.root) ? cat.root + '/' : '';
-    cat.hid = L.map(p => pre + p).filter(p => barred(p) && (VIDEO.test(p) || isSub(p)) && !/\/\.unwanted\//.test(p) && !/^(duplicatas|para revisar)\//i.test(p)).sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }));
+    cat.hid = L.map(p => pre + p).filter(p => barred(p) && (VIDEO.test(p) || isSub(p)) && !/\/\.unwanted\//.test(p) && !/^duplicatas\/|(^|\/)para revisar\//i.test(p)).sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }));
     c.redo(); c.tell(cat.hid.length ? `Achei ${cat.hid.length} ${cat.hid.length === 1 ? 'arquivo escondido' : 'arquivos escondidos'}. Veja como corrigir em Limpeza.` : L.length ? 'Nenhum arquivo escondido: o Chrome mostra todos os vídeos desta pasta.' : 'Não consegui ler os nomes. Tente de novo.');
   });
 };
