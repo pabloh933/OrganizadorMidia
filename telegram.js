@@ -107,7 +107,13 @@ async function send(i, o, say, stop) {
 
 /* ---------- tela ---------- */
 export async function setup(x) { c = x; make = x.fake || null; const o = await c.take('telegram'); if (o) { K = { ...K, ...o.K }; R = o.R || {}; } fill(); c.redraw(); }
-function fill() { for (const k of ['id', 'hash', 'token', 'D', 'S', 'F', 'seasons', 'final']) $('tg_' + k).value = K[k] || ''; $('tgt').textContent = ready() ? 'Robô configurado. Clique em Salvar e testar para conferir.' : 'Ainda não configurado.'; }
+function fill() { for (const k of ['id', 'hash', 'token', 'D', 'S', 'F', 'seasons', 'final']) $('tg_' + k).value = K[k] || ''; $('tgt').textContent = ''; steps(true); }
+// marca o que já foi preenchido e deixa aberto só o próximo passo
+function steps(go) {
+  const v = k => $('tg_' + k).value.trim(), ok = { 1: v('token'), 2: v('id') && v('hash'), 3: v('D') || v('S') || v('F'), 4: v('seasons') || v('final') }, D = [...document.querySelectorAll('.tgs')]; for (const d of D) d.classList.toggle('ok', !!ok[d.dataset.ts]);
+  const next = D.find(d => !ok[d.dataset.ts] && d.dataset.ts !== '4'); if (go) for (const d of D) d.open = d === next;
+  $('tgp').textContent = next ? 'Leva uns 10 minutos e é uma vez só. Faça os passos em ordem e, no fim, clique em Salvar e testar.' : 'Tudo preenchido. Clique em Salvar e testar para conferir. Os passos continuam aqui se precisar.';
+}
 // o que dizer no botão da página do título
 export const state = i => { const r = R[i.id]; if (!r?.t) return { t: 'Enviar para o Telegram', n: 0 }; const n = left(i, r).length; return n ? { t: 'Continuar no Telegram', n } : { t: 'No Telegram', n: 0, all: true }; };
 // os arquivos mudaram de lugar ou de nome pelo site: a conta do que já subiu vai junto
@@ -118,7 +124,7 @@ export function moved(ok, went) {
 }
 let now = null, turn = 0;
 export async function open(i) {
-  if (c.busy()) { c.tell('Espere terminar, ou clique em Parar.'); return; } if (!ready() || !room(i)) { c.config('tg'); $('tgt').textContent = (ready() ? `Falta o link do grupo de ${KIND[i.c]}. Pode ser o mesmo dos outros.` : 'Preencha os dados do robô uma vez, e o envio passa a funcionar.'); return; }
+  if (c.busy()) { c.tell('Espere terminar, ou clique em Parar.'); return; } if (!ready() || !room(i)) { c.config('tg'); $('tgt').textContent = (ready() ? `Falta o link do grupo de ${KIND[i.c]}. Pode ser o mesmo dos outros.` : ''); return; }
   now = i; const me = ++turn, r = R[i.id], name = c.cur(i).n, S = order(i), all = S.flatMap(x => x.L), W = left(i, r), big = W.filter(x => x.e[1] * 1e6 > MAX), { E } = c, fresh = !r?.t;
   $('tgh').textContent = fresh ? `Enviar "${name}" para o Telegram` : `"${name}" no Telegram`; $('tgnew').hidden = !fresh; $('tgold').hidden = true; for (const b of $('tgm').querySelectorAll('[data-tm]')) b.setAttribute('aria-pressed', b.dataset.tm === 'new'); $('tgm').hidden = !fresh; $('tglink').value = '';
   $('tgname').value = (i.loose ? name : base(i.id)).slice(0, 120); $('tgtext').value = caption(name, String(yearOf(name) || ''), ''); pic(c.img(i));
@@ -148,17 +154,21 @@ $('tgy').onclick = async () => {
   c.tell((ok ? `${vids(ok)} ${ok === 1 ? 'enviado' : 'enviados'} para o Telegram. ` : halt ? 'Parado. ' : 'Nenhum vídeo foi enviado. ') + (out?.note || '') + (out?.bad.length ? `${num(out.bad.length)} não ${out.bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(out.bad)].join('; ')}. ` : '') + (err && !halt ? `Parei porque ${why(err)}. ` : '') + (out?.big ? `${vids(out.big)} acima de 2 GB ${out.big === 1 ? 'ficou' : 'ficaram'} de fora. ` : '') + (n > 0 ? `Faltam ${num(n)}: clique em "Continuar no Telegram".` : ''));
 };
 // Ajustes
+$('tgf').oninput = () => steps();
+// um campo que falta dentro de um passo fechado precisa aparecer
+const show = n => { for (const d of document.querySelectorAll('.tgs')) d.open = +d.dataset.ts === n; };
 $('tgf').onsubmit = async e => {
   e.preventDefault(); const v = k => $('tg_' + k).value.trim(), say = t => { $('tgt').textContent = t; }, N = { id: v('id').replace(/\D/g, ''), hash: v('hash'), token: v('token'), D: v('D'), S: v('S'), F: v('F'), seasons: v('seasons'), final: v('final') };
-  if (!N.id || !/^[0-9a-f]{32}$/i.test(N.hash)) { say('Confira o api_id, que só tem números, e o api_hash, que tem 32 letras e números.'); return; } if (!/^\d+:[\w-]{30,}$/.test(N.token)) { say('O token do robô tem este jeito: 123456789:AAE… Copie inteiro do @BotFather.'); return; }
-  for (const k of 'DSF') if (N[k] && !parse(N[k])) { say('O link do grupo não está certo. Copie o link de uma mensagem do grupo: ele tem este jeito, https://t.me/c/1234567890/5'); return; } if (!N.D && !N.S && !N.F) { say('Falta o link do grupo.'); return; }
-  for (const k of ['seasons', 'final']) if (N[k] && !pack(N[k])) { say('O link dos stickers tem este jeito: https://t.me/addstickers/NomeDoPacote'); return; }
+  if (!/^\d+:[\w-]{30,}$/.test(N.token)) { show(1); say('O token do robô tem este jeito: 123456789:AAE… Copie inteiro do @BotFather.'); return; }
+  if (!N.id || !/^[0-9a-f]{32}$/i.test(N.hash)) { show(2); say('Confira o api_id, que só tem números, e o api_hash, que tem 32 letras e números.'); return; }
+  for (const k of 'DSF') if (N[k] && !parse(N[k])) { show(3); say('O link do grupo não está certo. Copie o link de uma mensagem do grupo: ele tem este jeito, https://t.me/c/1234567890/5'); return; } if (!N.D && !N.S && !N.F) { show(3); say('Falta o link do grupo.'); return; }
+  for (const k of ['seasons', 'final']) if (N[k] && !pack(N[k])) { show(4); say('O link dos stickers tem este jeito: https://t.me/addstickers/NomeDoPacote'); return; }
   K = N; await store(); sets.clear(); c.redraw(); $('tgsave').disabled = true; say('Conectando ao Telegram…');
   try {
     const t = await client(), u = await t.getMe(), L = [`Robô @${u.username} conectado.`];
     for (const [k, n] of Object.entries(KIND)) if (N[k]) { const g = await t.getChat(parse(N[k]).chat); L.push(`Grupo de ${n}: "${g.title}"${g.isForum ? '' : ', mas sem tópicos ligados'}.`); }
     for (const [k, n] of [['seasons', 'temporadas'], ['final', 'finalizado']]) if (N[k]) try { const s = await t.getStickerSet(pack(N[k])); L.push(`Stickers de ${n}: "${s.title}", ${s.stickers.length}.`); } catch (x) { L.push(`Stickers de ${n}: ${why(x)}.`); }
-    say(L.join(' '));
+    steps(true); say(L.join(' '));
   } catch (x) { console.error(x); say(`Salvo, mas não conectou: ${why(x)}.`); } finally { $('tgsave').disabled = false; }
 };
 $('tgx').onclick = async () => { if (!confirm('Apagar deste navegador as chaves do robô? O que já foi enviado continua anotado.')) return; const t = tg; tg = null; key = ''; K = { id: '', hash: '', token: '', F: '', S: '', D: '', seasons: '', final: '' }; await store(); try { await t?.destroy?.(); } catch { /* já estava fora */ } for (const d of await indexedDB.databases?.() || []) if (/telegram-\d+/.test(d.name)) indexedDB.deleteDatabase(d.name); fill(); c.redraw(); };
