@@ -73,6 +73,8 @@ export function apply(cat, out, far, known) {
 }
 
 /* ---------- a pasta ---------- */
+// de tempos em tempos grava de novo, mesmo sem novidade: conserta uma cópia que a rede tenha embaralhado
+let wrote = 0;
 let c, S = null, dirty = true, running = false, timer = 0, other = '', when = 0, need = false, state = 'off', again = false; const seen = new Map();
 const blank = () => ({ dev: crypto.randomUUID().slice(0, 8), me: { t: {} }, cat: { t: {}, full: 0 }, root: '' });
 const save = () => c.put('sinc', S);
@@ -98,8 +100,9 @@ function stamp() {
 const pack = () => { const { me } = c; return js({ v: 1, dev: S.dev, nome: c.name, at: Date.now(), me: Object.fromEntries([...choices(me)]), t: S.me.t, D: me.D, G: me.G, free: me.free, cat: c.slim(), ct: S.cat.t, full: S.cat.full }); };
 
 // dados que vieram da outra máquina: só entra o que tem a forma certa
-function read(txt) {
-  const o = JSON.parse(txt); if (o?.v !== 1) throw Error('formato'); const t = {}, me = new Map(), ct = {};
+// name: o Mac às vezes mostra, por engano, o conteúdo de um arquivo com o nome do outro
+function read(txt, name) {
+  const o = JSON.parse(txt); if (o?.v !== 1 || o.dev && o.dev + '.json' !== name) throw Error('formato'); const t = {}, me = new Map(), ct = {};
   for (const [k, v] of Object.entries(obj(o.t))) if (v > 0 && /^([A-Z]|opt)\//.test(k)) t[k] = +v;
   for (const [k, v] of Object.entries(obj(o.me))) {
     const [m] = k.split('/'), ok = m === 'X' ? Array.isArray(v) && v.every(x => typeof x === 'string') : m === 'P' || m === 'R' ? v === obj(v) && !!v : m === 'J' ? typeof v?.to === 'string' : m === 'N' ? Array.isArray(v) : m === 'A' ? v?.n >= 0 && v.m > 0 : m === 'opt' ? true : ['string', 'number'].includes(typeof v);
@@ -144,13 +147,13 @@ export async function run(ask) {
     let n = 0, m = 0, who = ''; need = false;
     if (dir) for await (const [name, f] of dir.entries()) {
       if (f.kind !== 'file' || !/^[\w-]+\.json$/.test(name) || name === S.dev + '.json') continue;
-      let x = seen.get(name), b; try { b = await f.getFile(); if (x?.k !== b.lastModified + ':' + b.size) { x = { k: b.lastModified + ':' + b.size, o: read(await b.text()), done: false }; seen.set(name, x); } } catch { continue; /* ainda está sendo gravado: fica para a próxima volta */ }
+      let x = seen.get(name), b; try { b = await f.getFile(); if (x?.k !== b.lastModified + ':' + b.size) { x = { k: b.lastModified + ':' + b.size, o: read(await b.text(), name), done: false }; seen.set(name, x); } } catch { continue; /* ainda está sendo gravado: fica para a próxima volta */ }
       if (x.o.at > when) { when = x.o.at; other = x.o.nome; }
       if (!x.o.full && !S.cat.full) need = true;
       if (x.done || c.hold()) continue;
       const r = join(x.o); x.done = true; n += r[0]; m += r[1]; if (r[0] || r[1]) { who = x.o.nome; dirty = true; }
     }
-    if (dir && write && dirty && !c.reading()) { dirty = false; try { const w = await (await dir.getFileHandle(S.dev + '.json', { create: true })).createWritable(); await w.write(pack()); await w.close(); } catch (e) { dirty = true; throw e; } }
+    if (dir && write && (dirty || Date.now() - wrote > 6e5) && !c.reading()) { dirty = false; wrote = Date.now(); try { const w = await (await dir.getFileHandle(S.dev + '.json', { create: true })).createWritable(); await w.write(pack()); await w.close(); } catch (e) { dirty = true; throw e; } }
     await save(); show(write ? 'on' : 'ask');
     if (n || m) c.tell(`Juntei o que foi feito no ${who}: ${[m && `${m.toLocaleString('pt-BR')} ${m === 1 ? 'mudança' : 'mudanças'} na pasta`, n && `${n.toLocaleString('pt-BR')} ${n === 1 ? 'escolha' : 'escolhas'}`].filter(Boolean).join(' e ')}.`);
     else if (ask) c.tell(need ? 'As duas máquinas já se falam. Falta clicar em "Reler a pasta" em uma delas, para as listas ficarem iguais.' : other ? `Tudo igual ao ${other}.` : 'Pronto deste lado. Abra o site na outra máquina e clique em "Sincronizar" lá também.');

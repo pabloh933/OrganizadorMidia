@@ -18,29 +18,71 @@ export const pill = (p, e) => { const r = of(p, e); return r ? `<em class="ql ql
 const sum = L => { const k = (f, w = 0) => L.reduce((a, r) => a + f(r), w) / L.length; return { n: k(r => r.n), m: k(r => r.m) }; };
 const all = i => i.files.map(e => of(from(i, e), e)).filter(Boolean);
 export const title = i => { const L = all(i); if (!L.length) return ''; const s = sum(L), bad = Math.min(...L.map(r => r.n)); return `<em class="ql ql-${tone(s.n)}" title="Nota VMAF média ${dec(s.n)} de ${dec(s.m)}">Qualidade ${pct(s)}%</em>${L.length > 1 ? ` <small>média de ${vids(L.length)}${bad < 86 && s.n >= 86 ? `, o pior com ${dec(bad)}` : ''}</small>` : ''}`; };
-// Sem um original para comparar, a nota é estimada pelo formato, pela resolução e pela taxa de dados. As curvas saíram de 164 medições VMAF
-// com trechos de 11 vídeos (desenhos e filmes), gravados em várias taxas e comparados com o 1080p de origem. Erro típico: 4 pontos em 1080p, 7 em 480p.
-const CURVE = { 4: { 1080: [100, 12.2, .5], 720: [100, 13.7, .3], 480: [100, 20, .25] }, 5: { 1080: [100, 10.7, .35], 720: [98.5, 11.9, .35], 480: [84.5, 2.9, 1.1] } }, SOUND = { 2160: .6, 1080: .4, 720: .25, 480: .15 }, TOP = 98.5;
+// Sem um original para comparar, há duas contas. As duas saíram de 295 medições VMAF, com trechos de uns 20 vídeos (desenhos, séries e filmes)
+// gravados em várias compressões e comparados com o 1080p de origem. Nota = 101 - e^(...).
+// RATE: só pelo formato, pela resolução e pela taxa de dados. Erro médio: 5 a 7 pontos, e 10 em 480p.
+// SEEN: lendo no arquivo o nível de compressão (QP) e a taxa real da imagem. Em H.265 o erro médio cai para 3 a 5 pontos; em H.264 fica em 6 a 7.
+const RATE = { 4: { 1080: [2.711, -.427], 720: [2.749, -.307], 480: [3.042, -.226] }, 5: { 1080: [2.449, -.237], 720: [2.768, -.246], 480: [3.197, -.233] } };
+const SEEN = { 4: { 1080: [1.3935, .0442, -.3106], 720: [1.9531, .0315, -.2467], 480: [2.3699, .0292, -.1768] }, 5: { 1080: [-1.1465, .1019, .0416], 720: [-.5028, .0991, .1301], 480: [.4952, .0875, .1864] } };
+const OFF = { 4: { 1080: 6, 720: 6, 480: 7 }, 5: { 1080: 3, 720: 4, 480: 6 } }, SOUND = { 2160: .6, 1080: .4, 720: .25, 480: .15 }, TOP = 98.5, size = res => res >= 2160 ? 2160 : res >= 1080 ? 1080 : res >= 720 ? 720 : 480, clamp = v => Math.max(20, Math.min(TOP, v));
+// e[7]: nota do arquivo analisado, vezes 10
 export function guess(e) {
-  const [, mb, cod, res, min] = e; if (!(mb > 0 && cod > 0 && res > 0 && min > 0)) return null; const h = res >= 2160 ? 2160 : res >= 1080 ? 1080 : res >= 720 ? 720 : 480, all = mb * 8 / min / 60;
+  const [, mb, cod, res, min] = e; if (!(mb > 0 && cod > 0 && res > 0)) return null; const h = size(res), all = min > 0 ? mb * 8 / min / 60 : 0; if (e[7] > 0) return { v: e[7] / 10, h, all, cod, seen: true }; if (!all) return null;
   // tira o som da conta; formato antigo precisa de mais dados para a mesma imagem; 4K é visto como numa TV 1080p
-  const r = Math.max(all * .5, all - SOUND[h]) * (cod < 4 ? .6 : 1) / (h === 2160 ? 1.6 : 1), [cap, a, b] = CURVE[cod >= 5 && cod < 8 ? 5 : 4][Math.min(h, 1080)];
-  return { v: Math.max(20, Math.min(TOP, cap - a * r ** -b)), h, all };
+  const r = Math.max(all * .5, all - SOUND[h]) * (cod < 4 ? .6 : 1) / (h === 2160 ? 1.6 : 1), [a, b] = RATE[cod >= 5 && cod < 8 ? 5 : 4][Math.min(h, 1080)]; return { v: clamp(101 - Math.exp(a + b * Math.log(r))), h, all, cod };
 }
-const near5 = v => Math.round(v / TOP * 20) * 5, tint = v => near5(v) >= 90 ? 'g' : near5(v) >= 80 ? 'm' : 'r', LOOK = v => near5(v) >= 90 ? 'Imagem boa' : near5(v) >= 80 ? 'Imagem razoável' : 'Imagem fraca', mbs = x => x.toFixed(1).replace('.', ',') + ' Mb/s';
-const soft = (v, long) => `<em class="ql ql-${tint(v)} est" title="Estimativa pelo formato, pela resolução e pela taxa de dados. ${LOOK(v)}.">${long ? 'Qualidade cerca de ' : '≈ '}${near5(v)}%</em>`;
-// selo da linha do vídeo: a nota medida, se houver, ou a estimada
-export const mark = (p, e) => { const g = pill(p, e); if (g) return g; const q = guess(e); return q ? soft(q.v) : ''; };
-// topo da página do título: o que foi medido e, para o resto, a estimativa
+// x: o que foi lido no arquivo, { q, r }. Compressão mais leve que a dos testes não sobe a nota: um arquivo regravado pode ser leve e já vir ruim.
+export const note = (e, x) => { const h = size(e[3]), [a, b, d] = SEEN[e[2]][Math.min(h, 1080)]; return clamp(101 - Math.exp(a + b * Math.max(e[2] === 5 ? 27 : 15, x.q - (h === 2160 ? 3 : 0)) + d * Math.log(Math.max(.05, x.r) / (h === 2160 ? 1.6 : 1)))); };
+const show = q => Math.round(q.v / TOP * (q.seen ? 100 : 20)) * (q.seen ? 1 : 5), tint = n => n >= 90 ? 'g' : n >= 80 ? 'm' : 'r', LOOK = n => n >= 90 ? 'Imagem boa' : n >= 80 ? 'Imagem razoável' : 'Imagem fraca', mbs = x => x.toFixed(1).replace('.', ',') + ' Mb/s';
+const soft = (q, long) => { const n = show(q); return `<em class="ql ql-${tint(n)} ${q.seen ? 'seen' : 'est'}" title="${q.seen ? 'Analisado: nível de compressão lido dentro do arquivo' : 'Estimativa rápida, sem abrir o arquivo'}. ${LOOK(n)}.">${long ? q.seen ? 'Qualidade ' : 'Qualidade cerca de ' : '≈ '}${n}%</em>`; };
+// selo da linha do vídeo: a nota medida, se houver, a analisada ou a estimada
+export const mark = (p, e) => { const g = pill(p, e); if (g) return g; const q = guess(e); return q ? soft(q) : ''; };
+// topo da página do título: o que foi medido e, para o resto, a nota analisada ou estimada
 export const head = i => {
-  const G = i.files.filter(e => !of(from(i, e), e)).map(guess).filter(Boolean), done = title(i); if (!G.length) return done; const v = G.reduce((s, q) => s + q.v, 0) / G.length, low = Math.min(...G.map(q => q.v)), R = [...new Set(G.map(q => q.h))], all = G.reduce((s, q) => s + q.all, 0) / G.length;
-  return `${done ? done + '<br>' : ''}${soft(v, 1)} <small>${LOOK(v)}. Estimada ${done || G.length > 1 ? `em ${vids(G.length)}` : ''} pela taxa de ${mbs(all)}${R.length === 1 ? ` em ${R[0] === 480 ? '480p ou menos' : R[0] === 2160 ? '4K' : R[0] + 'p'}` : ''}${near5(low) < near5(v) - 5 ? `. O mais fraco tem cerca de ${near5(low)}%` : ''}.</small>`;
+  const G = i.files.filter(e => !of(from(i, e), e)).map(guess).filter(Boolean), done = title(i); if (!G.length) return done; const mid = L => ({ v: L.reduce((s, q) => s + q.v, 0) / L.length, seen: L.every(q => q.seen) }), m = mid(G), low = G.reduce((a, q) => q.v < a.v ? q : a), n = G.filter(q => q.seen).length;
+  return `${done ? done + '<br>' : ''}${soft(m, 1)} <small>${LOOK(show(m))}. ${n === G.length ? G.length > 1 ? `Média de ${vids(n)} analisados` : 'Analisado' : n ? `${n} de ${vids(G.length)} analisados, o resto é estimativa` : 'Estimativa rápida, ainda sem analisar'}${G.length > 1 && show(low) < show(m) - 5 ? `. O mais fraco tem ${low.seen ? '' : 'cerca de '}${show(low)}%` : ''}.</small>${G.some(q => q.cod === 4 || q.cod === 5) ? ` <button class="lk" data-u="grade">${n === G.length ? 'Analisar de novo' : 'Analisar agora'}</button>` : ''}`;
 };
-// linha para a ficha do vídeo
-export const sheet = (p, e) => { const m = line(p, e); if (m) return m; const q = guess(e); return q ? `${soft(q.v)} ${LOOK(q.v)}. É uma estimativa por ${mbs(q.all)}: pode variar uns ${q.h >= 1080 ? 5 : 10} pontos.${q.h < 1080 ? ` Aqui ${q.h === 480 ? 'a resolução baixa' : 'a resolução 720p'} também pesa.` : ''}` : ''; };
 export const line = (p, e) => { const r = of(p, e); return r ? `${pill(p, e).replace('>Qualidade ', '>')} do original. Nota VMAF ${dec(r.n)}. ${WORD(r.n)}.` : ''; };
+// linha para a ficha do vídeo
+export const sheet = (p, e) => { const m = line(p, e); if (m) return m; const q = guess(e); return q ? `${soft(q)} ${LOOK(show(q))}. ${q.seen ? `Analisado no arquivo: pode variar uns ${OFF[q.cod]?.[Math.min(q.h, 1080)] || 6} pontos.` : `Estimativa rápida: pode variar uns ${q.h >= 1080 ? 6 : q.h === 720 ? 7 : 10} pontos.`}${q.h < 1080 ? ` A resolução ${q.h === 480 ? 'baixa' : '720p'} também pesa.` : ''}` : ''; };
+
 // pares que fazem sentido medir: o corte da intro e outras versões têm tempos diferentes
 export const fit = L => L.filter(([, b]) => b.k === undefined || b.k === 'hevc');
+
+/* ---------- analisar o que não tem original ---------- */
+const able = e => (e[2] === 4 || e[2] === 5) && e[3] > 0;
+export const can = able;
+// L: [caminho, dados]. Só lê: pega o nível de compressão de uns 240 quadros, em 10 pontos do vídeo.
+export async function grade(L, after) {
+  const R = L.filter(([, e]) => able(e)), out = L.length - R.length; if (!R.length) { c.tell('A análise só serve para vídeos em H.264 e H.265.'); return; } if (c.busy()) { c.tell('Espere terminar, ou clique em Parar.'); return; }
+  let n = 0, ok = 0, bad = 0, halt = false; const t0 = Date.now();
+  await c.task(async (say, stop) => {
+    const dark = lamp(); say('Abrindo os vídeos', 0);
+    try {
+      if (!await c.file(R[0][0]) && !c.linked()) { halt = true; return; } const M = await import('mediabunny'), { probe } = await import('./grade.js'); let next = 0, saved = Date.now();
+      await Promise.all(Array.from({ length: Math.min(6, R.length) }, async () => {
+        while (next < R.length && !stop()) {
+          const [p, e] = R[next++]; let x = null; try { const f = await c.file(p); if (f) { let t; x = await Promise.race([probe(M, f, stop), new Promise((_, no) => { t = setTimeout(() => no(Error('demorou')), 60000); })]).finally(() => clearTimeout(t)); } } catch (z) { console.warn('análise', p, z); } if (stop()) return;
+          if (x) { e[7] = Math.round(note(e, x) * 10); ok++; } else bad++; n++;
+          const left = (Date.now() - t0) / n * (R.length - n) / 1000; say(`Analisando a qualidade: ${n.toLocaleString('pt-BR')} de ${R.length.toLocaleString('pt-BR')}${n > 8 && left > 5 ? `. Faltam uns ${left < 90 ? Math.round(left / 5) * 5 + ' s' : left < 5400 ? Math.round(left / 60) + ' min' : dec(left / 3600) + ' h'}` : ''}`, n / R.length);
+          if (Date.now() - saved > 30000) { saved = Date.now(); c.store(); }
+        }
+      }));
+      if (stop()) await new Promise(r => setTimeout(r, 50));
+    } finally { dark(); if (ok) c.store(); }
+  });
+  if (halt) return; if (ok) { c.redraw(); after?.(); } const N = x => x.toLocaleString('pt-BR');
+  c.tell(`${n < R.length ? `Parado. ${N(ok)} ${ok === 1 ? 'vídeo analisado ficou salvo' : 'vídeos analisados ficaram salvos'}, e você pode continuar depois.` : ok === 1 && !bad ? `Analisado: qualidade ${show(guess(R[0][1]))}%.` : `${N(ok)} ${ok === 1 ? 'vídeo analisado' : 'vídeos analisados'}.`}${bad ? ` ${N(bad)} não ${bad === 1 ? 'pôde ser lido e continua' : 'puderam ser lidos e continuam'} com a estimativa.` : ''}${out ? ` ${N(out)} ${out === 1 ? 'está' : 'estão'} em outro formato e ${out === 1 ? 'fica' : 'ficam'} com a estimativa.` : ''}`);
+}
+// quadro da pasta toda, na aba Formatos
+const every = () => c.items().flatMap(i => i.files.map(e => [from(i, e), e, i]));
+export function board() {
+  const L = every().filter(x => able(x[1])), n = L.filter(x => x[1][7] > 0).length, K = { g: 0, m: 0, r: 0 }, N = x => x.toLocaleString('pt-BR'), T = new Map();
+  for (const [p, e, i] of every()) { const r = of(p, e), q = r ? null : guess(e); if (!r && !q) continue; K[r ? tone(r.n) : tint(show(q))]++; if (q?.seen) { const t = T.get(i) || [0, 0]; t[0] += q.v; t[1]++; T.set(i, t); } }
+  const all = K.g + K.m + K.r, low = [...T].map(([i, t]) => [i, { v: t[0] / t[1], seen: true }, t[1]]).filter(x => show(x[1]) < 80).sort((a, b) => a[1].v - b[1].v).slice(0, 12);
+  $('qbd').innerHTML = `<p class="sub">${n ? `${N(n)} de ${N(L.length)} vídeos analisados.${n < L.length ? ' Os outros têm só a estimativa rápida.' : ''}` : 'Por enquanto, as notas são uma estimativa rápida, feita sem abrir os vídeos.'} A análise lê dentro de cada arquivo quanto ele foi comprimido. Não muda nada na pasta.</p>${all ? `<div class="qsp" role="img" aria-label="${N(K.g)} bons, ${N(K.m)} razoáveis, ${N(K.r)} fracos">${['g', 'm', 'r'].map(k => K[k] ? `<i class="ql-${k}" style="flex:${K[k]}"></i>` : '').join('')}</div><p class="qsl"><span class="ql ql-g">${N(K.g)} bons</span> <span class="ql ql-m">${N(K.m)} razoáveis</span> <span class="ql ql-r">${N(K.r)} fracos</span></p>` : ''}<p class="act"><button class="pri" data-grall>${!n ? 'Analisar a pasta toda' : n < L.length ? `Continuar: faltam ${N(L.length - n)}` : 'Analisar tudo de novo'}</button></p>${low.length ? `<h3>Os mais fracos entre os analisados</h3><div class="qlo">${low.map(([i, q, k]) => `<button data-ti="${i.ix}">${soft(q)} <span>${c.E(i.n)}</span> <small>${vids(k)}</small></button>`).join('')}</div>` : ''}`;
+}
+export function gradeAll() { const L = every().filter(x => able(x[1])), R = L.filter(x => !(x[1][7] > 0)); return grade((R.length ? R : L).map(x => [x[0], x[1]]), board); }
 
 /* ---------- medir ---------- */
 let prog = null;

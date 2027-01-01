@@ -302,6 +302,7 @@ function gaps() {
 function formats() {
   const S = {}; for (const i of I) for (const [k, v] of Object.entries(i.k)) { const x = S[k] ??= [0, 0]; x[0] += v[0]; x[1] += v[1]; }
   const tot = Object.values(S).reduce((a, v) => a + v[1], 0) || 1;
+  quality.board();
   $('fb').innerHTML = Object.entries(S).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => `<div><span><b class="k${cls(+k)}">${CODEC[k]}</b> ${v[0].toLocaleString('pt-BR')} ${v[0] > 1 ? 'vídeos' : 'vídeo'}, ${gb(v[1])}</span><i class="k${cls(+k)}" style="width:${v[1] / tot * 100}%"></i></div>`).join('');
   const H = I.filter(i => i.k[4]).sort((a, b) => b.k[4][1] - a.k[4][1]).slice(0, 20);
   $('f4').innerHTML = H.map(i => `<div class="er"><div>${nt(i)}</div><p>${gb(i.k[4][1])} em H.264, ${i.k[4][0]} de ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}${convert.count(i) ? ` <button class="lk" data-hv="${i.ix}">Converter</button>` : ''}</p><i class="k4" style="width:${i.k[4][1] / H[0].k[4][1] * 100}%"></i></div>`).join('') || '<p>Nenhum vídeo em H.264.</p>';
@@ -994,7 +995,7 @@ $('my').onclick = async () => {
 };
 document.addEventListener('click', e => {
   const b = e.target.closest?.('button'); if (!b || !cat) return; const d = b.dataset;
-  if (d.nofim) unmake([I[d.nofim]]); else if ('nofims' in d) unmake(hit().filter(done)); else if (d.refim) remake(I[d.refim]); else if ('rehome' in d && b.closest('#tit')) rehome(); else if ('backt' in d) { const to_ = backer(); giveBack((cat.held || []).filter(h => aside(h[0]) === (d.backk || DUPS) && to_(h[0]).startsWith(d.backt + '/')).map(h => h[0])); } else if ('hid' in d) { page.leave(true); outside(true); tab('lim'); $('hid').open = true; $('hid').scrollIntoView({ block: 'center' }); }
+  if ('grall' in d) quality.gradeAll(); else if (d.nofim) unmake([I[d.nofim]]); else if ('nofims' in d) unmake(hit().filter(done)); else if (d.refim) remake(I[d.refim]); else if ('rehome' in d && b.closest('#tit')) rehome(); else if ('backt' in d) { const to_ = backer(); giveBack((cat.held || []).filter(h => aside(h[0]) === (d.backk || DUPS) && to_(h[0]).startsWith(d.backt + '/')).map(h => h[0])); } else if ('hid' in d) { page.leave(true); outside(true); tab('lim'); $('hid').open = true; $('hid').scrollIntoView({ block: 'center' }); }
   else if (d.ti) page.open(I[d.ti]); else if (d.ep) { if (convert.active(d.ep)) convert.panel(); else episode.open(d.ep); } else if (d.see) watch(d.see); else if (d.dir) reveal(d.dir); else if (d.mkd) nest([I[d.mkd]]); else if ('mka' in d) nest(I.filter(i => i.loose));
 });
 
@@ -1151,13 +1152,13 @@ const JOB = {
   swap: ({ i, e, p }, kept, size_, min, j, s) => {
     delete me.A[p];
     (me.J ||= {})[kept] = { to: p, k: min === undefined ? 'hevc' : 'intro', j, ...(s ? { s } : {}) };
-    (cat.held ||= []).push([kept, ...e.slice(1)]); e[1] = size_; if (min === undefined) e[2] = 5; else e[4] = min; LIVE.delete(p); if (cat.same) cat.same = cat.same.map(g => g.filter(q => q !== p)).filter(g => g.length > 1);
+    (cat.held ||= []).push([kept, ...e.slice(1)]); e[1] = size_; delete e[7]; if (min === undefined) e[2] = 5; else e[4] = min; LIVE.delete(p); if (cat.same) cat.same = cat.same.map(g => g.filter(q => q !== p)).filter(g => g.length > 1);
     digest(i); formats(); todo(); if (page.now() === i.id) page.draw(); keep(); store();
   },
   both: (p, q) => { const old = (cat.held || []).find(h => h[0] === q) || size(q), j = me.J?.[q]; if (!$('ply').open && document.visibilityState === 'visible') player.show([card(p, size(p)), card(q, old)], { title: 'Compare: o novo e o original', get: live, kill, start: j?.k === 'intro' ? Math.max(0, (j.j || 0) - 4) : undefined }); },
 };
 convert.setup({ ...JOB, E, RES, rate: done => quality.run(done.map(([p, q]) => [{ p: q, e: size(q) || (cat.held || []).find(h => h[0] === q) }, { p, e: size(p) }]).filter(([a, b]) => a.e && b.e)), pill: quality.pill });
-quality.setup({ me, keep, tell, E, gb: vol, task, busy: () => busy, file: p => live(p), linked: () => !!handle && !lost_, redraw: () => { if (page.now()) page.draw(); }, face: (a, b) => FACE(a, b) });
+quality.setup({ items: () => I, store, me, keep, tell, E, gb: vol, task, busy: () => busy, file: p => live(p), linked: () => !!handle && !lost_, redraw: () => { if (page.now()) page.draw(); }, face: (a, b) => FACE(a, b) });
 episode.setup({ quality, E, cls, CODEC, RES, mb, day, cur, items: () => I, R: () => me.R, F: () => me.F, dest: page.dest, notes: notice.count, subs: p => { const s = p.replace(/\.\w+$/, ''); return (cat.extra || []).filter(x => isSub(x) && x.startsWith(s + '.')).length; }, change, mark, see: watch, reveal, ask,
   // só lê se a permissão já existe: abrir a ficha não deve pedir nada
   peek: async p => { if (LIVE.has(p)) return LIVE.get(p)(); if (!handle || off() || await handle.queryPermission?.({ mode: 'read' }) !== 'granted') return null; return (await folder(handle).file(p))?.h.getFile() || null; },

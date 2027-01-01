@@ -99,6 +99,7 @@ A leitura acontece no navegador. Nenhum vídeo sai do computador sem você manda
 | `update.js` | avisa quando há versão nova e recarrega a página |
 | `quality.js` | nota de qualidade do convertido: escolhe os trechos, mede e mostra |
 | `vmaf.js` | trabalhador que abre os dois vídeos e calcula o VMAF com `lib/vmaf.wasm` (código em `tools/vmaf`) |
+| `grade.js` | lê o nível de compressão (QP) de H.264 e H.265 dentro do arquivo, para a nota de quem não tem original |
 | `telegram.js` | envio de um título para um grupo do Telegram, com um robô do usuário |
 | `opening.js` | tirar a intro |
 | `folders.js` | visão de pastas em Organizar |
