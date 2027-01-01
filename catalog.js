@@ -93,7 +93,7 @@ export function sane(c) {
   if (!items.length) throw Error('formato');
   const cats = {}; for (const k in ORDER) if (str(c.cats?.[k])) cats[k] = c.cats[k];
   return {
-    v: 1, root: str(c.root) || 'Pasta', at: Number.isNaN(Date.parse(c.at)) ? new Date().toISOString() : c.at, cats, items, held: file(c.held), empty: strs(c.empty), hid: strs(c.hid),
+    v: 1, root: str(c.root) || 'Pasta', at: Number.isNaN(Date.parse(c.at)) ? new Date().toISOString() : c.at, cats, ...(num(c.full) > 0 ? { full: num(c.full) } : {}), items, held: file(c.held), empty: strs(c.empty), hid: strs(c.hid),
     ...(Array.isArray(c.extra) ? { extra: strs(c.extra) } : {}), ...(Array.isArray(c.same) ? { same: c.same.map(strs).filter(g => g.length > 1) } : {}), ...(str(c.at_smb) ? { at_smb: c.at_smb } : {}),
     gaps: list(c.gaps).filter(g => g && str(g.id) && str(g.t)).map(g => ({ id: g.id, k: str(g.k), t: g.t, w: str(g.w), y: str(g.y), i: str(g.i) })),
   };

@@ -27,6 +27,8 @@ import { lamp, mend } from './mend.js';
 import * as telegram from './telegram.js';
 import * as explorer from './explorer.js';
 import { flag } from './float.js';
+import * as sync from './sync.js';
+import * as update from './update.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -49,7 +51,7 @@ const DAY = new Intl.DateTimeFormat('pt-BR'), day = s => DAY.format(s * 1000);
 /* ---------- memória do navegador ---------- */
 const KEY = 'organizador-midia';
 let me = { P: {}, W: {}, V: {}, U: {}, F: {}, R: {}, N: {}, G: {}, J: {}, K: {}, Q: {}, free: 0, D: [], tv: '', at: '', X: [], opt: { season: '1', ren: true, dir: true, sea: true, all: true, side: 1, fmt: 'H265', k4: false, tpl: {} } };
-const plain_ = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
+const OPT0 = { ...me.opt, tpl: BASE }, plain_ = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 try {
   const o = plain_(JSON.parse(localStorage.getItem(KEY) || '{}'));
   me = { ...me, ...o, opt: { ...me.opt, ...plain_(o.opt) } };
@@ -67,7 +69,7 @@ me.opt.tpl = { ...BASE, ...Object.fromEntries(Object.entries(plain_(me.opt.tpl))
 tvdb.token = me.tv;
 // outra aba assumiu: esta não grava mais nada
 let mine = true;
-const keep = () => { if (!mine) return; try { me.tv = tvdb.token; localStorage.setItem(KEY, JSON.stringify(me)); } catch { say('O navegador não deixou salvar as escolhas. Copie o resumo antes de fechar.'); } };
+const keep = () => { if (!mine) return; try { me.tv = tvdb.token; localStorage.setItem(KEY, JSON.stringify(me)); sync.touch(); } catch { say('O navegador não deixou salvar as escolhas. Copie o resumo antes de fechar.'); } };
 const idb = new Promise(ok => { try { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } });
 let told = false; const full = () => { if (!told) { told = true; warn('O navegador não conseguiu guardar a última leitura: o espaço dele pode ter acabado. Libere espaço no disco do computador e releia a pasta.'); } };
 const kv = async (mode, fn) => { const d = await idb; if (!d) return; return new Promise(ok => { try { const t = d.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => { ok(); if (mode === 'readwrite') full(); }; } catch { ok(); } }); };
@@ -90,7 +92,7 @@ const taken = L => {
 };
 const lay = (L, as, all, F = me.F, extra = cat.extra) => moves(L, as, label, O(), all, F, extra, me.R, taken(L));
 
-let hold = 0;
+let hold = 0, reading = false;
 // aviso curto que o progresso em segundo plano não apaga na hora
 function tell(t) { say(t); hold = Date.now() + 6000; }
 // aviso que fica até ser resolvido
@@ -177,7 +179,7 @@ function refresh() {
   shelf(); list(); gaps(); formats(); tree(); tidy(); dupes(); page.draw(); todo(); standard.draw(); backup.draw();
 }
 const slim = () => ({ ...cat, items: I.map(({ id, top, c, r, n, d, o, z, f0, tv, m, eq, loose, j, x, files }) => ({ id, top, c, r, n, d, o, z, f0, tv, m, eq, loose, j, x, files })) });
-const store = () => put('cat', slim());
+const store = () => { sync.touch(); return put('cat', slim()); };
 
 /* ---------- lista ---------- */
 const pic = i => { const u = me.V[i.id]; return `<span>${E((i.n[0] || '?').toUpperCase())}</span>` + (u && /^https:\/\//.test(u) ? `<img loading="lazy" referrerpolicy="no-referrer" alt="" src="${E(u)}">` : ''); };
@@ -198,7 +200,7 @@ const hit = () => {
 };
 function row(i) {
   const p = cur(i), miss = [...i.st.gaps, ...(i.m || []).map(m => m.replace(/^Falta: /, ''))], notes = [i.o, ...i.auto].filter(Boolean);
-  return `<article class="it${done(i) ? ' fim' : ''}" data-k="${i.ix}">${cov(i)}<div class="inf"><h3>${nt(i, p.n)}<em class="seal">✓ Organizado</em></h3><p class="raw"><i style="color:var(--${i.c})">${E(i.top || label(i.c))}</i> / ${E(i.r)}. ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</p><p class="fm">${fm(i)}</p><button class="eb" data-ti="${i.ix}">Abrir e ajustar</button> ${i.v === 1 ? see(from(i, i.files[0])) : ''} ${i.loose ? `<button class="mk" data-mkd="${i.ix}">Criar pasta e colocar dentro</button>` : ''} <button class="spot" data-dir="${E(i.loose ? i.id : i.id + '/')}">${IC.dir}Abrir na pasta</button> <button class="del" data-delt="${i.ix}">Excluir título</button>${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${T[f]}</span>`).join('')}</div>` : ''}${miss.length ? `<ul class="mis">${miss.map(m => `<li>Falta: ${E(m)}</li>`).join('')}</ul>` : ''}${notes.map(n => `<p class="note">${E(n)}</p>`).join('')}</div><div class="ct"><select aria-label="Pasta de destino">${pickD(p)}</select>${pickS(p)}</div></article>`;
+  return `<article class="it${done(i) ? ' fim' : ''}" data-k="${i.ix}">${cov(i)}<div class="inf"><h3>${nt(i, p.n)}<em class="seal">✓ Organizado</em>${done(i) ? ` <button class="lk nof" data-nofim="${i.ix}">Desmarcar</button>` : ''}</h3><p class="raw"><i style="color:var(--${i.c})">${E(i.top || label(i.c))}</i> / ${E(i.r)}. ${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</p><p class="fm">${fm(i)}</p><button class="eb" data-ti="${i.ix}">Abrir e ajustar</button> ${i.v === 1 ? see(from(i, i.files[0])) : ''} ${i.loose ? `<button class="mk" data-mkd="${i.ix}">Criar pasta e colocar dentro</button>` : ''} <button class="spot" data-dir="${E(i.loose ? i.id : i.id + '/')}">${IC.dir}Abrir na pasta</button> <button class="del" data-delt="${i.ix}">Excluir título</button>${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${T[f]}</span>`).join('')}</div>` : ''}${miss.length ? `<ul class="mis">${miss.map(m => `<li>Falta: ${E(m)}</li>`).join('')}</ul>` : ''}${notes.map(n => `<p class="note">${E(n)}</p>`).join('')}</div><div class="ct"><select aria-label="Pasta de destino">${pickD(p)}</select>${pickS(p)}</div></article>`;
 }
 // uma pasta que saiu da lista continua aparecendo no título que ainda aponta para ela
 const pickD = p => [...new Set([...dests(), p.d])].map(k => `<option value="${E(k)}"${p.d === k ? ' selected' : ''}>Vai para ${E(label(k))}</option>`).join('');
@@ -248,10 +250,11 @@ function route() {
   const m = location.hash.match(/^#pasta:([FSD])$/);
   if (m) { if (page.now()) page.leave(); enter(m[1], 'hash'); } else if (location.hash) page.fromHash(); else { if (page.now()) page.leave(); outside(); }
 }
-const easy = i => !cur(i).s && !i.f.includes('rep') && !i.f.includes('ano');
+const easy = i => !cur(i).s && !cur(i).no && !i.f.includes('rep') && !i.f.includes('ano');
 function sum() {
   const h = hit(), e = h.filter(easy).length, n = k => I.filter(i => cur(i).s === k && (!k || !done(i))).length;
   $('cnt').textContent = `${h.length} ${h.length === 1 ? 'título' : 'títulos'} aqui. ${I.length - n('')} de ${I.length} com decisão.`;
+  $('unfs').hidden = $('fs').value !== 'fim' || !h.length; $('unfs').textContent = h.length === 1 ? 'Desmarcar este' : `Desmarcar os ${h.length}`;
   $('bulk').textContent = e === 1 ? 'Aplicar 1 sugestão simples' : `Aplicar ${e} sugestões simples`; $('bulk').disabled = !e;
   $('st').innerHTML = [['Sem decisão', n(''), 'p'], ['Aplicar', n('ok'), 'ok'], ['Manter', n('skip'), 'skip'], ['Organizados', I.filter(done).length, 'fim'], ['Para revisar', n('rev'), 'rev']].map(([a, b, k]) => `<button class="gls" data-f="${k}"><b>${b}</b>${a}</button>`).join('');
   $('out').value = I.filter(i => cur(i).s).map(i => { const p = cur(i); return said(p)[1] + ': ' + i.id + (p.s === 'ok' ? '  →  ' + label(p.d) + '/' + folderName(i, p, O(), me.F) : ''); })
@@ -272,6 +275,9 @@ function paint(i) {
 }
 function change(ch) { two_ = null; const old = []; for (const [m, k, v] of ch) { old.push([m, k, me[m][k]]); if (v === undefined) delete me[m][k]; else me[m][k] = v; if (m === 'P' && by.get(k)) paint(by.get(k)); } hist.push(old); after(); }
 const decide = ch => change(ch.map(([i, p]) => { const { k, ...q } = cur(i); return ['P', i.id, { ...q, ...p }]; }));
+// tirar o "Organizado", também o que o site marcou sozinho: fica sem decisão até a pessoa mandar
+const unmake = L => { decide(L.map(i => [i, { s: '', no: 1 }])); list(); tell(L.length === 1 ? 'Desmarcado. Nada muda na pasta, e o site não marca de novo sozinho.' : `${L.length} títulos desmarcados. Nada muda na pasta. Para voltar atrás, clique em Desfazer.`); };
+const remake = i => { const { no, ...q } = cur(i); change([['P', i.id, { ...q, s: 'skip', k: 1 }]]); list(); };
 const mark = ch => change(ch.map(([p, v]) => ['F', p, v]));
 const UNDO = ['undo', 'undo2', 'undo3', 'undo4'];
 function after() { for (const u of UNDO) $(u).disabled = !hist.length; keep(); sum(); tree(); tidy(); dupes(); page.draw(); todo(); }
@@ -304,13 +310,15 @@ function formats() {
 /* ---------- ler a pasta ---------- */
 // part é a releitura de uma pasta só: {at, has, open, all} de piece(), com name, para a tela, e it, o título aberto
 async function run(source) {
-  if (busy) return; busy = true; stop = false; netRun++; const { part } = source;
+  if (busy) return; busy = reading = true; stop = false; netRun++; const { part } = source, t0 = Date.now();
   const on = p => say(p.t + (p.of ? `: ${p.n.toLocaleString('pt-BR')} de ${p.of.toLocaleString('pt-BR')}` : '') + (p.left > 1 ? `. Faltam uns ${Math.ceil(p.left)} min. Pode ir usando, mas deixe esta aba aberta.` : ''), p.of ? p.n / p.of : -1, true);
   try {
     const old = cat, b = await buildCatalog(source, cat, on, () => stop, me.X);
     if (stop) { say('Leitura interrompida.'); return; }
     if (!b.cat.items.length) { say('Não achei vídeos nessa pasta. Escolha a pasta que contém os filmes e as séries.'); return; }
     const { lost } = b.cat, unread = b.cat.bad; delete b.cat.lost; delete b.cat.bad;
+    // hora da última leitura inteira, para juntar com a outra máquina
+    if (!part && !lost.length && !unread) b.cat.full = t0; else if (old?.root === b.cat.root && old.full) b.cat.full = old.full;
     const was = LIVE; LIVE = new Map(b.videos.filter(f => f.full).map(f => [f.full, f.old ? was.get(f.full) : f.get]).filter(x => x[1]));
     if (old?.root === b.cat.root && !lost.length && !unread) forgetMarks(b.cat);
     // a pasta do título aberto pode ter mudado de nome, ou o vídeo solto ter ganhado uma pasta
@@ -328,7 +336,7 @@ async function run(source) {
     const bad = I.reduce((a, i) => a + (i.k[0]?.[0] || 0), 0);
     if (part && done) tell(`Pasta "${at?.r || part.name}" relida${part.it && !at && !by.has(part.it.id) ? '. Ela não tem mais vídeos' : ''}${diff?.text ? ': ' + diff.text : '. Nada mudou nos vídeos'}.`);
     else say(done ? `Análise pronta: ${I.length} títulos.` + (diff?.text ? ` Desde a última leitura: ${diff.text}.` : '') + (bad ? ` ${bad} vídeos não puderam ser lidos.` : '') : `Leitura interrompida. Clique em "${part ? 'Reler só esta pasta' : 'Reler a pasta'}" para continuar de onde parou.`);
-  } catch (e) { console.error(e); say('Não consegui ler essa pasta. Confira se ela está conectada e tente de novo.'); if (source.handle && cat && source.handle === handle && cat.root.normalize('NFC') === handle.name.normalize('NFC') && !await awake(handle)) plug(false); } finally { busy = false; }
+  } catch (e) { console.error(e); say('Não consegui ler essa pasta. Confira se ela está conectada e tente de novo.'); if (source.handle && cat && source.handle === handle && cat.root.normalize('NFC') === handle.name.normalize('NFC') && !await awake(handle)) plug(false); } finally { busy = reading = false; if (cat) sync.touch(); }
 }
 // O que mudou desde a última leitura, em uma frase, e o que foi apagado: out traz [caminho, MB].
 // Um vídeo que saiu e outro do mesmo tamanho que apareceu são o mesmo, em outro lugar.
@@ -363,7 +371,7 @@ function forgetMarks(c) {
 // Título que já está todo no padrão conta como organizado, mesmo que tenha sido arrumado em outro computador. Volta a pedir decisão quando ganha arquivos novos ou quando o padrão dos nomes muda.
 function news() {
   for (const i of I) {
-    const p = me.P[i.id]; if (p?.s && !(p.k && p.s === 'skip') || i.hid?.length) continue;
+    const p = me.P[i.id]; if (p?.s && !(p.k && p.s === 'skip') || i.hid?.length || p?.no && !p.s) continue;
     const s = lay([i], () => ({ ...cur(i), s: 'ok' }), true, me.F, (cat.extra || []).filter(x => x.startsWith(i.id + '/'))).some(m => m[3] === i && m[0] !== m[1]) ? '' : 'skip'; if (s ? s !== p?.s : p?.s) me.P[i.id] = { n: i.n, d: cur(i).d, ...p, s, k: 1 };
   }
   keep();
@@ -806,7 +814,7 @@ async function reach(mode) {
     if (await handle.requestPermission({ mode }) !== 'granted') { tell(wr ? 'Sem a permissão do navegador, nada mudou na pasta.' : 'Sem a permissão do navegador, não dá para abrir o vídeo.'); return null; }
     // servidor desligado ou pasta desconectada: melhor dizer isso do que errar arquivo por arquivo
     try { for await (const _ of handle.keys()) break; } catch { lost_ = true; plug(false); LIVE.clear(); tell(`A pasta "${handle.name}" não respondeu. Confira no ${FM} se o servidor está conectado e tente de novo.`); return null; }
-    plug(true);
+    plug(true); setTimeout(() => sync.run(), 0);
     if (wr && half() && !busy) { await fix(); return null; }
     return handle;
   } catch (e) { lost_ = e.name !== 'AbortError'; tell(e.name === 'AbortError' ? 'Nenhuma pasta escolhida.' : 'O navegador não liberou essa pasta. Nada mudou.'); return null; }
@@ -984,7 +992,7 @@ $('my').onclick = async () => {
 };
 document.addEventListener('click', e => {
   const b = e.target.closest?.('button'); if (!b || !cat) return; const d = b.dataset;
-  if ('rehome' in d && b.closest('#tit')) rehome(); else if ('backt' in d) { const to_ = backer(); giveBack((cat.held || []).filter(h => aside(h[0]) === (d.backk || DUPS) && to_(h[0]).startsWith(d.backt + '/')).map(h => h[0])); } else if ('hid' in d) { page.leave(true); outside(true); tab('lim'); $('hid').open = true; $('hid').scrollIntoView({ block: 'center' }); }
+  if (d.nofim) unmake([I[d.nofim]]); else if ('nofims' in d) unmake(hit().filter(done)); else if (d.refim) remake(I[d.refim]); else if ('rehome' in d && b.closest('#tit')) rehome(); else if ('backt' in d) { const to_ = backer(); giveBack((cat.held || []).filter(h => aside(h[0]) === (d.backk || DUPS) && to_(h[0]).startsWith(d.backt + '/')).map(h => h[0])); } else if ('hid' in d) { page.leave(true); outside(true); tab('lim'); $('hid').open = true; $('hid').scrollIntoView({ block: 'center' }); }
   else if (d.ti) page.open(I[d.ti]); else if (d.ep) { if (convert.active(d.ep)) convert.panel(); else episode.open(d.ep); } else if (d.see) watch(d.see); else if (d.dir) reveal(d.dir); else if (d.mkd) nest([I[d.mkd]]); else if ('mka' in d) nest(I.filter(i => i.loose));
 });
 
@@ -1126,7 +1134,7 @@ async function task(f) {
 }
 const copy = async (t, name) => { try { await navigator.clipboard.writeText(t); tell('Comando copiado. Cole no Shell do TrueNAS.'); } catch { save(new Blob([t], { type: 'text/plain' }), name); } };
 hidden.setup({ cat: () => cat, E, tell, copy, task, redo: () => { use(cat); store(); } });
-backup.setup({ cat: () => cat, cur, E, vol, tell, task, reach, put, take, busy: () => busy, open: visit, base: { off, plugIn, plugOut, putAway } });
+backup.setup({ cat: () => cat, cur, E, vol, tell, task, reach, put, take, busy: () => busy, open: visit, base: { off, plugIn, plugOut, putAway }, syn: () => sync.line(), sync: async () => { if (await reach('readwrite')) sync.run(true); } });
 const JOB = {
   me, keep, note, half: () => !!half(), cat: () => cat, gb: vol, say, tell, reach, begin, end, fresh, busy: () => busy, stopped: () => stop,
   // o novo entra na lista ao lado do original. O de um vídeo solto ganha a pasta própria.
@@ -1171,7 +1179,7 @@ $('twy').onclick = async () => {
   try { sessionStorage.setItem(KEY, '1'); } catch { /* segue sem lembrar */ } location.reload();
 };
 srcT();
-$('ver').textContent = `versão ${new URL(import.meta.url).searchParams.get('v') || 'de teste'}`;
+update.setup({ busy: () => busy, tell });
 let steal = null; try { steal = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch { /* sem memória da aba */ }
 if (!await lock(steal)) block();
 else {
@@ -1182,4 +1190,14 @@ else {
     online();
   } catch (e) { console.error(e); cat = null; I = []; $('start').hidden = false; $('hero').hidden = $('work').hidden = $('discs').hidden = true; say('A última leitura guardada está com defeito. Escolha a pasta de novo.'); }
   olds();
+  sync.setup({
+    me, cat: () => cat, slim, sane, put, take, tell, E, name: WIN ? 'Windows' : /mac/i.test(navigator.platform) ? 'Mac' : 'outro computador', reading: () => reading, paint: () => { if (cat) backup.draw(); },
+    usual: (k, v) => k.startsWith('opt/') ? JSON.stringify(v) === JSON.stringify(OPT0[k.slice(4)]) : k === 'X/' && !v.length,
+    tpl: v => ({ ...BASE, ...Object.fromEntries(Object.entries(plain_(v)).filter(([k, x]) => k in BASE && typeof x === 'string' && x)) }),
+    root: async () => { if (!mine || off()) return null; handle ||= await take('dir') || null; return handle?.queryPermission && handle.name.normalize('NFC') === cat.root.normalize('NFC') ? handle : null; },
+    // o que veio da outra máquina espera a pessoa terminar o que está fazendo
+    hold: () => busy || !!document.querySelector('dialog[open]') || document.hasFocus() && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName),
+    dropped: L => L.forEach(p => LIVE.delete(p)),
+    joined: () => { if (page.now() && !cat.items.some(i => i.id === page.now())) page.leave(); fresh(); },
+  });
 }

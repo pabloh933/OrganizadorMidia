@@ -5,7 +5,7 @@ import { LABEL, read } from './intro.js';
 import { recount, sort, where } from './catalog.js';
 import { aside, from } from './tree.js';
 
-export const SKIP = /^(\.@__thumb|@eadir|#recycle|\$recycle\.bin|system volume information|\.trash.*|\.ds_store|thumbs\.db)$/i;
+export const SKIP = /^(\.@__thumb|@eadir|#recycle|\$recycle\.bin|system volume information|\.trash.*|\.ds_store|thumbs\.db|\.organizador)$/i;
 const nfc = s => s.normalize('NFC');
 // Nome do título. Se a pasta de um filme não traz o ano e o arquivo traz, vale o do arquivo.
 function nameOf(i) {

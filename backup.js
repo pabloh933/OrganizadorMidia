@@ -96,7 +96,7 @@ function side(M, sig) {
       if (!same(d)) return row(d.id, d.name, '', `<span>${d.off ? 'Desconectado' : 'Compare para ver os tamanhos'}</span>`, null);
       if (d.off) return row(d.id, d.name, vol(bytes(d.o)), '<span>Desconectado</span>', null);
       const v = versus(d, M, sig); return row(d.id, d.name, vol(bytes(d.o)), v.r.miss.length ? `<span>Faltam ${vol(v.S.miss)}</span><span>${d.cap ? `de ${typed(d.cap)}` : `${Math.floor(v.S.both / v.all * 100)}%`}</span>` : '<span class="okt">Tudo copiado</span>', v.S.both / v.all * 100);
-    }).join('') + `<p><button class="lk" data-dre>Reler a pasta</button>${window.showDirectoryPicker ? '<button class="lk" data-dadd>Adicionar disco</button>' : ''}</p>`;
+    }).join('') + `<p><button class="lk" data-dre>Reler a pasta</button>${window.showDirectoryPicker ? '<button class="lk" data-dadd>Adicionar disco</button>' : ''}</p>${c.syn()}`;
 }
 const field = (id, label, v, hint) => `<label>${label}<input id="${id}" value="${c.E(v)}" placeholder="${hint}" autocomplete="off"></label>`;
 export function draw() {
@@ -147,7 +147,7 @@ async function add() {
   let name = h.name.replace(/[\\/:]/g, '').trim(); if (!name || name === root) name = `Disco ${D.L.length + 2}`;
   compare({ id: String(Date.now()), h: x, name, cap: 0, o: null });
 }
-$('discs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('dadd' in b.dataset) add(); else if ('dj' in b.dataset) out(b.dataset.dj); else if ('dre' in b.dataset) $('again').click(); else show(b.dataset.dk); };
+$('discs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('dadd' in b.dataset) add(); else if ('dj' in b.dataset) out(b.dataset.dj); else if ('dre' in b.dataset) $('again').click(); else if ('syn' in b.dataset) c.sync(); else show(b.dataset.dk); };
 $('bagain').onclick = () => { if (idle()) { if (disk().off) link(disk()); else compare(disk()); } };
 // Discos tirados da lista ficam guardados, para voltarem com nome, tamanho e comparação.
 const back = d => { D.old = (D.old || []).filter(x => x !== d); delete d.off; };
