@@ -4,7 +4,7 @@ import { where, sort, inner, recount, away } from './catalog.js';
 import { from } from './tree.js';
 
 export const HOME = '.organizador';
-const MAPS = ['P', 'W', 'F', 'R', 'N', 'J', 'U', 'V', 'K'], OLD = 90 * 864e5;
+const MAPS = ['P', 'W', 'F', 'R', 'N', 'J', 'U', 'V', 'K', 'A'], OLD = 90 * 864e5;
 // nomes que o Windows troca por um sinal próprio só existem nele: não vão para a outra máquina
 const own = p => /[\uf000-\uf0ff]/.test(p), js = x => JSON.stringify(x), obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 
@@ -102,7 +102,7 @@ function read(txt) {
   const o = JSON.parse(txt); if (o?.v !== 1) throw Error('formato'); const t = {}, me = new Map(), ct = {};
   for (const [k, v] of Object.entries(obj(o.t))) if (v > 0 && /^([A-Z]|opt)\//.test(k)) t[k] = +v;
   for (const [k, v] of Object.entries(obj(o.me))) {
-    const [m] = k.split('/'), ok = m === 'X' ? Array.isArray(v) && v.every(x => typeof x === 'string') : m === 'P' || m === 'R' ? v === obj(v) && !!v : m === 'J' ? typeof v?.to === 'string' : m === 'N' ? Array.isArray(v) : m === 'opt' ? true : ['string', 'number'].includes(typeof v);
+    const [m] = k.split('/'), ok = m === 'X' ? Array.isArray(v) && v.every(x => typeof x === 'string') : m === 'P' || m === 'R' ? v === obj(v) && !!v : m === 'J' ? typeof v?.to === 'string' : m === 'N' ? Array.isArray(v) : m === 'A' ? v?.n >= 0 && v.m > 0 : m === 'opt' ? true : ['string', 'number'].includes(typeof v);
     if (ok && (MAPS.includes(m) || m === 'X' || m === 'opt')) me.set(k, v); else delete t[k];
   }
   for (const [k, v] of Object.entries(obj(o.ct))) if (v > 0 && /^[vxe]\//.test(k)) ct[k] = +v;

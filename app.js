@@ -29,6 +29,7 @@ import * as explorer from './explorer.js';
 import { flag } from './float.js';
 import * as sync from './sync.js';
 import * as update from './update.js';
+import * as quality from './quality.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -50,13 +51,14 @@ const DAY = new Intl.DateTimeFormat('pt-BR'), day = s => DAY.format(s * 1000);
 
 /* ---------- memória do navegador ---------- */
 const KEY = 'organizador-midia';
-let me = { P: {}, W: {}, V: {}, U: {}, F: {}, R: {}, N: {}, G: {}, J: {}, K: {}, Q: {}, free: 0, D: [], tv: '', at: '', X: [], opt: { season: '1', ren: true, dir: true, sea: true, all: true, side: 1, fmt: 'H265', k4: false, tpl: {} } };
+let me = { P: {}, W: {}, V: {}, U: {}, F: {}, R: {}, N: {}, G: {}, J: {}, K: {}, A: {}, Q: {}, free: 0, D: [], tv: '', at: '', X: [], opt: { season: '1', ren: true, dir: true, sea: true, all: true, side: 1, fmt: 'H265', k4: false, tpl: {} } };
 const OPT0 = { ...me.opt, tpl: BASE }, plain_ = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 try {
   const o = plain_(JSON.parse(localStorage.getItem(KEY) || '{}'));
   me = { ...me, ...o, opt: { ...me.opt, ...plain_(o.opt) } };
   // só entra o que tem a forma certa: um dado estragado não pode impedir o site de abrir
-  for (const k of 'PWVUFRNG') me[k] = plain_(o[k]); for (const k of 'JKQ') me[k] = plain_(o[k]);
+  for (const k of 'PWVUFRNG') me[k] = plain_(o[k]); for (const k of 'JKAQ') me[k] = plain_(o[k]);
+  for (const k in me.A) if (!(me.A[k]?.n >= 0 && me.A[k].m > 0)) delete me.A[k];
   for (const k in me.J) if (typeof me.J[k]?.to !== 'string') delete me.J[k];
   for (const m of [me.P, me.R]) for (const k in m) if (m[k] !== plain_(m[k])) delete m[k];
   for (const k in me.N) if (!Array.isArray(me.N[k])) delete me.N[k];
@@ -366,7 +368,7 @@ const alike_ = c => { const ids = new Set(c.items.map(i => i.id)); return I.filt
 function forgetMarks(c) {
   if (!alike_(c)) return;
   const here = new Set([...c.items.flatMap(i => i.files.map(e => from(i, e))), ...c.extra, ...c.held.map(h => h[0])]);
-  for (const m of [me.F, me.R, me.N, me.J, me.K]) for (const p of Object.keys(m)) if (!here.has(p) || m === me.J && !here.has(m[p].to)) delete m[p];
+  for (const m of [me.F, me.R, me.N, me.J, me.K, me.A]) for (const p of Object.keys(m)) if (!here.has(p) || m === me.J && !here.has(m[p].to)) delete m[p];
 }
 // Título que já está todo no padrão conta como organizado, mesmo que tenha sido arrumado em outro computador. Volta a pedir decisão quando ganha arquivos novos ou quando o padrão dos nomes muda.
 function news() {
@@ -468,7 +470,7 @@ async function online(force) {
   await store(); refresh();
   if (had && !tvdb.token) { srcT(); keep(); tell('O TheTVDB pediu para conectar de novo. Abra os Ajustes, na engrenagem, e depois Capas.'); return; }
   const no = I.filter(i => !me.V[i.id]).length;
-  if (!busy && Date.now() > hold) say(bad ? `${bad} títulos não responderam. Para buscar de novo, abra Capas, nos Ajustes.` : no ? `Capas prontas. ${no} títulos ficaram sem capa: clique no quadrado para buscar com outro nome.` : '');
+  if (!busy && Date.now() > hold) say(bad ? `${bad} ${bad === 1 ? 'título não respondeu' : 'títulos não responderam'}. Para buscar de novo, abra Capas, nos Ajustes.` : no ? `Capas prontas. ${no} ${no === 1 ? 'título ficou' : 'títulos ficaram'} sem capa: clique no quadrado para buscar com outro nome.` : '');
 }
 const srcT = () => { $('srct').textContent = tvdb.token ? 'TheTVDB conectado.' : 'As capas vêm do TVMaze e da Wikipédia. Conecte o TheTVDB para achar mais.'; };
 $('tvf').onsubmit = async e => {
@@ -511,7 +513,7 @@ $('shelf').onclick = e => { const k = e.target.closest('[data-cat]')?.dataset.ca
 for (const x of ['q', 'fc', 'ff', 'fs']) $(x).oninput = () => { lim = 50; folders.less(); list(); };
 $('more').onclick = () => { lim += 50; list(); };
 $('view').onclick = e => { const w = e.target.dataset.w; if (!w) return; if (room) plain = w === 'l'; else { me.vw = w; keep(); } lim = 50; list(); };
-folders.setup({ duo: i => convert.duo(i, I), sheet: p => convert.active(p) ? convert.panel() : episode.open(p), me, E, cur, done, label, cov, tools, cls, CODEC, RES, mb, gb, keep, list, states: Object.entries(ST), at: k => I[k], name: (i, p) => folderName(i, p, O(), me.F), simple: L => L.filter(easy).length, apply: k => { decide(hit().filter(i => i.c === k && easy(i)).map(i => [i, { s: 'ok' }])); list(); } });
+folders.setup({ quality, duo: i => convert.duo(i, I), sheet: p => convert.active(p) ? convert.panel() : episode.open(p), me, E, cur, done, label, cov, tools, cls, CODEC, RES, mb, gb, keep, list, states: Object.entries(ST), at: k => I[k], name: (i, p) => folderName(i, p, O(), me.F), simple: L => L.filter(easy).length, apply: k => { decide(hit().filter(i => i.c === k && easy(i)).map(i => [i, { s: 'ok' }])); list(); } });
 $('list').onclick = e => {
   if (vw() === 'p' && folders.click(e)) return;
   const a = e.target.closest('.it,.ft,.tt'); if (!a) return; const i = I[a.dataset.k], t = e.target;
@@ -850,7 +852,7 @@ function forget(paths, dirs) {
   const day = new Date().toLocaleDateString('sv-SE'), size = weigh();
   me.D = [...me.D, ...paths.map(p => [day, p, size.get(p) || 0])].slice(-5000); bank(paths.map(p => [p, size.get(p) || 0]));
   for (const [k, v] of Object.entries(me.J || {})) if (paths.includes(k) || paths.includes(v.to)) delete me.J[k];
-  without(cat, paths, dirs); for (const p of paths) { delete me.F[p]; delete me.R[p]; delete me.N[p]; delete me.K[p]; LIVE.delete(p); }
+  without(cat, paths, dirs); for (const p of paths) { delete me.F[p]; delete me.R[p]; delete me.N[p]; delete me.K[p]; delete me.A[p]; LIVE.delete(p); }
   // o que ficou pode pedir outro lugar, como um convertido que agora está sozinho
   use(cat); news(); fresh();
 }
@@ -861,7 +863,7 @@ function arrive(ok, names, then) {
   if (!ok.length) return;
   const had = ok.map(([p]) => [me.R[p], me.F[p], me.N[p]]), went = remap(cat, ok, me.X, names);
   for (const [p] of ok) { delete me.R[p]; delete me.F[p]; delete me.N[p]; LIVE.delete(p); }
-  for (const [p, q] of ok) if (me.K[p]) { me.K[q] = me.K[p]; delete me.K[p]; }
+  for (const m of [me.K, me.A]) for (const [p, q] of ok) if (m[p]) { m[q] = m[p]; delete m[p]; }
   // o original guardado continua ligado ao novo, mesmo com outro nome
   { const G = new Map(ok); for (const [k, v] of Object.entries(me.J || {})) { if (G.has(v.to)) v.to = G.get(v.to); if (G.has(k)) { delete me.J[k]; if (away(G.get(k))) me.J[G.get(k)] = v; } } }
   ok.forEach(([, q], k) => {
@@ -1041,10 +1043,11 @@ $('swn').onclick = () => $('swd').close();
 $('swy').onclick = async () => {
   const [i, a, b] = swap_; $('swd').close(); player.close(); const h = await reach('readwrite'); if (!h) return;
   begin('voltar'); let bad = '', doubt = false; const dark = lamp(); try { say('Trazendo o original de volta', .5, true); await convert.undo(h, folder(h), a, b); } catch (e) { if (!e.said) console.error(e); bad = why(e); doubt = !!e.doubt; } dark();
-  if (!bad) { const e = b.e; [1, 2, 3, 4, 5].forEach(k => { e[k] = a.e[k]; }); cat.held = cat.held.filter(x => x !== a.e && x[0] !== a.p); delete me.J?.[a.p]; LIVE.delete(b.p); LIVE.delete(a.p); }
+  if (!bad) { const e = b.e; [1, 2, 3, 4, 5].forEach(k => { e[k] = a.e[k]; }); cat.held = cat.held.filter(x => x !== a.e && x[0] !== a.p); delete me.J?.[a.p]; delete me.A[b.p]; LIVE.delete(b.p); LIVE.delete(a.p); }
   end(doubt); if (!bad) fresh(); tell(bad ? `Não deu para trocar: ${bad}.` : 'O original voltou para o lugar, e o novo foi excluído.');
 };
 page.setup({
+  quality,
   tele: i => telegram.state(i), send: i => telegram.open(i),
   by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), olds: convert.count, sheet: p => convert.active(p) ? convert.panel() : episode.open(p), isVid: p => VID.test(p), intros: opening.count, opening: opening.start, duo: DUO, face: FACE, keepOld, reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
   opt: O, taken: i => taken([i]), F: () => me.F, R: () => me.R, extra: () => cat.extra || [], empty: () => cat.empty || [], held: () => cat.held || [], backer, kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
@@ -1146,13 +1149,16 @@ const JOB = {
   },
   // o novo fica com o nome e o lugar do original, que passa para os separados
   swap: ({ i, e, p }, kept, size_, min, j, s) => {
+    delete me.A[p];
     (me.J ||= {})[kept] = { to: p, k: min === undefined ? 'hevc' : 'intro', j, ...(s ? { s } : {}) };
     (cat.held ||= []).push([kept, ...e.slice(1)]); e[1] = size_; if (min === undefined) e[2] = 5; else e[4] = min; LIVE.delete(p); if (cat.same) cat.same = cat.same.map(g => g.filter(q => q !== p)).filter(g => g.length > 1);
     digest(i); formats(); todo(); if (page.now() === i.id) page.draw(); keep(); store();
   },
   both: (p, q) => { const old = (cat.held || []).find(h => h[0] === q) || size(q), j = me.J?.[q]; if (!$('ply').open && document.visibilityState === 'visible') player.show([card(p, size(p)), card(q, old)], { title: 'Compare: o novo e o original', get: live, kill, start: j?.k === 'intro' ? Math.max(0, (j.j || 0) - 4) : undefined }); },
 };
-convert.setup({ ...JOB, E, RES }); episode.setup({ E, cls, CODEC, RES, mb, day, cur, items: () => I, R: () => me.R, F: () => me.F, dest: page.dest, notes: notice.count, subs: p => { const s = p.replace(/\.\w+$/, ''); return (cat.extra || []).filter(x => isSub(x) && x.startsWith(s + '.')).length; }, change, mark, see: watch, reveal, ask,
+convert.setup({ ...JOB, E, RES, rate: done => quality.run(done.map(([p, q]) => [{ p: q, e: size(q) || (cat.held || []).find(h => h[0] === q) }, { p, e: size(p) }]).filter(([a, b]) => a.e && b.e)), pill: quality.pill });
+quality.setup({ me, keep, tell, E, gb: vol, task, busy: () => busy, file: p => live(p), linked: () => !!handle && !lost_, redraw: () => { if (page.now()) page.draw(); }, face: (a, b) => FACE(a, b) });
+episode.setup({ quality, E, cls, CODEC, RES, mb, day, cur, items: () => I, R: () => me.R, F: () => me.F, dest: page.dest, notes: notice.count, subs: p => { const s = p.replace(/\.\w+$/, ''); return (cat.extra || []).filter(x => isSub(x) && x.startsWith(s + '.')).length; }, change, mark, see: watch, reveal, ask,
   // só lê se a permissão já existe: abrir a ficha não deve pedir nada
   peek: async p => { if (LIVE.has(p)) return LIVE.get(p)(); if (!handle || off() || await handle.queryPermission?.({ mode: 'read' }) !== 'granted') return null; return (await folder(handle).file(p))?.h.getFile() || null; },
   hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), opening: opening.start, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), duo: i => convert.duo(i, I), face: (a, b) => FACE(a, b), keepOld: (i, a, b) => keepOld(i, a, b),

@@ -173,5 +173,7 @@ async function go(X) {
   if (done.length) c.fresh(); const n = done.length, left = S.X.filter(z => ['wait', 'now'].includes(z.st)).length;
   c.tell((n ? `${vids(n)} em H.265: de ${c.gb(before)} para ${c.gb(after)}. ${swap ? `${n === 1 ? 'O original está' : 'Os originais estão'} em "${REVIEW}". Compare na página do título, em "Para comparar", e escolha qual fica.` : `${n === 1 ? 'Está' : 'Estão'} na pasta "${base(dirOf(done[0][0]).split('/').includes(CONV) ? CONV : dirOf(done[0][0]))}", e ${n === 1 ? 'o original continua' : 'os originais continuam'} no lugar.`} ` : 'Nenhum vídeo foi convertido. ')
     + (vain ? `${vids(vain)} não ${vain === 1 ? 'ficaria' : 'ficariam'} bem ${vain === 1 ? 'menor, então ficou como estava' : 'menores, então ficaram como estavam'}. ` : '') + (bad.length ? `${num(bad.length)} não ${bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(bad)].join('; ')}. ` : '') + (left > 0 && (n || c.stopped()) ? `Faltaram ${num(left)}: abra de novo para continuar. ` : '') + (denied ? 'Confira se o seu usuário pode gravar nessa pasta de rede.' : ''));
+  // a nota sai logo depois, se a pessoa pediu
+  if (n && c.me.qa && !c.stopped() && !doubt) { if ($('cvd').open) $('cvd').close(); await c.rate(done); return; }
   if (n === 1 && !$('cvd').open) c.both(done[0][0], done[0][1]);
 }

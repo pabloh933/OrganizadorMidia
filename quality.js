@@ -1,0 +1,83 @@
+// Nota de qualidade do vídeo convertido, pelo VMAF da Netflix: compara com o original, quadro a quadro, em trechos espalhados.
+import { from } from './tree.js';
+import { lamp } from './mend.js';
+
+const $ = i => document.getElementById(i), base = p => p.split('/').pop(), dec = n => n.toFixed(1).replace('.', ','), vids = n => `${n} ${n === 1 ? 'vídeo' : 'vídeos'}`;
+const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const CLIPS = 12, LONG = 3, V = new URL(import.meta.url).search; let c = null, last = null;
+export const setup = x => { c = x; $('hvqa').checked = !!c.me.qa; $('hvqa').onchange = e => { c.me.qa = e.target.checked; c.keep(); }; };
+
+/* ---------- o que já foi medido ---------- */
+// me.A[caminho do convertido] = { n: nota, m: nota máxima possível, w: pior trecho, t: onde ele começa, b: tamanho, o: tamanho do original, d: dia }
+const fine = r => r && r.n >= 0 && r.m > 0 && r.b > 0;
+// vale enquanto o arquivo for o mesmo
+export const of = (p, e) => { const r = c?.me.A?.[p]; return fine(r) && r.b === e[1] ? r : null; };
+const keep = r => Math.min(100, r.n / r.m * 100), pct = r => Math.round(keep(r)), tone = n => n >= 93 ? 'g' : n >= 86 ? 'm' : 'r';
+const WORD = n => n >= 93 ? 'Difícil notar diferença' : n >= 86 ? 'Pequena diferença, mais visível em TV grande' : n >= 75 ? 'Dá para notar a perda' : 'Perda bem visível';
+export const pill = (p, e) => { const r = of(p, e); return r ? `<em class="ql ql-${tone(r.n)}" title="Nota VMAF ${dec(r.n)} de ${dec(r.m)}. ${WORD(r.n)}.">Qualidade ${pct(r)}%</em>` : ''; };
+const sum = L => { const k = (f, w = 0) => L.reduce((a, r) => a + f(r), w) / L.length; return { n: k(r => r.n), m: k(r => r.m) }; };
+const all = i => i.files.map(e => of(from(i, e), e)).filter(Boolean);
+export const title = i => { const L = all(i); if (!L.length) return ''; const s = sum(L), bad = Math.min(...L.map(r => r.n)); return `<em class="ql ql-${tone(s.n)}" title="Nota VMAF média ${dec(s.n)} de ${dec(s.m)}">Qualidade ${pct(s)}%</em>${L.length > 1 ? ` <small>média de ${vids(L.length)}${bad < 86 && s.n >= 86 ? `, o pior com ${dec(bad)}` : ''}</small>` : ''}`; };
+// linha para a ficha do vídeo
+export const line = (p, e) => { const r = of(p, e); return r ? `${pill(p, e).replace('>Qualidade ', '>')} do original. Nota VMAF ${dec(r.n)}. ${WORD(r.n)}.` : ''; };
+// pares que fazem sentido medir: o corte da intro e outras versões têm tempos diferentes
+export const fit = L => L.filter(([, b]) => b.k === undefined || b.k === 'hevc');
+
+/* ---------- medir ---------- */
+function crew(n) {
+  const W = []; let dead = null; const fail = e => { dead ||= e; for (const w of W) w.bad?.(dead); };
+  for (let k = 0; k < n; k++) { const w = new Worker(new URL('./vmaf.js' + V, import.meta.url), { type: 'module' }); w.onerror = e => { e.preventDefault(); fail(Error('o medidor não abriu neste navegador')); }; W.push(w); }
+  const ask = (w, m, beat) => new Promise((ok, no) => { if (dead) { no(dead); return; } w.bad = no; w.onmessage = e => { if (e.data.beat) beat(e.data.beat); else ok(e.data); }; w.postMessage(m); });
+  return { W, ask, fail, end: () => W.forEach(w => w.terminate()) };
+}
+let turn = 0;
+async function measure(team, a, b, secs, on, stop) {
+  const n = Math.max(1, Math.min(CLIPS, Math.floor(secs / (LONG * 1.5)))), d = Math.min(LONG, secs), J = Array.from({ length: n }, (_, k) => ({ k: 0, top: k % 4 === 0, t: Math.max(0, Math.round((secs * (k + .5) / n - d / 2) * 1000) / 1000) })), R = [], k = ++turn;
+  let next = 0, seen = Date.now(); const show = () => on(J.reduce((s, j) => s + Math.min(1, j.k), 0) / n); let halt; const watch = setInterval(() => { if (stop()) halt(Error('parado')); else if (Date.now() - seen > 120000) halt(Error('o vídeo parou de responder')); }, 300);
+  const end = new Promise((_, no) => { halt = no; }); end.catch(() => {});
+  try {
+    await Promise.race([end, Promise.all(team.W.map(async w => {
+      while (next < n && !stop()) {
+        const j = J[next++], r = await team.ask(w, { id: k, a, b, k, t: j.t, d, top: j.top }, q => { j.k = q / (d * 24); seen = Date.now(); show(); }); seen = Date.now(); j.k = 1; show();
+        if (r.bad) throw Error(r.bad === 'codec' ? 'este navegador não abre um dos dois vídeos' : r.bad === 'size' ? 'os dois têm tamanhos de imagem diferentes' : 'o medidor não conseguiu ler o vídeo'); if (r.S.length) R.push({ t: j.t, ...r });
+      }
+    }))]);
+  } finally { clearInterval(watch); }
+  if (stop()) throw Error('parado'); const F = R.flatMap(r => r.S), T = R.flatMap(r => r.T || []), lost = R.reduce((s, r) => s + r.lost, 0);
+  if (F.length < 12 || !T.length || lost > F.length * .2) throw Error('os quadros dos dois não batem'); const avg = L => L.reduce((s, x) => s + x, 0) / L.length, bad = R.map(r => [avg(r.S), r.t]).sort((x, y) => x[0] - y[0])[0], r1 = x => Math.round(x * 10) / 10;
+  return { n: r1(avg(F)), m: r1(Math.max(avg(F), avg(T))), w: r1(bad[0]), t: Math.round(bad[1]) };
+}
+// L: pares [original, convertido]
+export async function run(L) {
+  L = fit(L); if (!L.length) { c.tell('Para medir, é preciso ter o original e o convertido. Aqui só há um deles.'); return; }
+  if (!self.Worker || !self.VideoDecoder) { c.tell('Para medir, use o Chrome ou o Edge de um computador.'); return; }
+  if (c.busy()) { c.tell('Espere terminar, ou clique em Parar.'); return; }
+  const bad = [], ok = [], t0 = Date.now();
+  await c.task(async (say, stop) => {
+    const dark = lamp(); let team = null; say('Abrindo os vídeos', 0);
+    try {
+      for (let n = 0; n < L.length && !stop(); n++) {
+        const [a, b] = L[n], name = base(b.p), show = k => { const q = (n + k) / L.length, left = q > .04 ? (Date.now() - t0) / q * (1 - q) / 1000 : 0; say(`Medindo a qualidade${L.length > 1 ? ` ${n + 1} de ${L.length}` : ''}: ${name}, ${Math.round(k * 100)}%${left > 5 ? `. Faltam uns ${left < 90 ? Math.round(left / 5) * 5 + ' s' : Math.round(left / 60) + ' min'}` : ''}`, q); }; show(0);
+        try {
+          const x = await c.file(a.p), y = x && await c.file(b.p); if (!x || !y) { if (!c.linked()) return; throw Error('não foi encontrado na pasta'); }
+          const M = await import('mediabunny'), secs = Math.min(...await Promise.all([x, y].map(f => new M.Input({ source: new M.BlobSource(f), formats: M.ALL_FORMATS }).computeDuration())));
+          team ||= crew(Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 2)));
+          const r = await measure(team, x, y, secs, show, stop); (c.me.A ||= {})[b.p] = { ...r, b: b.e[1], o: a.e[1], d: new Date().toLocaleDateString('sv') }; c.keep(); ok.push([a, b]); c.redraw();
+        } catch (e) { if (e.message === 'parado' || stop()) break; console.error(e); bad.push([name, e.name === 'Error' ? e.message : 'não consegui ler o vídeo']); team?.end(); team = null; }
+      }
+    } finally { team?.end(); dark(); }
+  });
+  if (!ok.length && !bad.length) return;
+  if (ok.length) panel(ok, bad); else c.tell(`Não deu para medir: ${[...new Set(bad.map(x => x[1]))].join('; ')}.`);
+}
+
+/* ---------- resultado ---------- */
+export function panel(L, bad = []) {
+  const { E } = c, R = L.map(([a, b]) => [a, b, of(b.p, b.e)]).filter(x => x[2]); if (!R.length) return; last = R; const s = sum(R.map(x => x[2])), was = R.reduce((t, x) => t + x[0].e[1], 0), is = R.reduce((t, x) => t + x[1].e[1], 0), k = pct(s), worst = R.reduce((x, y) => y[2].w < x[2].w ? y : x);
+  $('qln').innerHTML = `<div class="qbig ql-${tone(s.n)}"><strong>${k}%</strong><span>da qualidade do original</span></div><div><b>${WORD(s.n)}</b><p>Perdeu ${100 - k}% da qualidade e ficou ${Math.round((1 - is / Math.max(1, was)) * 100)}% menor: ${c.gb(was)} para ${c.gb(is)}.</p><p class="sub">Nota VMAF ${dec(s.n)}. O máximo possível ${R.length > 1 ? 'nestes vídeos' : 'neste vídeo'} é ${dec(s.m)}.</p></div>`;
+  $('qll').innerHTML = R.map(([a, b, r], n) => `<div class="cp"><div><b>${E(base(b.p))}</b><span>${c.gb(a.e[1])} <i>→</i> ${c.gb(b.e[1])}. Nota ${dec(r.n)}. Pior trecho: ${dec(r.w)}, em ${clock(r.t)}</span></div>${pill(b.p, b.e)}<button data-qw="${n}">Ver o pior trecho</button></div>`).join('') + bad.map(([n, w]) => `<div class="cp"><div><b>${E(n)}</b><span>Não deu para medir: ${E(w)}.</span></div></div>`).join('');
+  $('qlw').textContent = worst[2].w < 86 && worst[2].n >= 86 ? `Antes de apagar ${R.length > 1 ? 'os originais' : 'o original'}, veja o trecho de ${clock(worst[2].t)}${R.length > 1 ? ` de "${base(worst[1].p)}"` : ''}: foi o que mais perdeu.` : ''; $('qlw').hidden = !$('qlw').textContent;
+  if (!$('qld').open) $('qld').showModal(); $('qld').scrollTop = 0;
+}
+$('qlz').onclick = () => $('qld').close();
+$('qll').onclick = e => { const n = e.target.dataset.qw; if (n === undefined) return; const [a, b, r] = last[n]; $('qld').close(); c.face(a, { ...b, start: r.t }); };

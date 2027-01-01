@@ -97,6 +97,8 @@ A leitura acontece no navegador. Nenhum vídeo sai do computador sem você manda
 | `float.js` | avisos que flutuam no pé da tela e somem sozinhos |
 | `sync.js` | junta o que foi feito em duas máquinas, por arquivos em `.organizador`, dentro da pasta |
 | `update.js` | avisa quando há versão nova e recarrega a página |
+| `quality.js` | nota de qualidade do convertido: escolhe os trechos, mede e mostra |
+| `vmaf.js` | trabalhador que abre os dois vídeos e calcula o VMAF com `lib/vmaf.wasm` (código em `tools/vmaf`) |
 | `telegram.js` | envio de um título para um grupo do Telegram, com um robô do usuário |
 | `opening.js` | tirar a intro |
 | `folders.js` | visão de pastas em Organizar |
