@@ -53,7 +53,7 @@ const code = ep => ep ? `T${ep.s} E${ep.e.join('-')}${ep.l || ''}` : '';
 
 function file(i, m, h) {
   const { E, mb, info, tools } = c, [src, to, e, , twin] = m, now_ = side ? to : src, sub = e[2] < 0, mark = c.F()[src], r = c.R()[src] || {}, ep = !sub && i.c !== 'F' ? episodeOf(cut(now_, h)) || episodeOf(e[0]) : null, on = pick.has(src);
-  const conv = e[0].startsWith(CONV + '/'), ql = sub ? '' : c.quality.pill(src, e), tag = mark === 'dup' ? '<em class="z-rev">Duplicata</em>' : mark === 'rev' ? '<em class="z-rev">Para revisar</em>' : twin && side ? '<em>Outra versão</em>' : c.R()[src] ? '<em class="z-ok">Ajustado</em>' : conv ? '<em class="z-ok">Convertido</em>' : '';
+  const conv = e[0].startsWith(CONV + '/'), ql = sub ? '' : c.quality.mark(src, e), tag = mark === 'dup' ? '<em class="z-rev">Duplicata</em>' : mark === 'rev' ? '<em class="z-rev">Para revisar</em>' : twin && side ? '<em>Outra versão</em>' : c.R()[src] ? '<em class="z-ok">Ajustado</em>' : conv ? '<em class="z-ok">Convertido</em>' : '';
   const row = `<div class="fi${on ? ' on' : ''}${mark && mark !== 'keep' ? ' out' : ''}" data-p="${E(src)}" draggable="true">${sub ? '<span class="ckp"></span>' : `<input type="checkbox" class="ckp" ${on ? 'checked' : ''} aria-label="Selecionar ${E(base(src))}">`}<span class="num">${code(ep)}</span><div>${sub ? `<span>${E(base(now_))}</span>` : `<button class="epn" data-ep="${E(src)}" title="Ver o que dá para fazer com este vídeo">${E(base(now_))}</button>`}${side && base(src) !== base(to) ? `<small>hoje: ${E(base(src))}</small>` : ''}<small>${sub ? c.kind(src) : info(e)}</small></div>${ql}${tag}${sub ? '' : `<span class="tl"><button data-pen title="Ajustar" aria-label="Ajustar" aria-expanded="${pen === src}">${PEN}</button>${/\.mkv$/i.test(src) ? `<button data-scis title="Dividir este vídeo" aria-label="Dividir este vídeo">${CUT}</button>` : ''}${e[2] === 4 && c.olds(i, new Set([src])) ? '<button class="h5" data-hv1 title="Converter para H.265">H.265</button>' : ''}</span>`}${tools(src)}</div>`;
   if (pen !== src) return row;
   const q = episodeOf(e[0]), S = r.s ?? q?.s ?? (seasonOfFolder(e[0]) || ''), N = r.e ?? q?.e[0] ?? '';
@@ -132,7 +132,7 @@ ${bulk}${told(cards.get(dir), false)}${box(dir)}${void_(dir)}${dupl(same.filter(
 <div class="ur"><select id="ud" aria-label="Pasta de destino">${c.pickD(p)}</select>${c.pickS(p)}</div>
 <p class="up"><span>Hoje</span> ${E(i.id)}<br><span>Vai ficar</span> <b>${E(home(i))}</b> <button class="lk" data-u="pad">Mudar padrão</button></p>
 <p class="fm">${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}. ${c.fm(i)}</p>
-${(q => q ? `<p class="qtl">${q}</p>` : '')(c.quality.title(i))}
+${(q => q ? `<p class="qtl">${q}</p>` : '')(c.quality.head(i))}
 ${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${c.T[f]}</span>`).join('')}</div>` : ''}
 ${[i.o, ...i.auto].filter(Boolean).map(n => `<p class="note">${E(n)}</p>`).join('')}
 <div class="ug"><button class="pri" data-u="apply" ${ch ? '' : 'disabled'}>Organizar esta pasta agora</button>${hev_}${int_}${tele_}${i.v === 1 ? c.see(from(i, i.files[0])) : ''}${c.spot(i.loose ? i.id : i.id + '/')}<button class="del" data-delt="${i.ix}">Excluir título</button></div></div></div>

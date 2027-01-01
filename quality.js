@@ -18,7 +18,26 @@ export const pill = (p, e) => { const r = of(p, e); return r ? `<em class="ql ql
 const sum = L => { const k = (f, w = 0) => L.reduce((a, r) => a + f(r), w) / L.length; return { n: k(r => r.n), m: k(r => r.m) }; };
 const all = i => i.files.map(e => of(from(i, e), e)).filter(Boolean);
 export const title = i => { const L = all(i); if (!L.length) return ''; const s = sum(L), bad = Math.min(...L.map(r => r.n)); return `<em class="ql ql-${tone(s.n)}" title="Nota VMAF média ${dec(s.n)} de ${dec(s.m)}">Qualidade ${pct(s)}%</em>${L.length > 1 ? ` <small>média de ${vids(L.length)}${bad < 86 && s.n >= 86 ? `, o pior com ${dec(bad)}` : ''}</small>` : ''}`; };
+// Sem um original para comparar, a nota é estimada pelo formato, pela resolução e pela taxa de dados. As curvas saíram de 164 medições VMAF
+// com trechos de 11 vídeos (desenhos e filmes), gravados em várias taxas e comparados com o 1080p de origem. Erro típico: 4 pontos em 1080p, 7 em 480p.
+const CURVE = { 4: { 1080: [100, 12.2, .5], 720: [100, 13.7, .3], 480: [100, 20, .25] }, 5: { 1080: [100, 10.7, .35], 720: [98.5, 11.9, .35], 480: [84.5, 2.9, 1.1] } }, SOUND = { 2160: .6, 1080: .4, 720: .25, 480: .15 }, TOP = 98.5;
+export function guess(e) {
+  const [, mb, cod, res, min] = e; if (!(mb > 0 && cod > 0 && res > 0 && min > 0)) return null; const h = res >= 2160 ? 2160 : res >= 1080 ? 1080 : res >= 720 ? 720 : 480, all = mb * 8 / min / 60;
+  // tira o som da conta; formato antigo precisa de mais dados para a mesma imagem; 4K é visto como numa TV 1080p
+  const r = Math.max(all * .5, all - SOUND[h]) * (cod < 4 ? .6 : 1) / (h === 2160 ? 1.6 : 1), [cap, a, b] = CURVE[cod >= 5 && cod < 8 ? 5 : 4][Math.min(h, 1080)];
+  return { v: Math.max(20, Math.min(TOP, cap - a * r ** -b)), h, all };
+}
+const near5 = v => Math.round(v / TOP * 20) * 5, tint = v => near5(v) >= 90 ? 'g' : near5(v) >= 80 ? 'm' : 'r', LOOK = v => near5(v) >= 90 ? 'Imagem boa' : near5(v) >= 80 ? 'Imagem razoável' : 'Imagem fraca', mbs = x => x.toFixed(1).replace('.', ',') + ' Mb/s';
+const soft = (v, long) => `<em class="ql ql-${tint(v)} est" title="Estimativa pelo formato, pela resolução e pela taxa de dados. ${LOOK(v)}.">${long ? 'Qualidade cerca de ' : '≈ '}${near5(v)}%</em>`;
+// selo da linha do vídeo: a nota medida, se houver, ou a estimada
+export const mark = (p, e) => { const g = pill(p, e); if (g) return g; const q = guess(e); return q ? soft(q.v) : ''; };
+// topo da página do título: o que foi medido e, para o resto, a estimativa
+export const head = i => {
+  const G = i.files.filter(e => !of(from(i, e), e)).map(guess).filter(Boolean), done = title(i); if (!G.length) return done; const v = G.reduce((s, q) => s + q.v, 0) / G.length, low = Math.min(...G.map(q => q.v)), R = [...new Set(G.map(q => q.h))], all = G.reduce((s, q) => s + q.all, 0) / G.length;
+  return `${done ? done + '<br>' : ''}${soft(v, 1)} <small>${LOOK(v)}. Estimada ${done || G.length > 1 ? `em ${vids(G.length)}` : ''} pela taxa de ${mbs(all)}${R.length === 1 ? ` em ${R[0] === 480 ? '480p ou menos' : R[0] === 2160 ? '4K' : R[0] + 'p'}` : ''}${near5(low) < near5(v) - 5 ? `. O mais fraco tem cerca de ${near5(low)}%` : ''}.</small>`;
+};
 // linha para a ficha do vídeo
+export const sheet = (p, e) => { const m = line(p, e); if (m) return m; const q = guess(e); return q ? `${soft(q.v)} ${LOOK(q.v)}. É uma estimativa por ${mbs(q.all)}: pode variar uns ${q.h >= 1080 ? 5 : 10} pontos.${q.h < 1080 ? ` Aqui ${q.h === 480 ? 'a resolução baixa' : 'a resolução 720p'} também pesa.` : ''}` : ''; };
 export const line = (p, e) => { const r = of(p, e); return r ? `${pill(p, e).replace('>Qualidade ', '>')} do original. Nota VMAF ${dec(r.n)}. ${WORD(r.n)}.` : ''; };
 // pares que fazem sentido medir: o corte da intro e outras versões têm tempos diferentes
 export const fit = L => L.filter(([, b]) => b.k === undefined || b.k === 'hevc');
