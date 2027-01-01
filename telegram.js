@@ -107,13 +107,66 @@ async function send(i, o, say, stop) {
 
 /* ---------- tela ---------- */
 export async function setup(x) { c = x; make = x.fake || null; const o = await c.take('telegram'); if (o) { K = { ...K, ...o.K }; R = o.R || {}; } fill(); c.redraw(); }
-function fill() { for (const k of ['id', 'hash', 'token', 'D', 'S', 'F', 'seasons', 'final']) $('tg_' + k).value = K[k] || ''; $('tgt').textContent = ''; steps(true); }
-// marca o que já foi preenchido e deixa aberto só o próximo passo
-function steps(go) {
-  const v = k => $('tg_' + k).value.trim(), ok = { 1: v('token'), 2: v('id') && v('hash'), 3: v('D') || v('S') || v('F'), 4: v('seasons') || v('final') }, D = [...document.querySelectorAll('.tgs')]; for (const d of D) d.classList.toggle('ok', !!ok[d.dataset.ts]);
-  const next = D.find(d => !ok[d.dataset.ts] && d.dataset.ts !== '4'); if (go) for (const d of D) d.open = d === next;
-  $('tgp').textContent = next ? 'Leva uns 10 minutos e é uma vez só. Faça os passos em ordem e, no fim, clique em Salvar e testar.' : 'Tudo preenchido. Clique em Salvar e testar para conferir. Os passos continuam aqui se precisar.';
+/* assistente: um passo por vez. O que é colado vira só o que interessa, e o texto some da tela. */
+let step = 1, bot = '', spy = 0;
+export const findToken = t => (t.match(/\b\d{6,}:[\w-]{30,}/) || [])[0] || '';
+export const findApp = t => ({ id: (t.match(/api_id\D{0,20}?(\d{4,})/i) || [])[1] || '', hash: (t.match(/api_hash[^0-9a-f]{0,20}?([0-9a-f]{32})\b/i) || t.match(/\b([0-9a-f]{32})\b/i) || [])[1] || '' });
+const ask = async (m, q = '') => { const j = await (await fetch(`https://api.telegram.org/bot${K.token}/${m}${q}`)).json(); if (!j.ok) throw Object.assign(Error(j.description || ''), { code: j.error_code }); return j.result; };
+const groups = () => K.D || K.S || K.F, say = t => { $('tgt').textContent = t; };
+function fill() {
+  for (const k of ['D', 'S', 'F', 'seasons', 'final']) $('tg_' + k).value = K[k] || '';
+  if (!/\d/.test($('tguser').firstChild.textContent)) $('tguser').firstChild.textContent = `meu_backup_${1e4 + Math.floor(Math.random() * 9e4)}_bot`;
+  say(''); go(!K.token ? 1 : !(K.id && K.hash) ? 2 : !groups() ? 3 : 4);
 }
+function go(n) {
+  step = n; for (const s of document.querySelectorAll('.tgz')) s.hidden = +s.dataset.tz !== n; for (const k of ['tgp1', 'tgp2', 'tgp3']) $(k).value = '';
+  $('tgp').textContent = n < 4 ? `Passo ${n} de 3` : 'Conectado'; $('tgback').hidden = n === 1; $('tgtest').hidden = n !== 4; $('tgx').hidden = !K.token; $('tgmore').hidden = n !== 4; if (n === 3) seek();
+}
+const open_ = () => $('cfg').open && !document.querySelector('[data-pane="tg"]').hidden;
+// Passo 3: pergunta ao Telegram em que grupo o robô entrou.
+async function seek() {
+  const me = ++spy; $('tgs3').textContent = 'Esperando você adicionar o robô…'; if (!bot) try { bot = (await ask('getMe')).username; } catch (e) { if (e.code === 401) { K.token = ''; await store(); go(1); say('O Telegram não aceitou esse robô. Copie de novo a mensagem do BotFather.'); return; } }
+  $('tgadd').href = bot ? `https://t.me/${bot}?startgroup&admin=manage_topics+pin_messages` : 'https://t.me/';
+  while (me === spy && step === 3) {
+    if (open_()) try {
+      const U = await ask('getUpdates', '?timeout=0'), L = U.flatMap(u => [u.my_chat_member?.chat, u.message?.chat]).filter(x => x?.type === 'supergroup' || x?.type === 'group'); if (me !== spy || step !== 3) return; if (L.length && await join(L[L.length - 1].id, me)) return;
+    } catch (e) { console.warn(e.message); }
+    await new Promise(ok => setTimeout(ok, 3000));
+  }
+}
+// Confere o grupo e as permissões. Só passa quando está tudo certo.
+async function join(id, me) {
+  let g, m; try { g = await ask('getChat', `?chat_id=${encodeURIComponent(id)}`); m = await ask('getChatMember', `?chat_id=${encodeURIComponent(id)}&user_id=${K.token.split(':')[0]}`); } catch { $('tgs3').textContent = 'O robô não está nesse grupo. Clique em "Adicionar o robô ao grupo".'; return false; } if (me && (me !== spy || step !== 3)) return true;
+  const no = !g.is_forum ? `Achei o grupo "${g.title}", mas os Tópicos estão desligados. No Telegram: abra o grupo, Editar, e ligue Tópicos.` : m.status !== 'administrator' ? `Achei o grupo "${g.title}", mas o robô não é administrador. Clique no botão de novo e confirme.` : !m.can_manage_topics ? `Achei o grupo "${g.title}". Falta ligar a permissão "Gerenciar tópicos" do robô, em Administradores.` : '';
+  if (no) { $('tgs3').textContent = no; return false; }
+  spy++; for (const k of 'DSF') K[k] ||= String(g.id); await store(); fill(); c.redraw(); test(); return true;
+}
+async function test() {
+  $('tgtest').disabled = true; say('Conferindo a conexão…');
+  try {
+    const t = await client(), u = await t.getMe(), L = [`Robô @${u.username} conectado.`], G = new Map();
+    for (const k of Object.keys(KIND)) if (K[k]) { const p = parse(K[k]).chat; G.set(p, [...(G.get(p) || []), KIND[k]]); }
+    for (const [p, n] of G) { const g = await t.getChat(p); L.push(`Grupo${G.size > 1 ? ` de ${n.join(' e ')}` : ''}: "${g.title}"${g.isForum ? '' : ', mas sem tópicos ligados'}.`); }
+    for (const [k, n] of [['seasons', 'temporadas'], ['final', 'finalizado']]) if (K[k]) try { const s = await t.getStickerSet(pack(K[k])); L.push(`Stickers de ${n}: "${s.title}", ${s.stickers.length}.`); } catch (x) { L.push(`Stickers de ${n}: ${why(x)}.`); }
+    say(L.join(' '));
+  } catch (x) {
+    console.error(x); const r = why(x); if (/api_id/.test(r)) { K.id = K.hash = ''; await store(); go(2); } else if (/token/.test(r)) { K.token = ''; bot = ''; await store(); go(1); } say(`Não conectou: ${r}.`);
+  } finally { $('tgtest').disabled = false; }
+}
+$('tgp1').oninput = async () => {
+  const v = $('tgp1').value, t = findToken(v); if (!v.trim()) return; if (!t) { say('Não achei a chave nesse texto. Copie a mensagem em que o BotFather diz "Done!" ou "Use this token".'); return; }
+  const old = K.token; $('tgp1').value = ''; say('Conferindo o robô…'); K.token = t; try { bot = (await ask('getMe')).username; } catch (e) { K.token = old; say(e.code === 401 ? 'O Telegram não aceitou essa chave. Copie a mensagem inteira de novo.' : 'Não consegui falar com o Telegram. Confira a internet e cole de novo.'); return; }
+  await store(); c.redraw(); go(!(K.id && K.hash) ? 2 : !groups() ? 3 : 4); say(`Robô @${bot} encontrado.`); if (step === 4) test();
+};
+$('tgp2').oninput = async () => {
+  const v = $('tgp2').value, a = findApp(v); if (!v.trim()) return; if (!a.id || !a.hash) { say('Não achei a autorização nesse texto. Na página do Telegram com "App api_id", selecione tudo, copie e cole aqui.'); return; }
+  $('tgp2').value = ''; K.id = a.id; K.hash = a.hash; await store(); c.redraw(); go(groups() ? 4 : 3); say('Autorização guardada.'); if (step === 4) test();
+};
+$('tgp3').oninput = async () => { const l = parse($('tgp3').value); if (!l) return; $('tgs3').textContent = 'Conferindo o grupo…'; await join(typeof l.chat === 'string' ? '@' + l.chat : l.chat); };
+$('tgback').onclick = () => { spy++; say(''); go(step - 1); }; $('tgtest').onclick = test;
+$('tgbf').href = 'https://t.me/BotFather?text=' + encodeURIComponent('/newbot');
+document.querySelector('[data-pane="tg"]').addEventListener('click', async e => { const b = e.target.closest('[data-cp]'); if (!b) return; const t = b.firstChild.textContent, m = b.lastChild; try { await navigator.clipboard.writeText(t); m.textContent = 'Copiado'; } catch { const r = document.createRange(); r.selectNodeContents(b.firstChild); getSelection().removeAllRanges(); getSelection().addRange(r); m.textContent = 'Selecionado'; } setTimeout(() => { m.textContent = 'Copiar'; }, 1800); });
+if (/Mac|iPhone|iPad/.test(navigator.platform)) { document.querySelector('[data-sel]').textContent = '⌘A'; document.querySelector('[data-cop]').textContent = '⌘C'; }
 // o que dizer no botão da página do título
 export const state = i => { const r = R[i.id]; if (!r?.t) return { t: 'Enviar para o Telegram', n: 0 }; const n = left(i, r).length; return n ? { t: 'Continuar no Telegram', n } : { t: 'No Telegram', n: 0, all: true }; };
 // os arquivos mudaram de lugar ou de nome pelo site: a conta do que já subiu vai junto
@@ -124,7 +177,7 @@ export function moved(ok, went) {
 }
 let now = null, turn = 0;
 export async function open(i) {
-  if (c.busy()) { c.tell('Espere terminar, ou clique em Parar.'); return; } if (!ready() || !room(i)) { c.config('tg'); $('tgt').textContent = (ready() ? `Falta o link do grupo de ${KIND[i.c]}. Pode ser o mesmo dos outros.` : ''); return; }
+  if (c.busy()) { c.tell('Espere terminar, ou clique em Parar.'); return; } if (!ready() || !room(i)) { c.config('tg'); if (ready() && groups()) { $('tgmore').open = true; say(`Falta o grupo de ${KIND[i.c]}. Cole o link em Mais opções.`); } return; }
   now = i; const me = ++turn, r = R[i.id], name = c.cur(i).n, S = order(i), all = S.flatMap(x => x.L), W = left(i, r), big = W.filter(x => x.e[1] * 1e6 > MAX), { E } = c, fresh = !r?.t;
   $('tgh').textContent = fresh ? `Enviar "${name}" para o Telegram` : `"${name}" no Telegram`; $('tgnew').hidden = !fresh; $('tgold').hidden = true; for (const b of $('tgm').querySelectorAll('[data-tm]')) b.setAttribute('aria-pressed', b.dataset.tm === 'new'); $('tgm').hidden = !fresh; $('tglink').value = '';
   $('tgname').value = (i.loose ? name : base(i.id)).slice(0, 120); $('tgtext').value = caption(name, String(yearOf(name) || ''), ''); pic(c.img(i));
@@ -153,22 +206,9 @@ $('tgy').onclick = async () => {
   dark(); c.redraw(); const r = R[i.id], n = r ? left(i, r).length - (out?.big || 0) : 0, ok = out?.ok || 0, halt = err?.message === 'parado';
   c.tell((ok ? `${vids(ok)} ${ok === 1 ? 'enviado' : 'enviados'} para o Telegram. ` : halt ? 'Parado. ' : 'Nenhum vídeo foi enviado. ') + (out?.note || '') + (out?.bad.length ? `${num(out.bad.length)} não ${out.bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(out.bad)].join('; ')}. ` : '') + (err && !halt ? `Parei porque ${why(err)}. ` : '') + (out?.big ? `${vids(out.big)} acima de 2 GB ${out.big === 1 ? 'ficou' : 'ficaram'} de fora. ` : '') + (n > 0 ? `Faltam ${num(n)}: clique em "Continuar no Telegram".` : ''));
 };
-// Ajustes
-$('tgf').oninput = () => steps();
-// um campo que falta dentro de um passo fechado precisa aparecer
-const show = n => { for (const d of document.querySelectorAll('.tgs')) d.open = +d.dataset.ts === n; };
+// Mais opções
 $('tgf').onsubmit = async e => {
-  e.preventDefault(); const v = k => $('tg_' + k).value.trim(), say = t => { $('tgt').textContent = t; }, N = { id: v('id').replace(/\D/g, ''), hash: v('hash'), token: v('token'), D: v('D'), S: v('S'), F: v('F'), seasons: v('seasons'), final: v('final') };
-  if (!/^\d+:[\w-]{30,}$/.test(N.token)) { show(1); say('O token do robô tem este jeito: 123456789:AAE… Copie inteiro do @BotFather.'); return; }
-  if (!N.id || !/^[0-9a-f]{32}$/i.test(N.hash)) { show(2); say('Confira o api_id, que só tem números, e o api_hash, que tem 32 letras e números.'); return; }
-  for (const k of 'DSF') if (N[k] && !parse(N[k])) { show(3); say('O link do grupo não está certo. Copie o link de uma mensagem do grupo: ele tem este jeito, https://t.me/c/1234567890/5'); return; } if (!N.D && !N.S && !N.F) { show(3); say('Falta o link do grupo.'); return; }
-  for (const k of ['seasons', 'final']) if (N[k] && !pack(N[k])) { show(4); say('O link dos stickers tem este jeito: https://t.me/addstickers/NomeDoPacote'); return; }
-  K = N; await store(); sets.clear(); c.redraw(); $('tgsave').disabled = true; say('Conectando ao Telegram…');
-  try {
-    const t = await client(), u = await t.getMe(), L = [`Robô @${u.username} conectado.`];
-    for (const [k, n] of Object.entries(KIND)) if (N[k]) { const g = await t.getChat(parse(N[k]).chat); L.push(`Grupo de ${n}: "${g.title}"${g.isForum ? '' : ', mas sem tópicos ligados'}.`); }
-    for (const [k, n] of [['seasons', 'temporadas'], ['final', 'finalizado']]) if (N[k]) try { const s = await t.getStickerSet(pack(N[k])); L.push(`Stickers de ${n}: "${s.title}", ${s.stickers.length}.`); } catch (x) { L.push(`Stickers de ${n}: ${why(x)}.`); }
-    steps(true); say(L.join(' '));
-  } catch (x) { console.error(x); say(`Salvo, mas não conectou: ${why(x)}.`); } finally { $('tgsave').disabled = false; }
+  e.preventDefault(); const v = k => $('tg_' + k).value.trim(); for (const k of 'DSF') if (v(k) && !parse(v(k))) { say('Esse link de grupo não está certo. Copie o link de uma mensagem do grupo.'); return; } for (const k of ['seasons', 'final']) if (v(k) && !pack(v(k))) { say('O link dos stickers tem este jeito: https://t.me/addstickers/NomeDoPacote'); return; }
+  for (const k of ['D', 'S', 'F', 'seasons', 'final']) K[k] = v(k); await store(); sets.clear(); c.redraw(); if (!groups()) { fill(); return; } test();
 };
-$('tgx').onclick = async () => { if (!confirm('Apagar deste navegador as chaves do robô? O que já foi enviado continua anotado.')) return; const t = tg; tg = null; key = ''; K = { id: '', hash: '', token: '', F: '', S: '', D: '', seasons: '', final: '' }; await store(); try { await t?.destroy?.(); } catch { /* já estava fora */ } for (const d of await indexedDB.databases?.() || []) if (/telegram-\d+/.test(d.name)) indexedDB.deleteDatabase(d.name); fill(); c.redraw(); };
+$('tgx').onclick = async () => { if (!confirm('Apagar deste navegador a chave do robô e começar do zero? O que já foi enviado continua anotado.')) return; spy++; const t = tg; tg = null; key = ''; bot = ''; K = { id: '', hash: '', token: '', F: '', S: '', D: '', seasons: '', final: '' }; await store(); try { await t?.destroy?.(); } catch { /* já estava fora */ } for (const d of await indexedDB.databases?.() || []) if (/telegram-\d+/.test(d.name)) indexedDB.deleteDatabase(d.name); fill(); c.redraw(); };
