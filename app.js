@@ -494,7 +494,7 @@ document.addEventListener('click', async e => {
 /* ---------- controles ---------- */
 let at_ = 'org'; const now = () => at_;
 const VIEWS = ['org', 'pas', 'dup', 'lim', 'bak', 'gap', 'fmt', 'fim'];
-const tab = v => { at_ = v; page.leave(true); document.body.classList.toggle('noshelf', v !== 'org'); document.querySelectorAll('aside [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); backup.draw(); if (v === 'fim') todo(0); };
+const tab = v => { at_ = v; page.leave(true); document.body.classList.toggle('noshelf', v !== 'org'); document.querySelectorAll('aside [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (v === 'pas' ? 'fim' : v))); for (const s of VIEWS) $(s).hidden = s !== v; tree(); tidy(); dupes(); backup.draw(); if (v === 'fim') todo(0); };
 // Abre uma aba sempre do começo: Organizar mostra a estante, e as outras já mostram o conteúdo delas. No celular o menu fica em cima, então a página desce até ele acabar.
 // janela de ajustes. pane: con, pad, cap, end, pc ou ver
 function config(pane) {
@@ -533,7 +533,7 @@ $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('o
 addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
 
 /* ---------- árvore de pastas ---------- */
-const open = new Set(), KEYS = { ren: 'or', all: 'oa' };
+const open = new Set(), KEYS = { ren: 'or', all: 'oall' };
 let nodes = [], drag = null;
 const side = () => me.opt.side;
 const files = n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'vídeo' : 'vídeos'}`;
@@ -725,7 +725,7 @@ $('dmove').onclick = () => {
   carry({
     title: D.length === 1 ? 'Mover 1 duplicata' : `Mover ${D.length.toLocaleString('pt-BR')} duplicatas`, text: `Vão para a pasta "${DUPS}", com o mesmo caminho de antes. Nada é apagado, e dá para devolver depois. São ${gb(tot)}.`, go: 'Mover', verb: 'Separando',
     jobs: D.map(p => ({ from: p, to: apart(DUPS + '/' + legal(p)), mb: size.get(p) ?? -1 })), after: ok => arrive(ok),
-    said: n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'cópia foi' : 'cópias foram'} para a pasta "${DUPS}". `, later: () => tell('Continuam marcadas. Baixe a lista de mudanças na aba Pastas e mande no chat do Claude.'),
+    said: n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'cópia foi' : 'cópias foram'} para a pasta "${DUPS}". `, later: () => tell('Continuam marcadas. Baixe a lista de mudanças em Meu plano e mande no chat do Claude.'),
   });
 };
 // botões de um grupo de cópias, na aba Duplicatas e na página do título
@@ -965,7 +965,7 @@ function nest(L) {
   carry({
     L, names: true, name: one ? cur(L[0]).n : '', title: one ? 'Criar pasta e colocar o vídeo dentro' : `Criar pasta para ${L.length} vídeos`, text: one ? 'A legenda com o mesmo nome vai junto.' : 'Cada vídeo ganha a própria pasta. As legendas vão junto.',
     go: one ? 'Criar pasta' : `Criar ${L.length} pastas`, verb: 'Colocando na pasta', jobs: [], after: ok => arrive(ok, new Map(L.map(i => [i.id, { n: one ? $('mn').value.replace(/[/\\:*?"<>|]/g, '').trim() || i.n : cur(i).n }]))), said: (n, ok) => { const k = new Set(ok.map(o => dirOf(o[1]))).size; return `${k} ${k === 1 ? 'pasta criada' : 'pastas criadas'}, com o vídeo dentro. `; },
-    later: () => { decide(L.filter(i => by.get(i.id)).map(i => [i, { s: 'ok', ...(one ? { n: $('mn').value.trim() || i.n } : {}) }])); tell('Ficou no plano. Baixe a lista de mudanças na aba Pastas e mande no chat do Claude.'); },
+    later: () => { decide(L.filter(i => by.get(i.id)).map(i => [i, { s: 'ok', ...(one ? { n: $('mn').value.trim() || i.n } : {}) }])); tell('Ficou no plano. Baixe a lista de mudanças em Meu plano e mande no chat do Claude.'); },
   });
 }
 $('mn').oninput = plan;
@@ -1024,6 +1024,7 @@ function todo(ms = 200) {
     $('plan').innerHTML = w.n ? `<div class="wd"><h3>${head}</h3><p>Nada mudou na pasta ainda, e nenhum vídeo será apagado.</p>${t > 1 ? says(w) : ''}<button data-tsv>Baixar lista de mudanças</button></div><h2>Título por título</h2>${L.slice(0, n).map(([i, X]) => { const y = describe(X), { out } = space(X); return `<details class="wt"><summary><b>${E(cur(i).n)}</b><span>${y.n.toLocaleString('pt-BR')} ${y.n === 1 ? 'arquivo' : 'arquivos'}${out ? `, economiza ${vol(out)}` : ''}</span></summary>${says(y)}<button data-ti="${i.ix}">Abrir e ajustar</button></details>`; }).join('')}${L.length > n ? `<button class="more" data-moret>Mostrar mais ${Math.min(60, L.length - n)}</button>` : ''}` : '<p class="sub">Nada no plano ainda. Abra um título e clique em Aplicar, ou use "Aplicar sugestões simples" na aba Organizar.</p>';
   }, ms);
 }
+document.querySelector('main').addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) visit(b.dataset.ir); });
 $('todo').onclick = e => { if ('todo' in e.target.dataset) visit('fim'); };
 $('plan').onclick = e => { const d = e.target.dataset; if ('moret' in d) { more.todo = (more.todo || 40) + 60; todo(0); } else if ('tsv' in d) $('tsv').onclick(); };
 
@@ -1064,7 +1065,7 @@ function apply(i, P) {
     title: `Organizar "${cur(i).n}" na pasta`, text: `${L.length.toLocaleString('pt-BR')} ${L.length === 1 ? 'arquivo muda' : 'arquivos mudam'} de lugar ou de nome, ${gb(tot)}. Nenhum vídeo é apagado.`, sum: says(describe(P)), go: 'Aplicar agora', verb: 'Organizando',
     note: h ? `Atenção: ${h === 1 ? '1 vídeo desta pasta tem um nome que o Chrome não mostra e vai ficar' : `${h} vídeos desta pasta têm nomes que o Chrome não mostra e vão ficar`} na pasta antiga. Melhor renomear no servidor primeiro: veja em Limpeza.` : '',
     jobs: L.map(m => ({ from: m[0], to: m[1], mb: m[2][2] < 0 ? -1 : m[2][1] })), after: ok => settle(i, P, ok),
-    said: () => 'Pasta organizada. ', later: () => { if (by.get(i.id) === i) decide([[i, { s: 'ok' }]]); tell('Ficou no plano. Baixe a lista de mudanças na aba Pastas e mande no chat do Claude.'); },
+    said: () => 'Pasta organizada. ', later: () => { if (by.get(i.id) === i) decide([[i, { s: 'ok' }]]); tell('Ficou no plano. Baixe a lista de mudanças em Meu plano e mande no chat do Claude.'); },
   });
 }
 // Depois de mover os arquivos de um título. P é o plano, ok o que deu certo.
