@@ -89,7 +89,7 @@ export async function able(kind = KIND.hevc) {
 }
 
 // w é o arquivo aberto para gravar. Devolve o que serve para conferir. Erros com skip são motivos para deixar o vídeo como está.
-export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, on, stop, limit = 1 } = {}) {
+export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, on, stop, peek, limit = 1 } = {}) {
   const h = await rd(file, 0, 4096), [i0, n0] = idAt(h, 0); if (i0 !== EBML) throw no('não é um MKV');
   const [s0, m0] = sizeAt(h, n0), e0 = n0 + m0 + s0, [i1, n1] = idAt(h, e0), [s1, m1] = sizeAt(h, e0 + n1); if (i1 !== SEG) throw no('a estrutura do arquivo é desconhecida');
   const seg = e0 + n1 + m1, end = s1 < 0 ? file.size : seg + s1; if (end > file.size + 1) throw no('o arquivo está incompleto');
@@ -126,7 +126,7 @@ export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, 
       const t = T.get(c.timestamp); if (t === undefined || t <= seen) { die(bad('os quadros saíram fora de ordem')); return; } T.delete(c.timestamp); seen = t; made++;
       const d = new Uint8Array(c.byteLength); c.copyTo(d); ready.push({ t, key: c.type === 'key', d });
     } }); enc.configure(conf);
-    dec = new VideoDecoder({ error: die, output: f => {
+    dec = new VideoDecoder({ error: die, output: f => { peek?.(f);
       try {
         if (fail) return; const r = f.visibleRect;
         if (!look) look = { w: r.width, h: r.height, dw: f.displayWidth, dh: f.displayHeight };
@@ -172,7 +172,7 @@ export async function convert(file, w, { level = LEVEL.media, kind = KIND.hevc, 
         if (!fed && !key) continue; const s = us(t); if (T.has(s)) throw no('há quadros com o mesmo tempo'); T.set(s, t); fed++;
         const body = c.b.subarray(r + 3, z); dec.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: s, data: v.pre.length ? cat([v.pre, body]) : body }));
         while (!fail && !stop?.() && (dec.decodeQueueSize > 30 || enc.encodeQueueSize > 12)) { const t = performance.now(); await once(dec.decodeQueueSize > 30 ? dec : enc, 'dequeue'); if (performance.now() - t > 450) alive(); }
-        if (fail) throw fail; if (fed % 48 === 0) { on?.((c.pos + k.at - seg) / (end - seg), fed); if (stop?.()) throw Error('parado'); }
+        if (fail) throw fail; if (fed % 48 === 0) { on?.((c.pos + k.at - seg) / (end - seg), fed, pos); if (stop?.()) throw Error('parado'); }
       }
       queue.push(q); await drain();
     }
