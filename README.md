@@ -10,7 +10,7 @@ Site que analisa uma pasta de filmes, séries e desenhos direto no navegador.
 - Lê o começo dos vídeos para dizer se são H.264, H.265 ou outro formato, com resolução e duração.
 - Mostra episódios e temporadas que faltam, repetidos, nomes fora do padrão e sobras de download.
 - Sugere nome e pasta de destino. Você decide: aplicar, manter ou revisar.
-- Abre cada título em uma página só dele: temporadas como subpastas em que se entra com um clique, episódios que faltam no lugar, e ajuste de temporada, número, nome e pasta de cada arquivo, um a um ou vários de uma vez. O botão **Organizar esta pasta agora** aplica só aquele título.
+- Abre cada título em uma página só dele: temporadas como subpastas em que se entra com um clique, episódios que faltam no lugar, e ajuste de temporada, número, nome e pasta de cada arquivo, um a um ou vários de uma vez. O botão **Organizar agora** aplica só aquele título.
 - Explica em frases o que será feito, com antes e depois: em cada título, no total do plano e na tela de confirmação.
 - Tem um padrão de nomes editável: nome, ano, qualidade, formato e origem, por categoria, com exemplos dos próprios títulos. As pastas de temporada podem ser `1 Temporada`, `Temporada 01` ou `Season 01`.
 - Troca nomes de episódio em inglês pelo título em português, buscado no TheTVDB e na Wikipédia, com a tradução do navegador como último recurso.
@@ -95,6 +95,7 @@ A leitura acontece no navegador. Nenhum vídeo sai do computador sem você manda
 | `episode.js` | ficha de um vídeo |
 | `explorer.js` | no Windows, o link que abre o Explorador na pasta do arquivo |
 | `float.js` | avisos que flutuam no pé da tela e somem sozinhos |
+- `calm.js`: tela simples ou completa, menus "Mais", quadros que abrem, "?" e filtros recolhidos.
 | `sync.js` | junta o que foi feito em duas máquinas, por arquivos em `.organizador`, dentro da pasta |
 | `update.js` | avisa quando há versão nova e recarrega a página |
 | `quality.js` | nota de qualidade do convertido: escolhe os trechos, mede e mostra |
