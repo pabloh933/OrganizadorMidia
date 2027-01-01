@@ -696,7 +696,10 @@ function dupes() {
   }).join('') || `<p>${ALL.length ? 'Nenhuma duplicata com esses filtros.' : cat.same ? 'Nenhuma duplicata encontrada.' : 'Clique em "Reler a pasta" para procurar arquivos iguais.'}</p>`;
   $('dtw').innerHTML = crowd('diff', 'Mesmo número, episódios diferentes', 'O número se repete, mas os títulos não combinam. É provável que seja só numeração errada, então não trato como duplicata. Compare antes de tirar qualquer um.', INS.diff, group) +
     crowd('twice', 'Mesmo título em mais de uma pasta', 'Pastas diferentes que parecem ser da mesma série ou do mesmo filme.', INS.twice, L => `<div class="gr2">${L.map(i => `<div class="cp"><div><b>${E(i.n)}</b><small>${E(i.id)}</small><span>${i.v} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}</span></div><button data-ti="${i.ix}">Abrir</button></div>`).join('')}</div>`);
-  $('dhe').innerHTML = crowd('held', 'Já separadas no servidor', `Estão em "${DUPS}", na pasta principal, ou em "${REVIEW}", dentro da pasta de cada título. Confira com calma, devolva o que quiser e exclua o resto.`, H, h => `<div class="cp"><div><b>${E(base(h[0]))}</b><small>${E(dirOf(h[0]))}</small><span>${h[2] ? info(h) : mb(h[1])}</span></div><button data-back="${E(h[0])}">Devolver</button>${tools(h[0])}</div>`, H.length ? `${strays().length ? `<p class="wn"><b>${strays().length === 1 ? '1 arquivo está' : `${strays().length.toLocaleString('pt-BR')} arquivos estão`} na pasta "${REVIEW}" da principal.</b> Agora cada um fica na pasta de onde saiu. <button class="pri" data-rehome>Levar para a pasta de cada um</button></p>` : ''}<p class="sub"><b>${gb(H.reduce((a, h) => a + h[1], 0))}</b> no total. <button class="del" data-delheld>Excluir ${H.length === 1 ? 'esse arquivo' : `os ${H.length.toLocaleString('pt-BR')}`}</button></p>` : '');
+  // pastas com mais de um arquivo separado: dá para devolver a pasta inteira
+  const to_ = backer(), G = new Map(); for (const h of H) { const k = aside(h[0]), a = to_(h[0]).split('/'); if (a.length < 3) continue; const id = k + '|' + a.slice(0, catOf(a[0]) ? 2 : 1).join('/'), g = G.get(id) || G.set(id, [0, 0]).get(id); g[0]++; g[1] += h[1]; }
+  const sets_ = [...G].filter(x => x[1][0] > 1).map(([id, [n, t]]) => { const [k, p] = [id.slice(0, id.indexOf('|')), id.slice(id.indexOf('|') + 1)]; return `<div class="cp"><div><b>${E(base(p))}</b><small>${E(dirOf(p))} em "${k}"</small><span>${files(n)}, ${gb(t)}</span></div><button data-backt="${E(p)}" data-backk="${E(k)}">Devolver a pasta inteira</button></div>`; }).join('');
+  $('dhe').innerHTML = crowd('held', 'Já separadas no servidor', `Estão em "${DUPS}", na pasta principal, ou em "${REVIEW}", dentro da pasta de cada título. Confira com calma, devolva o que quiser e exclua o resto.`, H, h => `<div class="cp"><div><b>${E(base(h[0]))}</b><small>${E(dirOf(h[0]))}</small><span>${h[2] ? info(h) : mb(h[1])}</span></div><button data-back="${E(h[0])}">Devolver</button>${tools(h[0])}</div>`, H.length ? `${strays().length ? `<p class="wn"><b>${strays().length === 1 ? '1 arquivo está' : `${strays().length.toLocaleString('pt-BR')} arquivos estão`} na pasta "${REVIEW}" da principal.</b> Agora cada um fica na pasta de onde saiu. <button class="pri" data-rehome>Levar para a pasta de cada um</button></p>` : ''}<p class="sub"><b>${gb(H.reduce((a, h) => a + h[1], 0))}</b> no total. <button class="del" data-delheld>Excluir ${H.length === 1 ? 'esse arquivo' : `os ${H.length.toLocaleString('pt-BR')}`}</button></p>${sets_}` : '');
 }
 for (const k of ['dq', 'dk', 'ds']) $(k).oninput = dupes;
 $('rule').onchange = e => { opt('rule', e.target.value); dupes(); };
@@ -742,10 +745,15 @@ function rehome() {
 }
 // um nome que ainda não existe, com número se precisar
 function apart_(p, used = new Set()) { const T = taken([]), no = k => used.has(k) || T(k) !== undefined; let q = p; for (let n = 2; no(q.toLowerCase()); n++) q = p.replace(/(\.\w+)?$/, ` (${n})$1`); return q; }
+// Para onde um arquivo separado volta: a pasta de onde saiu ou, se o título mudou de nome depois, a pasta atual dele.
+function backer() {
+  const N = new Map(); for (const i of I) if (!i.loose) { const k = i.id.split('/')[0] + '|' + cleanName(i.r).toLowerCase(); N.set(k, N.has(k) ? null : i.id); }
+  return p => { const o = origin(p), a = o.split('/'), v = catOf(a[0]) ? 1 : 0; if (a.length < v + 2 || owner(by, o)) return o; const id = N.get(a[0] + '|' + cleanName(a[v]).toLowerCase()); return id ? id + '/' + a.slice(v + 1).join('/') : o; };
+}
 function giveBack(P) {
-  const size = new Map(cat.held.map(h => [h[0], h[1]]));
+  const size = new Map(cat.held.map(h => [h[0], h[1]])), to_ = backer();
   carry({
-    title: 'Devolver ao lugar de antes', text: 'O arquivo volta para a pasta de onde saiu.', go: 'Devolver', verb: 'Devolvendo', held: true, jobs: P.map(p => ({ from: p, to: origin(p), mb: size.get(p) ?? -1 })),
+    title: P.length === 1 ? 'Devolver ao lugar de antes' : `Devolver ${P.length.toLocaleString('pt-BR')} arquivos`, text: P.length === 1 ? 'O arquivo volta para a pasta de onde saiu.' : 'Cada arquivo volta para a pasta de onde saiu.', go: 'Devolver', verb: 'Devolvendo', held: true, jobs: P.map(p => ({ from: p, to: to_(p), mb: size.get(p) ?? -1 })),
     after: ok => arrive(ok), said: n => `${n} ${n === 1 ? 'arquivo devolvido' : 'arquivos devolvidos'}. `,
   });
 }
@@ -965,7 +973,7 @@ $('my').onclick = async () => {
 };
 document.addEventListener('click', e => {
   const b = e.target.closest?.('button'); if (!b || !cat) return; const d = b.dataset;
-  if ('rehome' in d && b.closest('#tit')) rehome(); else if ('hid' in d) { page.leave(true); outside(true); tab('lim'); $('hid').open = true; $('hid').scrollIntoView({ block: 'center' }); }
+  if ('rehome' in d && b.closest('#tit')) rehome(); else if ('backt' in d) { const to_ = backer(); giveBack((cat.held || []).filter(h => aside(h[0]) === (d.backk || DUPS) && to_(h[0]).startsWith(d.backt + '/')).map(h => h[0])); } else if ('hid' in d) { page.leave(true); outside(true); tab('lim'); $('hid').open = true; $('hid').scrollIntoView({ block: 'center' }); }
   else if (d.ti) page.open(I[d.ti]); else if (d.ep) { if (convert.active(d.ep)) convert.panel(); else episode.open(d.ep); } else if (d.see) watch(d.see); else if (d.dir) reveal(d.dir); else if (d.mkd) nest([I[d.mkd]]); else if ('mka' in d) nest(I.filter(i => i.loose));
 });
 
@@ -1020,7 +1028,7 @@ $('swy').onclick = async () => {
 page.setup({
   tele: i => telegram.state(i), send: i => telegram.open(i),
   by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), olds: convert.count, sheet: p => convert.active(p) ? convert.panel() : episode.open(p), isVid: p => VID.test(p), intros: opening.count, opening: opening.start, duo: DUO, face: FACE, keepOld, reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
-  opt: O, taken: i => taken([i]), F: () => me.F, R: () => me.R, extra: () => cat.extra || [], empty: () => cat.empty || [], kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
+  opt: O, taken: i => taken([i]), F: () => me.F, R: () => me.R, extra: () => cat.extra || [], empty: () => cat.empty || [], held: () => cat.held || [], backer, kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
   done, gauge: (L, i) => gauge(space(L), i && me.G[i.id]), weight: P => { const S = new Set(P); return I.reduce((a, i) => a + i.files.reduce((t, e) => t + (S.has(from(i, e)) ? e[1] : 0), 0), 0); }, out: L => space(L).out, later: LATER, vol, spare,
   onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
 });

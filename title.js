@@ -90,7 +90,7 @@ export function draw() {
   const old = document.activeElement, act = old?.id, spot = [old?.value, old?.selectionStart, old?.selectionEnd], A = $('u1'), typed = ['bs', 'be', 'bd'].map(k => [k, $(k)?.value]);
   const bar = (n, of, what) => `<div class="ub"><button data-u="back">← ${dir === null ? E(c.above() || 'Voltar') : E(p.n)}</button><span>${n + 1} de ${of}</span><em class="seal">✓ Organizado</em><button data-u="prev" ${n < 1 ? 'disabled' : ''}>${what} anterior</button><button data-u="next" ${n >= of - 1 ? 'disabled' : ''}>Próxim${what === 'Título' ? 'o título' : 'a pasta'}</button><button id="undo5" data-u="undo" ${c.canUndo() ? '' : 'disabled'}>Desfazer</button>${c.reread ? '<button data-u="again">Reler só esta pasta</button>' : ''}</div>`;
   const view = `<div class="seg" role="group" aria-label="Visão da pasta"><button data-side1="0" aria-pressed="${!side}">Como está</button><button data-side1="1" aria-pressed="${!!side}">Como vai ficar</button></div><label>Ordem <select id="us"><option value="n">por nome</option><option value="t"${sort === 't' ? ' selected' : ''}>maiores primeiro</option><option value="d"${sort === 'd' ? ' selected' : ''}>mais novos primeiro</option></select></label>`;
-  const bulk = `<div class="us" ${pick.size ? '' : 'hidden'}><b>${pick.size} ${pick.size === 1 ? 'selecionado' : 'selecionados'}${pick.size ? `, ${c.vol(c.weight(pick))}` : ''}</b>${i.c === 'F' ? '' : `<label>Temporada <input type="number" id="bs" min="0" max="999"></label><button data-b="s">Mudar</button><label>Numerar a partir de <input type="number" id="be" min="0" max="9999" value="1"></label><button data-b="e">Numerar</button>`}<label>Pasta <input id="bd" placeholder="Ex.: Extras"></label><button data-b="d">Colocar</button>${c.olds(i, pick) ? '<button data-b="hevc">Converter para H.265</button>' : ''}${c.intros(i, pick) ? '<button data-b="intro">Tirar intro</button>' : ''}<button data-b="dup">Marcar como duplicata</button><button data-b="rev">Para revisar</button><button data-b="orig">Voltar ao automático</button><button class="kil" data-b="del">Excluir</button></div>`;
+  const bulk = `<div class="us" ${pick.size ? '' : 'hidden'}><b>${pick.size} ${pick.size === 1 ? 'selecionado' : 'selecionados'}${pick.size ? `, ${c.vol(c.weight(pick))}` : ''}</b>${i.c === 'F' ? '' : `<label>Temporada <input type="number" id="bs" min="0" max="999"></label><button data-b="s">Mudar</button><label>Numerar a partir de <input type="number" id="be" min="0" max="9999" value="1"></label><button data-b="e">Numerar</button>`}<label>Pasta <input id="bd" placeholder="Ex.: Extras"></label><button data-b="d">Colocar</button>${c.olds(i, pick) ? '<button data-b="hevc">Converter para H.265</button>' : ''}${c.intros(i, pick) ? '<button data-b="intro">Tirar intro</button>' : ''}${[['dup', 'Marcar como duplicata', 'Desmarcar duplicata'], ['rev', 'Para revisar', 'Desmarcar para revisar']].map(([k, a, b]) => { const n = [...pick].filter(p => c.F()[p] === k).length; return (n < pick.size ? `<button data-b="${k}">${a}</button>` : '') + (n ? `<button data-b="un${k}" class="unm">${b}${n < pick.size ? ` <small>${n}</small>` : ''}</button>` : ''); }).join('')}<button data-b="orig">Voltar ao automático</button><button class="kil" data-b="del">Excluir</button></div>`;
   const all_ = `<button data-u="all">${pick.size ? 'Limpar seleção' : 'Selecionar tudo'}</button>`;
   const src_ = dir === null ? null : new Set(cards.get(dir).map(m => m[0])), foreign = english(i, c.R()).filter(x => !src_ || src_.has(x.src)).length;
   const many_ = doubles(i, c.R(), c.me.N).filter(x => !src_ || src_.has(x.src)).map(x => x.src), cut_ = many_.length ? `<button data-u="cut">Dividir episódios <small>${many_.length}</small></button>` : '';
@@ -110,11 +110,18 @@ export function draw() {
   const far_ = two_.some(([a]) => /^para revisar\/.+\//i.test(a.p));
   const face_ = two_.length ? `<section class="duo2"><h2>Para comparar <small>${two_.length}</small></h2><p class="sub">Assista aos dois lado a lado e escolha qual fica. Nada sai da pasta sem você confirmar.${far_ ? ' <button data-rehome>Trazer os originais para esta pasta</button>' : ''}</p>${two_.slice(0, wide2 ? 999 : 8).map(([a, b]) => `<div class="cp" data-a="${E(a.p)}" data-z="${E(b.p)}"><div><b>${E(base(b.p))}</b><span>${b.k === 'intro' ? `Sem a intro: ${b.cut ? `<b class="okt">${b.cut < 90 ? `${Math.round(b.cut)} s` : `${Math.round(b.cut / 60)} min`} a menos</b>` : `${a.e[4]} <i>→</i> <b class="okt">${b.e[4]} min</b>`}, ${c.mb(a.e[1])} <i>→</i> ${c.mb(b.e[1])}` : `${b.k === 'novo' ? 'Outra versão' : 'Convertido'}: ${c.vol(a.e[1])} <i>→</i> <b class="okt">${c.vol(b.e[1])}</b>, ${Math.round(Math.abs(1 - b.e[1] / Math.max(1, a.e[1])) * 100)}% ${b.e[1] > a.e[1] ? 'maior' : 'menor'}`}${a.held ? '. O original está em "Para revisar"' : ''}</span></div><button class="pri" data-cmp2>Comparar</button><button data-win>Ficar com o novo</button><button data-lose>Ficar com o original</button></div>`).join('')}${two_.length > 8 && !wide2 ? `<button class="more" data-all2>Mostrar os ${two_.length}</button>` : ''}</section>` : '';
   const void_ = d => { const root = i.loose ? '' : i.id + '/' + (d === null ? '' : d ? d + '/' : ''), L = root && !(d !== null && side) ? c.empty().filter(p => p.startsWith(root)) : []; return L.length ? `<section class="emp"><h2>Pastas vazias <small>${L.length}</small></h2>${L.length > 1 ? `<p class="sub"><button class="del" data-dele="${E(root)}">Excluir as ${L.length} pastas vazias</button></p>` : ''}${L.slice(0, 30).map(p => `<div class="cp"><div><b>${E(p.slice(i.id.length + 1))}</b></div><button class="del" data-deld="${E(p)}">Excluir</button></div>`).join('')}</section>` : ''; };
+  // o que está marcado para sair, com o desmarcar do lado, e o que já saiu e dá para devolver
+  const mine_ = d => d === null ? i.files.map(e => from(i, e)) : cards.get(d).filter(m => m[2][2] >= 0).map(m => m[0]);
+  const flags = d => {
+    const P = mine_(d), L = [['dup', 'como duplicata', 'vai para a pasta', 'vão para a pasta', DUPS], ['rev', 'para revisar', 'vai para', 'vão para', REVIEW]].map(([k, a, one, all, to]) => { const n = P.filter(p => c.F()[p] === k).length; return n ? `<p class="flg"><span><b>${many(n)} ${n === 1 ? 'marcado' : 'marcados'} ${a}</b>${P.length > 1 && n === P.length ? ` (${d === null ? 'o título inteiro' : 'a pasta inteira'})` : ''}. Ao organizar, ${n === 1 ? one : all} "${to}".</span><button data-unm="${k}">Desmarcar${n > 1 ? ' todos' : ''}</button></p>` : ''; });
+    const H = d === null && !i.loose && c.held().some(h => aside(h[0]) === DUPS) ? (t => c.held().filter(h => aside(h[0]) === DUPS && t(h[0]).startsWith(i.id + '/')))(c.backer()) : []; if (H.length) L.push(`<p class="flg"><span><b>${H.length === 1 ? '1 arquivo deste título já está' : `${H.length} arquivos deste título já estão`} na pasta "${DUPS}".</b></span><button data-backt="${E(i.id)}">Devolver ${H.length === 1 ? 'para cá' : 'todos para cá'}</button></p>`);
+    return L.join('');
+  };
   if (dir !== null) {
     const src = new Set(cards.get(dir).map(m => m[0]));
     A.innerHTML = `${bar(at2, S.length, 'Pasta')}
 <h2 class="cr"><button class="nt" data-u="up">${E(p.n)}</button><i>/</i>${E(dir)}</h2>
-${face_}<div class="uf">${view}${pt_}${cut_}${say_}${hev_}${int_}${old_}${all_}${side ? '' : c.spot((i.loose ? dirOf(i.id) : i.id) + '/' + dir + '/')}</div>
+${flags(dir)}${face_}<div class="uf">${view}${pt_}${cut_}${say_}${hev_}${int_}${old_}${all_}${side ? '' : c.spot((i.loose ? dirOf(i.id) : i.id) + '/' + dir + '/')}</div>
 ${bulk}${told(cards.get(dir), false)}${box(dir)}${void_(dir)}${dupl(same.filter(g => g.some(x => src.has(x.p))))}`;
   } else A.innerHTML = `${bar(at, all.length, 'Título')}
 <div class="uh"><div class="uc"><div class="cv" data-cv="${i.ix}">${c.pic(i)}</div><button data-c="${i.ix}">Trocar capa</button></div>
@@ -127,7 +134,7 @@ ${[i.o, ...i.auto].filter(Boolean).map(n => `<p class="note">${E(n)}</p>`).join(
 <div class="ug"><button class="pri" data-u="apply" ${ch ? '' : 'disabled'}>Organizar esta pasta agora</button>${hev_}${int_}${tele_}${i.v === 1 ? c.see(from(i, i.files[0])) : ''}${c.spot(i.loose ? i.id : i.id + '/')}<button class="del" data-delt="${i.ix}">Excluir título</button></div></div></div>
 <div class="duo">${told(M, true)}
 ${st.gaps.length || i.m?.length ? `<div class="mis um"><b>Falta</b><ul>${[...st.gaps, ...(i.m || []).map(x => x.replace(/^Falta: /, ''))].map(g => `<li>${E(g)}</li>`).join('')}</ul>${st.gaps.length ? c.HINT : ''}</div>` : ''}</div>
-${face_}
+${flags(null)}${face_}
 <div class="uf">${view}${i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>'}${pt_}${cut_}${say_}${old_}${all_}</div>
 ${bulk}
 ${grid.length ? `<div class="fds">${grid.map(x => x[2]).join('')}</div>` : ''}
@@ -175,6 +182,7 @@ $('u1').addEventListener('click', e => {
   else if (d.side1) { side = +d.side1; draw(); }
   else if (d.s && t.closest('.ur')) c.decide([[i, { s: c.cur(i).s === d.s ? '' : d.s }]]);
   else if ('pen' in d) { for (const k of ['pes', 'pee', 'pet', 'pen', 'ped']) dirty.delete(k); pen = pen === row.dataset.p ? '' : row.dataset.p; draw(); }
+  else if (d.unm) c.mark((dir === null ? i.files.map(e => from(i, e)) : inside(dir)).filter(p => c.F()[p] === d.unm).map(p => [p, undefined]));
   else if ('scis' in d) c.cut(i, [row.dataset.p]);
   else if ('hv1' in d) c.hevc(i, new Set([row.dataset.p]));
   else if ('orig' in d) adjust([row.dataset.p], () => null);
@@ -184,7 +192,7 @@ $('u1').addEventListener('click', e => {
     else if (d.b === 'e') { const v = int('be'); if (v != null) adjust(P, (r, p) => { r.e = v + P.indexOf(p); return r; }); }
     else if (d.b === 'd') { const v = clean($('bd').value); if (!v) c.tell('Escreva o nome da pasta.'); else adjust(P, r => { delete r.s; r.d = v; return r; }); }
     else if (d.b === 'orig') { c.change(P.map(p => ['R', p, undefined]).concat(P.filter(p => ['dup', 'rev'].includes(c.F()[p])).map(p => ['F', p, undefined]))); }
-    else if (d.b === 'intro') c.opening(i, new Set(P)); else if (d.b === 'hevc') c.hevc(i, new Set(P)); else if (d.b === 'del') c.ask(P.length === 1 ? 'Excluir este arquivo da pasta?' : `Excluir ${P.length} arquivos da pasta?`, P);
+    else if (d.b === 'undup' || d.b === 'unrev') c.mark(P.filter(p => c.F()[p] === d.b.slice(2)).map(p => [p, undefined])); else if (d.b === 'intro') c.opening(i, new Set(P)); else if (d.b === 'hevc') c.hevc(i, new Set(P)); else if (d.b === 'del') c.ask(P.length === 1 ? 'Excluir este arquivo da pasta?' : `Excluir ${P.length} arquivos da pasta?`, P);
     else c.mark(P.map(p => [p, d.b]));
   } else if (d.file) { const p = t.closest('[data-f]').dataset.f; c.mark([[p, c.F()[p] === d.file ? undefined : d.file]]); }
   else c.onGroup(t, c.groups(i));
