@@ -4,7 +4,6 @@ import * as M from './lib/mediabunny.min.mjs';
 let mod = null, pair = null, key = '';
 // a libvmaf só pede ao sistema o que não precisa de verdade: arquivos, ambiente e relógio
 async function engine() {
-  mod ||= await WebAssembly.compileStreaming(fetch(new URL('./lib/vmaf.wasm', import.meta.url))).catch(async () => WebAssembly.compile(await (await fetch(new URL('./lib/vmaf.wasm', import.meta.url))).arrayBuffer()));
   let x; const wasi = new Proxy({}, { get: (_, k) => k === 'proc_exit' ? n => { throw Error('vmaf parou: ' + n); } : k === 'fd_write' ? (fd, io, n, out) => { const d = new DataView(x.memory.buffer); let t = 0; for (let i = 0; i < n; i++) t += d.getUint32(io + 8 * i + 4, true); d.setUint32(out, t, true); return 0; } : () => 8 });
   x = (await WebAssembly.instantiate(mod, { wasi_snapshot_preview1: wasi })).exports; x._initialize?.(); return x;
 }
@@ -51,4 +50,5 @@ async function clip({ a, b, k, t, d, top }) {
   } finally { p?.close(); q?.close(); await ia.return?.(); await ib.return?.(); }
   if (!n) return { S: [], lost }; const S = close(x, n); free.push(x); let T = null; if (z) { T = close(z, n); free.push(z); } return { S, T, lost };
 }
-onmessage = async e => { try { postMessage({ id: e.data.id, ...await clip(e.data) }); } catch (x) { console.error(x); postMessage({ id: e.data.id, bad: x.codec ? 'codec' : x.size ? 'size' : 'erro', text: String(x?.message || x) }); } };
+// o programa vem pronto da página: os medidores dividem o mesmo, e ele só é preparado uma vez
+onmessage = async e => { mod = e.data.mod || mod; if (!e.data.id) return; try { postMessage({ id: e.data.id, ...await clip(e.data) }); } catch (x) { console.error(x); postMessage({ id: e.data.id, bad: x.codec ? 'codec' : x.size ? 'size' : 'erro', text: String(x?.message || x) }); } };

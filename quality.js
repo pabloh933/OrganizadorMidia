@@ -24,9 +24,12 @@ export const line = (p, e) => { const r = of(p, e); return r ? `${pill(p, e).rep
 export const fit = L => L.filter(([, b]) => b.k === undefined || b.k === 'hevc');
 
 /* ---------- medir ---------- */
-function crew(n) {
+let prog = null;
+const load = () => prog ||= (async () => { const r = await fetch(new URL('./lib/vmaf.wasm' + V, import.meta.url)); if (!r.ok) throw Error('não consegui baixar o medidor'); return WebAssembly.compile(await r.arrayBuffer()); })().catch(e => { prog = null; throw e; });
+async function crew(n) {
+  const mod = await load();
   const W = []; let dead = null; const fail = e => { dead ||= e; for (const w of W) w.bad?.(dead); };
-  for (let k = 0; k < n; k++) { const w = new Worker(new URL('./vmaf.js' + V, import.meta.url), { type: 'module' }); w.onerror = e => { e.preventDefault(); fail(Error('o medidor não abriu neste navegador')); }; W.push(w); }
+  for (let k = 0; k < n; k++) { const w = new Worker(new URL('./vmaf.js' + V, import.meta.url), { type: 'module' }); w.onerror = e => { e.preventDefault(); fail(Error('o medidor não abriu neste navegador')); }; w.postMessage({ mod }); W.push(w); }
   const ask = (w, m, beat) => new Promise((ok, no) => { if (dead) { no(dead); return; } w.bad = no; w.onmessage = e => { if (e.data.beat) beat(e.data.beat); else ok(e.data); }; w.postMessage(m); });
   return { W, ask, fail, end: () => W.forEach(w => w.terminate()) };
 }
@@ -61,7 +64,7 @@ export async function run(L) {
         try {
           const x = await c.file(a.p), y = x && await c.file(b.p); if (!x || !y) { if (!c.linked()) return; throw Error('não foi encontrado na pasta'); }
           const M = await import('mediabunny'), secs = Math.min(...await Promise.all([x, y].map(f => new M.Input({ source: new M.BlobSource(f), formats: M.ALL_FORMATS }).computeDuration())));
-          team ||= crew(Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 2)));
+          team ||= await crew(Math.max(2, Math.min(CLIPS, (navigator.hardwareConcurrency || 4) - 3)));
           const r = await measure(team, x, y, secs, show, stop); (c.me.A ||= {})[b.p] = { ...r, b: b.e[1], o: a.e[1], d: new Date().toLocaleDateString('sv') }; c.keep(); ok.push([a, b]); c.redraw();
         } catch (e) { if (e.message === 'parado' || stop()) break; console.error(e); bad.push([name, e.name === 'Error' ? e.message : 'não consegui ler o vídeo']); team?.end(); team = null; }
       }
