@@ -25,6 +25,7 @@ import * as opening from './opening.js';
 import * as episode from './episode.js';
 import { lamp, mend } from './mend.js';
 import * as telegram from './telegram.js';
+import * as explorer from './explorer.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -902,17 +903,25 @@ async function compare(all, n) {
 
 /* ---------- abrir na pasta ---------- */
 $('fa').value = me.at;
-if (WIN) { $('fa').placeholder = 'Ex.: \\\\servidor\\midia ou Z:\\midia'; $('fih').textContent = 'Com o endereço preenchido, "Abrir na pasta" copia o caminho do arquivo. No Explorador de Arquivos, tecle Ctrl + L, cole e tecle Enter. Fica salvo só neste navegador.'; }
+if (WIN) { $('fa').placeholder = 'Ex.: \\\\servidor\\midia ou Z:\\midia'; $('fih').textContent = 'O endereço é opcional. Sem ele, a configuração pergunta onde está a pasta. Fica salvo só neste navegador.'; $('fxp').hidden = false; }
 $('ff2').onsubmit = e => { e.preventDefault(); me.at = $('fa').value.trim().replace(/[/\\]+$/, ''); keep(); tell(me.at ? 'Endereço salvo.' : 'Endereço removido.'); };
+const own_ = () => { const at = me.at || ''; return (/^smb:\/\//i.test(at) ? '\\\\' + at.slice(6) : at).replaceAll('/', '\\'); };
+let want = ''; // o que a pessoa quer abrir, para o botão de teste
+// por uma moldura escondida, para a página não achar que está saindo no meio de uma conversão
+const launch = p => { $('xpf')?.remove(); const f = document.createElement('iframe'); f.id = 'xpf'; f.hidden = true; f.src = explorer.link(cat.root, p); document.body.append(f); };
+function setupX(p = '') { want = p; $('cfg').close(); $('xpm').textContent = ''; $('xpyes').hidden = true; $('xpc').hidden = !own_(); $('xpd').showModal(); }
+$('xpg').onclick = async () => { const t = explorer.script(cat.root, own_()); try { await navigator.clipboard.writeText(t); $('xpm').textContent = 'Comando copiado. Agora cole no PowerShell e tecle Enter.'; } catch { save(new Blob([t], { type: 'text/plain' }), 'abrir-na-pasta.txt'); $('xpm').textContent = 'O comando foi salvo em um arquivo. Abra, copie tudo e cole no PowerShell.'; } };
+$('xpt').onclick = () => { launch(want); $('xpm').textContent = 'Se o Chrome perguntar, marque "Sempre permitir" e clique em Abrir. O Explorador abriu?'; $('xpyes').hidden = false; };
+$('xpyes').onclick = () => { me.xp = true; keep(); $('xpd').close(); tell('Pronto. "Abrir na pasta" agora abre o Explorador direto.'); };
+$('xpn').onclick = () => $('xpd').close();
+$('xpc').onclick = () => { $('xpd').close(); copyPath(want); };
+$('xpr').onclick = async () => { me.xp = false; keep(); try { await navigator.clipboard.writeText(explorer.undo); $('xpm').textContent = 'Comando para remover copiado. Cole no PowerShell e tecle Enter.'; } catch { $('xpm').textContent = 'O navegador não deixou copiar.'; } };
+$('fxb').onclick = () => { if (cat) setupX(); };
+async function copyPath(p) { const d = p.slice(0, p.lastIndexOf('/')), path = (own_() + (d ? '/' + d : '')).replace(/[/\\]+$/, '').replaceAll('/', '\\'); let ok = true; try { await navigator.clipboard.writeText(path); } catch { ok = false; } tell(ok ? 'Caminho copiado. No Explorador de Arquivos, tecle Ctrl + L, cole e tecle Enter.' : `No Explorador de Arquivos, tecle Ctrl + L e digite ${path}`); }
 async function reveal(p) {
   const root = cat.root, in_ = catOf(root) && p.startsWith(root + '/') ? p.slice(root.length + 1) : p, d = in_.slice(0, in_.lastIndexOf('/')), at = me.at || '';
-  // no Windows nenhum site pode abrir o Explorador, então o caminho vai copiado
-  if (WIN) {
-    const own = /^smb:\/\//i.test(at) ? '\\\\' + at.slice(6) : at;
-    if (!own) { config('end'); tell('Escreva o endereço da pasta como aparece no Explorador de Arquivos, e "Abrir na pasta" passa a copiar o caminho certo.'); return; }
-    const path = (own + (d ? '/' + d : '')).replace(/[/\\]+$/, '').replaceAll('/', '\\'); let ok = true; try { await navigator.clipboard.writeText(path); } catch { ok = false; }
-    tell(ok ? 'Caminho copiado. No Explorador de Arquivos, tecle Ctrl + L, cole e tecle Enter.' : `No Explorador de Arquivos, tecle Ctrl + L e digite ${path}`); return;
-  }
+  // no Windows, um link próprio abre o Explorador com o arquivo selecionado. Ele é ligado uma vez, por um comando
+  if (WIN) { if (!me.xp) { setupX(in_); return; } launch(in_); tell('Abrindo no Explorador. Se nada abrir, vá em Ajustes, Abrir na pasta, e configure de novo.'); return; }
   const local = (/^(\/|[a-z]:|\\\\)/i.test(at) ? at : '/Volumes/' + (at.split('/').pop() || root)) + (d ? '/' + d : '');
   let copied = true; try { await navigator.clipboard.writeText(local); } catch { copied = false; }
   const how = copied ? 'o caminho já está copiado: no Finder, tecle Shift + Command + G e cole.' : `no Finder, tecle Shift + Command + G e digite ${local}`;

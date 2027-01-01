@@ -93,6 +93,7 @@ A leitura acontece no navegador. Nenhum vídeo sai do computador sem você manda
 | `hevc.js`, `convert.js` | conversão para H.265 e troca segura do arquivo |
 | `mend.js` | anota cada troca e desfaz a que parou no meio; mantém a tela ligada |
 | `episode.js` | ficha de um vídeo |
+| `explorer.js` | no Windows, o link que abre o Explorador na pasta do arquivo |
 | `telegram.js` | envio de um título para um grupo do Telegram, com um robô do usuário |
 | `opening.js` | tirar a intro |
 | `folders.js` | visão de pastas em Organizar |
