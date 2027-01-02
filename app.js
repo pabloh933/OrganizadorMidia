@@ -1044,11 +1044,14 @@ const solo = on => {
   if (on && $('tit').hidden) queue = rank(hit());
   document.body.classList.toggle('solo', on); $('tit').hidden = !on; if (on) for (const s of VIEWS) $(s).hidden = true;
 };
-const DUO = i => convert.duo(i, I), FACE = (a, b) => player.show([card(b.p, b.e), card(a.p, a.e)], { title: 'Compare: o novo e o original', get: live, kill, start: b.start });
+// as outras versões do mesmo original, de outra máquina ou de outra tentativa
+const RIVAL = (a, b) => { const i = I.find(x => x.files.includes(b.e)); return i && !a.held ? DUO(i).filter(x => x[0].p === a.p && x[1].p !== b.p).map(x => x[1]) : []; };
+function keepNew(i, a, b) { const L = RIVAL(a, b); ask(L.length ? `Ficar com este e excluir o original e ${L.length === 1 ? 'a outra versão' : `as outras ${L.length} versões`}?` : 'Ficar com o novo e excluir o original?', [a.p, ...L.map(x => x.p)]); }
+const DUO = i => convert.duo(i, I), FACE = (a, b, L = RIVAL(a, b)) => player.show([b, ...L, a].map(x => card(x.p, x.e)), { title: L.length ? 'Compare: as versões novas e o original' : 'Compare: o novo e o original', get: live, kill, start: b.start });
 // Volta ao original que está guardado em "Para revisar".
 let swap_ = null;
 function keepOld(i, a, b) {
-  if (!a.held) { ask('Ficar com o original e excluir o convertido?', [b.p]); return; }
+  if (!a.held) { ask(RIVAL(a, b).length ? 'Excluir esta versão convertida?' : 'Ficar com o original e excluir o convertido?', [b.p]); return; }
   if (busy) { tell('Espere terminar, ou clique em Parar.'); return; }
   swap_ = [i, a, b]; $('swp').textContent = `O original (${mb(a.e[1])}) volta para o lugar do novo (${mb(b.e[1])}), com o nome que o novo tem agora. O novo é excluído e não vai para a lixeira.`; $('swl').innerHTML = `<div>${E(b.p)}</div>`; $('swd').showModal(); $('swn').focus();
 }
@@ -1063,7 +1066,7 @@ calm.setup({ me, keep, draw: () => { if (cat) { list(); page.draw(); todo(0); } 
 page.setup({
   quality,
   tele: i => telegram.state(i), send: i => telegram.open(i),
-  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, kinds: i => Object.keys(i.k).filter(k => +k).map(k => `<b class="k${cls(+k)}">${CODEC[k]}</b>`).join(' e '), tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), olds: convert.count, sheet: p => convert.active(p) ? convert.panel() : episode.open(p), isVid: p => VID.test(p), intros: opening.count, opening: opening.start, duo: DUO, face: FACE, keepOld, reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
+  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, kinds: i => Object.keys(i.k).filter(k => +k).map(k => `<b class="k${cls(+k)}">${CODEC[k]}</b>`).join(' e '), tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), olds: convert.count, sheet: p => convert.active(p) ? convert.panel() : episode.open(p), isVid: p => VID.test(p), intros: opening.count, opening: opening.start, duo: DUO, face: (a, b) => FACE(a, b), keepOld, keepNew, reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
   opt: O, taken: i => taken([i]), F: () => me.F, R: () => me.R, extra: () => cat.extra || [], empty: () => cat.empty || [], held: () => cat.held || [], backer, kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
   done, gauge: (L, i) => gauge(space(L), i && me.G[i.id]), weight: P => { const S = new Set(P); return I.reduce((a, i) => a + i.files.reduce((t, e) => t + (S.has(from(i, e)) ? e[1] : 0), 0), 0); }, out: L => space(L).out, later: LATER, vol, spare,
   onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
@@ -1170,13 +1173,13 @@ const JOB = {
   },
   both: (p, q) => { const old = (cat.held || []).find(h => h[0] === q) || size(q), j = me.J?.[q]; if (!$('ply').open && document.visibilityState === 'visible') player.show([card(p, size(p)), card(q, old)], { title: 'Compare: o novo e o original', get: live, kill, start: j?.k === 'intro' ? Math.max(0, (j.j || 0) - 4) : undefined }); },
 };
-convert.setup({ ...JOB, E, RES, rate: done => quality.run(done.map(([p, q]) => [{ p: q, e: size(q) || (cat.held || []).find(h => h[0] === q) }, { p, e: size(p) }]).filter(([a, b]) => a.e && b.e)), pill: quality.pill });
+convert.setup({ ...JOB, name: WIN ? 'Windows' : /mac/i.test(navigator.platform) ? 'Mac' : 'outro computador', E, RES, rate: done => quality.run(done.map(([p, q]) => [{ p: q, e: size(q) || (cat.held || []).find(h => h[0] === q) }, { p, e: size(p) }]).filter(([a, b]) => a.e && b.e)), pill: quality.pill });
 weak.setup({ items: () => I, me, keep, tell, E, label, cov, nt, cls, CODEC, RES, mb, gb, sheet: p => episode.open(p), changed: () => sum() });
 quality.setup({ items: () => I, store, me, keep, tell, E, gb: vol, task, busy: () => busy, file: p => live(p), linked: () => !!handle && !lost_, listed: () => weak.draw(), redraw: () => { if (page.now()) page.draw(); }, face: (a, b) => FACE(a, b) });
 episode.setup({ quality, E, cls, CODEC, RES, mb, day, cur, items: () => I, R: () => me.R, F: () => me.F, dest: page.dest, notes: notice.count, subs: p => { const s = p.replace(/\.\w+$/, ''); return (cat.extra || []).filter(x => isSub(x) && x.startsWith(s + '.')).length; }, change, mark, see: watch, reveal, ask,
   // só lê se a permissão já existe: abrir a ficha não deve pedir nada
   peek: async p => { if (LIVE.has(p)) return LIVE.get(p)(); if (!handle || off() || await handle.queryPermission?.({ mode: 'read' }) !== 'granted') return null; return (await folder(handle).file(p))?.h.getFile() || null; },
-  hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), opening: opening.start, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), duo: i => convert.duo(i, I), face: (a, b) => FACE(a, b), keepOld: (i, a, b) => keepOld(i, a, b),
+  hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), opening: opening.start, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), duo: i => convert.duo(i, I), redo: convert.redo, again: x => convert.open([x.i], `de "${cur(x.i).n}"`, null, x), goTo: i => page.open(i), keepNew, face: (a, b) => FACE(a, b), keepOld: (i, a, b) => keepOld(i, a, b),
   closed: () => { if (!page.now() && at_ === 'org' && vw() === 'p') list(); } });
 opening.setup({ ...JOB, E, cur, live: p => live(p) });
 $('fmt').onchange = weak.change;
@@ -1213,7 +1216,7 @@ else {
   } catch (e) { console.error(e); cat = null; I = []; $('start').hidden = false; $('hero').hidden = $('work').hidden = $('discs').hidden = true; say('A última leitura guardada está com defeito. Escolha a pasta de novo.'); }
   olds();
   sync.setup({
-    me, cat: () => cat, slim, sane, put, take, tell, E, name: WIN ? 'Windows' : /mac/i.test(navigator.platform) ? 'Mac' : 'outro computador', reading: () => reading, paint: () => { if (cat) backup.draw(); },
+    me, cat: () => cat, slim, sane, put, take, tell, E, get name() { return convert.machine(); }, reading: () => reading, paint: () => { if (cat) backup.draw(); },
     usual: (k, v) => k.startsWith('opt/') ? JSON.stringify(v) === JSON.stringify(OPT0[k.slice(4)]) : k === 'X/' && !v.length,
     tpl: v => ({ ...BASE, ...Object.fromEntries(Object.entries(plain_(v)).filter(([k, x]) => k in BASE && typeof x === 'string' && x)) }),
     root: async () => { if (!mine || off()) return null; handle ||= await take('dir') || null; return handle?.queryPermission && handle.name.normalize('NFC') === cat.root.normalize('NFC') ? handle : null; },

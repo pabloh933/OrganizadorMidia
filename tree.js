@@ -22,12 +22,17 @@ export function trail(jobs, held) {
   }
   return out;
 }
-// pasta, dentro do título, em que ficam os vídeos convertidos enquanto o original existir
+// pasta, dentro do título, em que ficam os vídeos convertidos enquanto o original existir. Entre parênteses vai a máquina que converteu: "Convertidos H265 (Windows)".
+// Até a versão 61 não havia o nome da máquina, e essas pastas continuam valendo.
 export const CONV = 'Convertidos H265';
+export const convIn = (who, k = 1) => `${CONV} (${who}${k > 1 ? ` ${k}` : ''})`;
+// { dir: pasta, who: máquina } de um caminho dentro do título, ou null
+export const convOf = rel => { const m = /^(convertidos h265(?: \(([^/]*)\))?)\//i.exec(rel); return m && { dir: m[1], who: m[2] || '' }; };
 // Pares [original, convertido] de um título: o convertido repete, dentro dessa pasta, o caminho do original.
 export function pairs(i) {
-  if (i.loose) return []; const at = new Map(i.files.map(e => [legal(e[0]).toLowerCase(), e])), pre = CONV + '/';
-  return i.files.filter(e => e[0].startsWith(pre)).map(e => [at.get(legal(e[0].slice(pre.length)).toLowerCase()), e]).filter(x => x[0]);
+  if (i.loose) return []; const C = i.files.filter(e => convOf(e[0])); if (!C.length) return [];
+  const at = new Map(i.files.filter(e => !convOf(e[0]) && e[2] !== 5).map(e => [legal(e[0]).toLowerCase(), e]));
+  return C.map(e => [at.get(legal(e[0].slice(convOf(e[0]).dir.length + 1)).toLowerCase()), e]).filter(x => x[0]);
 }
 const AWAY = { rev: REVIEW, dup: DUPS };
 const SUB = /\.(srt|ass|ssa|sub|idx|vtt)$/i;
@@ -116,7 +121,7 @@ export function moves(items, cur, label, opt, all, ov = {}, extra = [], R = {}, 
     // o original vem antes, porque o convertido acompanha o lugar dele
     for (const e of mate.size ? [...i.files].sort((a, b) => mate.has(a) - mate.has(b)) : i.files) {
       const twin = row.get(mate.get(e)), src = from(i, e), gone = p.s !== 'rev' && AWAY[ov[src]];
-      const [to, home] = gone === REVIEW ? [beside(up(legal(src)), legal(base(src))), i.loose ? '' : i.id] : gone ? [gone + '/' + legal(src), i.loose ? '' : gone + '/' + legal(i.id)] : twin && p.s !== 'skip' && p.s !== 'rev' && !R[src] ? [`${twin[1]}/${CONV}/${twin[0].slice(twin[1].length + 1)}`, twin[1]] : wanted(i, p, e, dest, opt, big, name, season, R[src]);
+      const [to, home] = gone === REVIEW ? [beside(up(legal(src)), legal(base(src))), i.loose ? '' : i.id] : gone ? [gone + '/' + legal(src), i.loose ? '' : gone + '/' + legal(i.id)] : twin && p.s !== 'skip' && p.s !== 'rev' && !R[src] ? [`${twin[1]}/${convOf(e[0]).dir}/${twin[0].slice(twin[1].length + 1)}`, twin[1]] : wanted(i, p, e, dest, opt, big, name, season, R[src]);
       if (!gone) row.set(e, [to, home]);
       want.push([src, to, e, i, false, home]);
       // quem já está no lugar certo fica com o nome, e a outra versão é que ganha a diferença

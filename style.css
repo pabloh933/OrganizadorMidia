@@ -402,3 +402,4 @@ button.cd{opacity:1!important;cursor:pointer}button.cd b{font-weight:600;padding
 .wkf{margin:10px 0 4px 60px}.wkf>p{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 8px;font-size:14px;color:var(--mut)}.wkf>p button,.wks{border-radius:99px;font-size:14px;min-height:36px}.lite .wkf .wks{opacity:1!important}
 @media(max-width:760px){.wkh{flex-wrap:wrap}.wki{flex:1 1 55%}.wkb{width:100%}.wkb button{flex:1;padding:0 8px}.wkf{margin-left:0}}
 @media(max-width:760px){#list.tr .ft_ .fkd{display:none}.wkt select{flex:1 1 140px}.wkt .seg{width:100%}.wkt .seg button{flex:1;padding:0 6px;font-size:14px;white-space:nowrap}}
+.lite #epx button[data-act=hevc]:disabled{display:grid}.mqf{margin-top:16px}.mqf label{display:grid;gap:4px;max-width:320px;font-size:15px}.mqf .sub{margin:6px 0 0;font-size:14px}

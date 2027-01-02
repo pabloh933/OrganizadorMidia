@@ -1,7 +1,7 @@
 // Envio de um título organizado para um grupo do Telegram com tópicos: cria o tópico, manda a capa com a sinopse, o sticker de cada temporada e os vídeos em ordem.
 // Usa um robô do próprio usuário. As chaves ficam só no navegador. Só lê a pasta.
 import { VIDEO, episodeOf, nm, yearOf } from './names.js';
-import { CONV, from } from './tree.js';
+import { convOf, from } from './tree.js';
 import { folder } from './disk.js';
 import { get, tvdb } from './online.js';
 import { isSub } from './clean.js';
@@ -23,7 +23,7 @@ export const pack = t => (t.trim().match(/(?:addstickers\/|^)(\w{3,})\/?$/i) || 
 // Os vídeos por temporada, na ordem de envio. Os convertidos que ainda esperam decisão ficam de fora.
 export function order(i) {
   const S = new Map(); for (const e of i.files) {
-    if (e[0].startsWith(CONV + '/') || !e[1]) continue; const q = i.c === 'F' ? null : episodeOf(e[0]), s = i.c === 'F' ? -1 : q ? q.s : 0;
+    if (convOf(e[0]) || !e[1]) continue; const q = i.c === 'F' ? null : episodeOf(e[0]), s = i.c === 'F' ? -1 : q ? q.s : 0;
     (S.get(s) || S.set(s, []).get(s)).push({ p: from(i, e), e, n: q ? q.e[0] : 1e6, l: q?.l || '' });
   }
   for (const L of S.values()) L.sort((a, b) => a.n - b.n || (a.l < b.l ? -1 : a.l > b.l ? 1 : 0) || a.p.localeCompare(b.p, 'pt', { numeric: true }));

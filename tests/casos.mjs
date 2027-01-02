@@ -26,6 +26,13 @@ test('a intro é o trecho que se repete, mesmo em tempos diferentes', () => {
   const m = common(A, B, 10); assert.deepEqual(m.slice(0, 3), [12, 31, 40]); assert.equal(find(I, B), 31); assert.equal(find(I, r(200)), null); assert.equal(common(r(200), r(200), 10), null);
   const J = r(20), C = [...r(4), ...I, ...r(30), ...J, ...r(90)], E = [...r(9), ...I, ...r(30), ...J, ...r(90)], n = common(C, E, 10), w = widen(C, E, n); assert.deepEqual([w[0], w[1].length, w[1].filter(Boolean).length], [4, 90, 60]); assert.equal(find(w[1], E), 9);
 });
+test('cada máquina tem a sua pasta de convertidos, e todas acompanham o original', () => {
+  const e = (n, k) => [n, 9, k, 1080, 20, ''], c = cat([['Desenhos/Casa', 'D', []]]), i = c.items[0], f = 'x/casa s01e02 Dia.mkv'; i.n = 'Casa';
+  i.files = [e(f, 4), ...['Convertidos H265', 'Convertidos H265 (Windows)', 'Convertidos H265 (Windows 2)', 'Convertidos H265 (Mac)'].map(d => e(d + '/' + f, 5))];
+  assert.deepEqual(pairs(i).map(x => x[0][0]), [f, f, f, f]);
+  const M = moves([i], cur, label, opt, true, {}), to = M.map(m => m[1]), h = to[0].split('/').slice(0, 2).join('/');
+  assert.equal(new Set(to).size, 5); for (const m of M.slice(1)) assert.ok(m[1].startsWith(h + '/' + m[0].split('/')[2] + '/'), m[1]);
+});
 test('o convertido acompanha o original e só entra no lugar dele quando ele sai', () => {
   const e = (n, k) => [n, 9, k, 1080, 20, ''], c = cat([['Desenhos/Casa', 'D', []]]), i = c.items[0]; i.n = 'Casa'; i.files = [e('Convertidos H265/x/casa s01e02 Dia.mkv', 5), e('x/casa s01e02 Dia.mkv', 4)];
   assert.equal(pairs(i).length, 1); const to = ov => new Map(moves([i], cur, label, opt, true, ov).map(m => [m[0], m[1]])), a = to({}), o = a.get('Desenhos/Casa/x/casa s01e02 Dia.mkv'), h = o.split('/').slice(0, 2).join('/');
