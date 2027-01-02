@@ -33,6 +33,7 @@ import * as native from './native.js';
 import * as sync from './sync.js';
 import * as update from './update.js';
 import * as quality from './quality.js';
+import * as covers from './covers.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -187,7 +188,7 @@ const slim = () => ({ ...cat, items: I.map(({ id, top, c, r, n, d, o, z, f0, tv,
 const store = () => { sync.touch(); return put('cat', slim()); };
 
 /* ---------- lista ---------- */
-const pic = i => { const u = me.V[i.id]; return `<span>${E((i.n[0] || '?').toUpperCase())}</span>` + (u && /^https:\/\//.test(u) ? `<img loading="lazy" referrerpolicy="no-referrer" alt="" src="${E(u)}">` : ''); };
+const pic = i => { const u = covers.src(i.id, me.V[i.id]); return `<span>${E((i.n[0] || '?').toUpperCase())}</span>` + (u ? `<img decoding="sync" referrerpolicy="no-referrer" alt="" src="${E(u)}">` : ''); };
 const cov = i => `<button class="cv" data-cv="${i.ix}" data-ti="${i.ix}" title="Abrir ${E(i.n)}" aria-label="Abrir ${E(i.n)}">${pic(i)}</button>`;
 // nome que abre a página do título
 const nt = (i, t) => `<button class="nt" data-ti="${i.ix}">${E(t ?? i.n)}</button>`;
@@ -458,9 +459,13 @@ $('catf').onchange = async e => {
 };
 
 /* ---------- capas e episódios oficiais ---------- */
+const paint = i => document.querySelectorAll(`[data-cv="${i.ix}"]`).forEach(b => { b.innerHTML = pic(i); });
+covers.setup({ items: () => I, busy: () => busy, url: i => me.V[i.id], paint, got: u => { for (const i of I) if (me.V[i.id] === u) paint(i); }, peek: p => JOB.peek(p), linked: async () => !!handle && !off() && await handle.queryPermission?.({ mode: 'read' }) === 'granted' });
+// o que não foi achado é procurado de novo uma vez por mês, e o site que não respondeu, só depois de dez minutos
+const today = () => Math.floor(Date.now() / 864e5), late = new Map(); me.vq = me.vq && typeof me.vq === 'object' ? me.vq : {};
 async function online(force) {
-  const me2 = ++netRun, need = I.filter(i => force || me.V[i.id] === undefined || (i.c !== 'F' && i.tv === undefined));
-  if (!need.length) return;
+  const me2 = ++netRun, need = I.filter(i => force || Date.now() > (late.get(i.id) || 0) && (me.V[i.id] === undefined || (i.c !== 'F' && i.tv === undefined) || (!me.V[i.id] || (i.c !== 'F' && !i.tv)) && !(me.vq[i.id] > today() - 30)));
+  if (!need.length) { covers.frames(); return; }
   let n = 0, bad = 0; const had = !!tvdb.token;
   const go = async (L, ms) => {
     for (const i of L) {
@@ -468,20 +473,20 @@ async function online(force) {
       try {
         const r = await lookup(i);
         if (me2 !== netRun) return;
-        if (!me.U[i.id]) me.V[i.id] = r.img || '';
-        if (i.c !== 'F') i.tv = r.tv || null;
-        digest(i); document.querySelectorAll(`[data-cv="${i.ix}"]`).forEach(b => { b.innerHTML = pic(i); }); keep();
-      } catch { bad++; }
+        if (!me.U[i.id] && (r.img ? force || !me.V[i.id] : !me.V[i.id])) me.V[i.id] = r.img || '';
+        if (i.c !== 'F') i.tv = r.tv || i.tv || null;
+        me.vq[i.id] = today(); late.delete(i.id); digest(i); paint(i); keep();
+      } catch { bad++; late.set(i.id, Date.now() + 6e5); }
       n++; if (!busy && (n === 1 ? Date.now() > hold : ground && !$('msg').hidden)) { ground = true; say(`Buscando capas e listas de episódios: ${n} de ${need.length}. Já pode ir usando.`, n / need.length, true); }
       await nap(ms);
     }
   };
   await Promise.all([go(need.filter(i => i.c === 'F'), 250), go(need.filter(i => i.c !== 'F'), 1100)]);
   if (me2 !== netRun) return;
-  await store(); refresh();
+  await store(); refresh(); covers.tidy(new Set(Object.values(me.V)), new Set(I.map(i => i.id))); covers.frames();
   if (had && !tvdb.token) { srcT(); keep(); tell('O TheTVDB pediu para conectar de novo. Abra os Ajustes, na engrenagem, e depois Capas.'); return; }
   const no = I.filter(i => !me.V[i.id]).length;
-  if (!busy && Date.now() > hold && (bad || no || ground && !$('msg').hidden)) say(bad ? `${bad} ${bad === 1 ? 'título não respondeu' : 'títulos não responderam'}. Para buscar de novo, abra Capas, nos Ajustes.` : no ? `Capas prontas. ${no} ${no === 1 ? 'título ficou' : 'títulos ficaram'} sem capa: clique no quadrado para buscar com outro nome.` : '');
+  if (!busy && Date.now() > hold && (bad || no || ground && !$('msg').hidden)) say(bad ? `${bad} ${bad === 1 ? 'título não respondeu' : 'títulos não responderam'}. Para buscar de novo, abra Capas, nos Ajustes.` : no ? `Capas prontas. ${no} ${no === 1 ? 'título ficou' : 'títulos ficaram'} sem capa oficial. Abra o título e use Trocar capa para buscar com outro nome.` : '');
 }
 const srcT = () => { $('srct').textContent = tvdb.token ? 'TheTVDB conectado.' : 'As capas vêm do TVMaze e da Wikipédia. Conecte o TheTVDB para achar mais.'; };
 $('tvf').onsubmit = async e => {
@@ -492,11 +497,11 @@ $('tvf').onsubmit = async e => {
 };
 $('tvx').onclick = () => { tvdb.token = ''; srcT(); keep(); say('TheTVDB desconectado neste navegador.'); };
 $('net').onclick = () => online(true);
-document.addEventListener('error', e => { if (e.target.closest?.('.cv')) e.target.remove(); }, true);
+document.addEventListener('error', e => { if (e.target.closest?.('.cv')) { covers.broke(e.target.src); e.target.remove(); } }, true);
 document.addEventListener('click', async e => {
   const b = e.target.closest?.('button[data-c]'); if (!b) return;
   const i = I[b.dataset.c], q = prompt(`Capa de ${i.n}\nDigite outro nome para buscar ou cole o link de uma imagem (https://).`, i.n); if (!q) return;
-  try { const u = /^https:\/\//.test(q) ? q : (await lookup(i, q)).img; if (!u) { say('Não achei capa com esse nome.'); return; } me.V[i.id] = u; me.U[i.id] = 1; keep(); document.querySelectorAll(`[data-cv="${i.ix}"]`).forEach(x => { x.innerHTML = pic(i); }); }
+  try { const u = /^https:\/\//.test(q) ? q : (await lookup(i, q)).img; if (!u) { say('Não achei capa com esse nome.'); return; } me.V[i.id] = u; me.U[i.id] = 1; keep(); paint(i); }
   catch { say('A busca falhou. Confira a internet e tente de novo.'); }
 });
 
@@ -1213,6 +1218,7 @@ update.setup({ busy: () => busy, tell });
 let steal = null; try { steal = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch { /* sem memória da aba */ }
 if (!await lock(steal)) block();
 else {
+  await Promise.race([covers.ready, new Promise(r => setTimeout(r, 1500))]);
   let saved = null; try { saved = sane(await take('cat')); } catch { /* nada guardado, ou guardado com defeito */ }
   if (saved && !cat && !busy) try {
     use(saved); route();
