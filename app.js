@@ -459,8 +459,9 @@ $('catf').onchange = async e => {
 };
 
 /* ---------- capas e episódios oficiais ---------- */
-const paint = i => document.querySelectorAll(`[data-cv="${i.ix}"]`).forEach(b => { b.innerHTML = pic(i); });
-covers.setup({ items: () => I, busy: () => busy, url: i => me.V[i.id], paint, got: u => { for (const i of I) if (me.V[i.id] === u) paint(i); }, peek: p => JOB.peek(p), linked: async () => !!handle && !off() && await handle.queryPermission?.({ mode: 'read' }) === 'granted' });
+const peek = async p => { if (LIVE.has(p)) return LIVE.get(p)(); if (!handle || off() || await handle.queryPermission?.({ mode: 'read' }) !== 'granted') return null; return (await folder(handle).file(p))?.h.getFile() || null; };
+const recover = i => document.querySelectorAll(`[data-cv="${i.ix}"]`).forEach(b => { b.innerHTML = pic(i); });
+covers.setup({ items: () => I, busy: () => busy, url: i => me.V[i.id], paint: recover, got: u => { for (const i of I) if (me.V[i.id] === u) recover(i); }, peek: p => peek(p), linked: async () => !!handle && !off() && await handle.queryPermission?.({ mode: 'read' }) === 'granted' });
 // o que não foi achado é procurado de novo uma vez por mês, e o site que não respondeu, só depois de dez minutos
 const today = () => Math.floor(Date.now() / 864e5), late = new Map(); me.vq = me.vq && typeof me.vq === 'object' ? me.vq : {};
 async function online(force) {
@@ -475,7 +476,7 @@ async function online(force) {
         if (me2 !== netRun) return;
         if (!me.U[i.id] && (r.img ? force || !me.V[i.id] : !me.V[i.id])) me.V[i.id] = r.img || '';
         if (i.c !== 'F') i.tv = r.tv || i.tv || null;
-        me.vq[i.id] = today(); late.delete(i.id); digest(i); paint(i); keep();
+        me.vq[i.id] = today(); late.delete(i.id); digest(i); recover(i); keep();
       } catch { bad++; late.set(i.id, Date.now() + 6e5); }
       n++; if (!busy && (n === 1 ? Date.now() > hold : ground && !$('msg').hidden)) { ground = true; say(`Buscando capas e listas de episódios: ${n} de ${need.length}. Já pode ir usando.`, n / need.length, true); }
       await nap(ms);
@@ -501,7 +502,7 @@ document.addEventListener('error', e => { if (e.target.closest?.('.cv')) { cover
 document.addEventListener('click', async e => {
   const b = e.target.closest?.('button[data-c]'); if (!b) return;
   const i = I[b.dataset.c], q = prompt(`Capa de ${i.n}\nDigite outro nome para buscar ou cole o link de uma imagem (https://).`, i.n); if (!q) return;
-  try { const u = /^https:\/\//.test(q) ? q : (await lookup(i, q)).img; if (!u) { say('Não achei capa com esse nome.'); return; } me.V[i.id] = u; me.U[i.id] = 1; keep(); paint(i); }
+  try { const u = /^https:\/\//.test(q) ? q : (await lookup(i, q)).img; if (!u) { say('Não achei capa com esse nome.'); return; } me.V[i.id] = u; me.U[i.id] = 1; keep(); recover(i); }
   catch { say('A busca falhou. Confira a internet e tente de novo.'); }
 });
 
@@ -1188,7 +1189,7 @@ native.setup({ ...JOB, items: () => I, E, isSub, spot: convert.spot, depth: x =>
 quality.setup({ items: () => I, store, me, keep, tell, E, gb: vol, task, busy: () => busy, file: p => live(p), linked: () => !!handle && !lost_, listed: () => weak.draw(), redraw: () => { if (page.now()) page.draw(); }, face: (a, b) => FACE(a, b) });
 episode.setup({ quality, E, cls, CODEC, RES, mb, day, cur, items: () => I, R: () => me.R, F: () => me.F, dest: page.dest, notes: notice.count, subs: p => { const s = p.replace(/\.\w+$/, ''); return (cat.extra || []).filter(x => isSub(x) && x.startsWith(s + '.')).length; }, change, mark, see: watch, reveal, ask,
   // só lê se a permissão já existe: abrir a ficha não deve pedir nada
-  peek: async p => { if (LIVE.has(p)) return LIVE.get(p)(); if (!handle || off() || await handle.queryPermission?.({ mode: 'read' }) !== 'granted') return null; return (await folder(handle).file(p))?.h.getFile() || null; },
+  peek,
   hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), opening: opening.start, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), duo: i => convert.duo(i, I), redo: convert.redo, again: x => convert.open([x.i], `de "${cur(x.i).n}"`, null, x), goTo: i => page.open(i), keepNew, face: (a, b) => FACE(a, b), keepOld: (i, a, b) => keepOld(i, a, b),
   closed: () => { if (!page.now() && at_ === 'org' && vw() === 'p') list(); } });
 opening.setup({ ...JOB, E, cur, live: p => live(p) });
