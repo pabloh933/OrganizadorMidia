@@ -415,9 +415,10 @@ button.cd{opacity:1!important;cursor:pointer}button.cd b{font-weight:600;padding
 .epb button,.ug button,.us button,.qbar button,.uf>[data-u]{display:inline-flex;align-items:center;justify-content:center;gap:8px}.us button[hidden],.epb button[hidden]{display:none}.mn>div button,.ug .mn>div button,.uf .mn>div button{justify-content:flex-start}#epp button{display:inline-flex;align-items:center;gap:8px}#epnm>summary .ic{color:var(--ink)}
 @media(max-width:600px){#epk .ic{display:none}}
 .pq{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:2px 0}.pq .ql{font-size:14.5px;padding:4px 13px}.pane .pq small{font-size:13px}
-.fds{grid-auto-flow:dense}.fds>.fo{grid-column:1/-1;margin:0;border-color:var(--ac)}.fd.opn_{border-color:var(--ac);background:light-dark(#1f62d60f,#7fb0ff17)}.fd>[data-sub]::after{content:"";position:absolute;right:20px;bottom:20px;width:8px;height:8px;border:solid var(--mut);border-width:0 1.8px 1.8px 0;rotate:45deg;transition:rotate .15s}.fd.opn_>[data-sub]::after{rotate:225deg;border-color:var(--ac)}
+.fo.in_{border-color:var(--ac)}.fd small b{color:var(--ac);font-weight:600}.fd.opn_{border-color:var(--ac);background:light-dark(#1f62d60f,#7fb0ff17)}.fd>[data-sub]::after{content:"";position:absolute;right:20px;bottom:20px;width:8px;height:8px;border:solid var(--mut);border-width:0 1.8px 1.8px 0;rotate:45deg;transition:rotate .15s}.fd.opn_>[data-sub]::after{rotate:225deg;border-color:var(--ac)}
 .fhb{display:flex;gap:8px}.fhb button{min-height:36px;padding:0 14px;border-radius:99px;font-size:14px;color:var(--ink)}@media(max-width:600px){.fh:has(.fhb){flex-wrap:wrap}.fhb{width:100%}}
 @media(max-width:480px){.fd>[data-sub]::after{right:16px;bottom:13px}}
 /* botões de ação: simples, sem cor (versão 72) */
 .qbar button{min-height:40px;padding:0 16px;border:1px solid var(--ln);border-radius:99px;background:var(--in);color:var(--ink);font-size:15px;font-weight:500}.qbar button small{color:var(--mut);font-size:13px;font-weight:500}.qbar button:hover{border-color:var(--mut)}
 dialog:focus,dialog:focus-visible{outline:none}
+.fd small b{display:inline;font-size:inherit}.fd.on:not(.opn_){border-color:light-dark(#1f62d655,#7fb0ff55);box-shadow:none}.fd.opn_{box-shadow:0 0 0 1px var(--ac)}
