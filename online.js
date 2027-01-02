@@ -47,6 +47,41 @@ async function wiki(name, year, kind, l = 'pt') {
   return { img, en };
 }
 
+const tall = t => t && t.height >= t.width * 1.15 ? https(t.source) : '';
+// pôster da página, pelo título exato
+async function poster(l, title) {
+  const j = await get(`https://${l}.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=330&pilicense=any&titles=${encodeURIComponent(title)}`);
+  return tall(Object.values(j?.query?.pages || {})[0]?.thumbnail);
+}
+// O Wikidata guarda o nome que o filme ou a série teve no Brasil, e de lá se chega à página com o pôster e ao código do IMDb.
+async function data(n, y, film) {
+  const S = await get('https://www.wikidata.org/w/api.php?action=query&format=json&origin=*&list=search&srlimit=12&srsearch=' + encodeURIComponent(n.replace(/[-,:"]/g, ' '))), ids = (S?.query?.search || []).map(x => x.title).filter(x => /^Q\d+$/.test(x)); if (!ids.length) return null;
+  const E = await get('https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=labels|aliases|descriptions|claims|sitelinks&languages=pt-br|pt|en&sitefilter=ptwiki|enwiki&ids=' + ids.join('|')), q = nm(n); let best = null;
+  ids.forEach((id, k) => {
+    const x = E?.entities?.[id], say = Object.values(x?.descriptions || {}).map(d => d.value).join(' '); if (!x || !(film ? /\bfilm|movie|filme/i : /s[eé]ries?\b|sitcom|televis|anime|cartoon|seriado|desenho/i).test(say) || /\b(actor|actress|ator|atriz|episode|epis[oó]dio|soundtrack|song|franchise|franquia|character|personagem)\b/i.test(say)) return;
+    const N = [...Object.values(x.labels || {}), ...Object.values(x.aliases || {}).flat()].map(v => nm(v.value)), Y = [...(x.claims?.P577 || []), ...(x.claims?.P580 || [])].map(p => p.mainsnak?.datavalue?.value?.time?.slice(1, 5)).filter(Boolean);
+    const p = (N.includes(q) ? 5 : N.some(v => v.length > 5 && (v.includes(q) || q.includes(v))) ? 2 : 0) - k * .2 + (y && Y.length ? Y.includes(y) ? 3 : Y.some(v => Math.abs(v - y) < 2) ? 2 : -3 : 0);
+    if (p > (y ? 1.5 : 2.5) && (!best || p > best.p)) best = { p, en: x.sitelinks?.enwiki?.title, pt: x.sitelinks?.ptwiki?.title, name: x.labels?.en?.value, imdb: x.claims?.P345?.[0]?.mainsnak?.datavalue?.value };
+  });
+  return best;
+}
+// A introdução da Wikipédia costuma dizer "no Brasil: ...". Só vale a página que é do próprio filme ou série.
+async function intro(n, y, film) {
+  const j = await get(`https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=8&prop=pageimages|extracts|langlinks&exintro=1&explaintext=1&exlimit=8&exchars=700&lllang=en&lllimit=20&piprop=thumbnail&pithumbsize=330&pilicense=any&gsrsearch=${encodeURIComponent(`${n} ${film ? 'filme' : 'série'} ${y || ''}`.trim())}`), q = nm(n); let best = null;
+  for (const p of Object.values(j?.query?.pages || {})) {
+    const x = ' ' + nm(p.extract || '') + ' ', t = nm(p.title).replace(/ (filme|serie|desenho animado|serie de televisao)( \d+)?$/, ''), is = film ? /\be (um|o) ([a-z]+ ){0,3}filme\b/ : /\be (um|uma|o|a) ([a-z]+ ){0,4}(serie|seriado|desenho|anime|sitcom|programa)\b/;
+    if (!(x.includes(` ${q} `) || t === q) || !is.test(x) || /\be (um|uma) ([a-z]+ ){0,3}(ator|atriz|cantor|cantora|dublador|dubladora|diretor|diretora)\b/.test(x)) continue;
+    const Y = x.match(/\b(19|20)\d\d\b/g) || [], v = 5 - p.index * .3 + (y ? Y.includes(y) ? 3 : Y.some(a => Math.abs(a - y) < 2) ? 1 : -4 : 0);
+    if (v > 2 && (!best || v > best.v)) best = { v, pt: p.title, en: p.langlinks?.[0]?.['*'], img: tall(p.thumbnail) };
+  }
+  return best;
+}
+// jeitos de procurar o mesmo título: sem "coleção", "trilogia", "v2", ano solto no nome ou número 1 no fim
+export function ways(n, y) {
+  const a = n.replace(/\s+--.*$/, '').replace(/\bcole[cç][aã]o\b|\btrilogia\b/gi, ' ').replace(/\s+v\d$/i, ''), Y = a.match(/\b(?:19|20)\d\d\b/g), b = a.replace(/\s+(?:19|20)\d\d\b/g, '').replace(/\s+1$/, '').replace(/\s+/g, ' ').trim(), yy = b !== n && Y && !/^\d+$/.test(b) ? Y[0] : y, out = [[n, y]];
+  if (b && (b !== n || yy !== y)) out.push([b, yy]); return out;
+}
+
 // Título exato, seguindo redirecionamentos: "Hora de Aventura" leva a "Adventure Time".
 async function original(name) {
   const j = await get('https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=langlinks&lllang=en&titles=' + encodeURIComponent(name));
@@ -70,21 +105,30 @@ async function seasons(show) {
 export async function lookup(i, q) {
   const base = q || i.n, name = bare(base).replace(/^Cole[cç][aã]o\s+/i, ''), year = yearOf(base), r = { img: '' };
   if (tvdb.token) try { r.img = await fromTvdb(i, q); } catch (e) { if (e.message === '401') tvdb.token = ''; }
-  if (i.c === 'F') {
-    if (!r.img) r.img = (await wiki(name, year, 'filme')).img || (await wiki(name, year, 'film', 'en')).img;
+  const W = ways(name, year), film = i.c === 'F', look = async b => b && (b.img || b.en && await poster('en', b.en) || b.pt && await poster('pt', b.pt)) || '';
+  if (film) {
+    if (!r.img) r.img = (await wiki(name, year, 'filme')).img;
+    for (const f of [data, intro]) for (const [n, y] of W) if (!r.img) r.img = await look(await f(n, y, true));
+    if (!r.img) r.img = (await wiki(name, year, 'film', 'en')).img;
     return r;
   }
-  let s = await maze(q || i.z || base, year, !!i.z || !!q), w = null;
+  let s = await maze(q || i.z || base, year, !!i.z || !!q), w = null, b = null;
   if (!s) {
     let en = await original(name);
     if (!en) { w = await wiki(name, year, 'série'); en = w.en; }
     if (en) s = await maze(en, year || (en.match(/\((\d{4})/) || [])[1]);
   }
+  for (const f of [data, intro]) for (const [n, y] of W) if (!s && !(b && r.img)) {
+    const z = await f(n, y, false); if (!z) continue; b ||= z;
+    if (/^tt\d+$/.test(z.imdb || '')) s = await get('https://api.tvmaze.com/lookup/shows?imdb=' + z.imdb);
+    if (!s && (z.name || z.en)) s = await maze(z.name || z.en, y);
+    if (!s && !r.img) r.img = await look(z);
+  }
   if (s) {
     r.tv = { id: s.id, n: s.name, a: s.type === 'Animation' ? 1 : 0, s: await seasons(s) };
     r.img ||= https(s.image?.medium);
   }
-  if (!r.img) r.img = (w || await wiki(name, year, 'série')).img;
+  if (!r.img) r.img = await look(b) || (w || await wiki(name, year, 'série')).img;
   return r;
 }
 export { nap, get };
