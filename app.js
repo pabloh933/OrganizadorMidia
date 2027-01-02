@@ -106,13 +106,22 @@ function tell(t) { ground = false; say(t); hold = Date.now() + 6000; }
 function warn(t) { const q = !t && half(); if (q) t = HALF; $('warn').hidden = !t; $('warnt').textContent = t || ''; $('warna').textContent = half() ? 'Arrumar e reler' : 'Reler a pasta'; }
 // troca de arquivo que parou no meio, nesta pasta
 const half = () => cat && me.Q?.[cat.root], HALF = 'A última troca de arquivo parou no meio, porque a aba fechou ou a rede caiu. O original não foi apagado. Clique em "Arrumar e reler" para deixar tudo no lugar.';
-function say(t, p, canStop) {
+// o: { h: o que está fazendo, f: nome do arquivo, m: números }. Sem ele, a primeira frase é o título e o resto vai embaixo
+function say(t, p, canStop, o) {
   if ($('cfg').open && p === undefined) { $('cfm').hidden = !t; $('cfm').textContent = t || ''; }
-  $('msg').hidden = !t; $('msgt').textContent = t || '';
+  const on = !!t && p >= 0, cut = on && !o ? t.search(/\. (?=\p{Lu})/u) : -1;
+  $('msg').hidden = !t; $('msg').classList.toggle('prg', on); $('msgp').textContent = on ? `${Math.round(p * 100)}%` : ''; $('msgt').title = on ? t : '';
+  if (o) $('msgt').innerHTML = `<b>${E(o.h)}</b> ${E(o.f)}`; else $('msgt').textContent = on ? cut < 0 ? t : t.slice(0, cut) : t || ''; $('msgm').textContent = o ? o.m.filter(Boolean).join('  ·  ') : cut < 0 ? '' : t.slice(cut + 2);
   $('msx').hidden = busy && canStop; run_ = !!t && (canStop || p >= 0); flag(t, run_, canStop && !busy);
   $('bar').hidden = !(p >= 0); if (p >= 0) $('bar').value = p;
   $('stop').hidden = !canStop; $('usb').hidden = $('cvo').hidden = !canStop || me.op !== 'converter'; $('msg').classList.toggle('cvgo', !$('cvo').hidden);
 }
+
+// recolhida, a barra vira uma pílula no canto
+const fold_ = () => { const m = !!me.mini; $('msg').classList.toggle('min', m); $('air').classList.toggle('min', m); $('mini').setAttribute('aria-expanded', !m); $('mini').title = $('mini').lastChild.textContent = m ? 'Abrir' : 'Recolher'; };
+$('mini').onclick = e => { e.stopPropagation(); me.mini = me.mini ? 0 : 1; keep(); fold_(); };
+$('msg').addEventListener('click', e => { if (me.mini && $('msg').classList.contains('prg') && !e.target.closest('button')) { e.stopImmediatePropagation(); $('mini').click(); } }, true);
+fold_();
 
 /* ---------- resumo de cada título ---------- */
 function digest(i) {
