@@ -29,12 +29,16 @@ $ff = Onde 'ffmpeg' ''; $fp = if ($ff) { Onde 'ffprobe' ([IO.Path]::GetDirectory
 if (-not $ff -or -not $fp) { Write-Host 'Nao achei o ffmpeg neste computador. Cole esta linha e tecle Enter:'; Write-Host ''; Write-Host '  winget install --id Gyan.FFmpeg -e'; Write-Host ''; Write-Host 'Depois feche esta janela, abra outra e cole o comando do site de novo.'; return }
 function Acha($b) { if (-not $b) { return '' }; $b = ([string]$b).TrimEnd('\', '/'); if ($b -match '^[A-Za-z]:$') { $b += '\' }; try { if ([IO.File]::Exists([IO.Path]::Combine($b, '.organizador', '${QUEUE}'))) { return $b } } catch { }; return '' }
 $reg = 'HKCU:\Software\OrganizadorMidia'; $g = ''; try { $g = [string](Get-Item $reg -ErrorAction Stop).GetValue($raiz) } catch { }
-$base = Acha $g; if (-not $base) { $base = Acha $ender }
+# aceita a pasta certa, uma de dentro dela ou a que fica por cima
+function Perto($b) { $x = ([string]$b).Trim().Trim('"'); for ($n = 0; $n -lt 4 -and $x; $n++) { $a = Acha $x; if (-not $a) { try { $a = Acha ([IO.Path]::Combine($x, $raiz)) } catch { } }; if ($a) { return $a }; try { $x = [IO.Path]::GetDirectoryName($x.TrimEnd('\', '/')) } catch { $x = '' } }; return '' }
+$base = Acha $g; if (-not $base) { $base = Perto $ender }
+if (-not $base) { foreach ($d in [IO.DriveInfo]::GetDrives()) { try { if ($d.IsReady) { $base = Acha $d.RootDirectory.FullName; if (-not $base) { $base = Acha ([IO.Path]::Combine($d.RootDirectory.FullName, $raiz)) } } } catch { }; if ($base) { break } } }
 if (-not $base) {
-  try { Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = "Escolha a pasta $raiz"; if ($d.ShowDialog() -eq 'OK') { $base = Acha $d.SelectedPath; if (-not $base) { Write-Host 'Nao achei a fila nessa pasta. Escolha a mesma pasta que voce usa no site.' } } } catch { Write-Host 'Nao achei a pasta da midia. Preencha o endereco em Ajustes, no site, e copie o comando de novo.' }
-  if (-not $base) { return }
-  try { if (-not (Test-Path $reg)) { New-Item -Path $reg -Force | Out-Null }; Set-ItemProperty -Path $reg -Name $raiz -Value $base } catch { }
+  try { Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = "Escolha a pasta $raiz, a que tem Filmes, Series e Desenhos dentro"; if ($d.ShowDialog() -eq 'OK') { $base = Perto $d.SelectedPath; if (-not $base) { Write-Host "Nao achei a fila em: $($d.SelectedPath)" } } } catch { }
+  for ($n = 0; $n -lt 3 -and -not $base; $n++) { Write-Host ''; Write-Host "Abra a pasta $raiz no Explorador, clique na barra de endereco, copie e cole aqui."; $r = Read-Host 'Endereco da pasta'; if (-not $r) { continue }; $base = Perto $r; if (-not $base) { Write-Host "Nao achei a fila em: $r" } }
+  if (-not $base) { Write-Host 'Parei sem mudar nada. Confira se a pasta abre no Explorador e cole o comando de novo.'; return }
 }
+if ($base -ne $g) { try { if (-not (Test-Path $reg)) { New-Item -Path $reg -Force | Out-Null }; Set-ItemProperty -Path $reg -Name $raiz -Value $base } catch { } }
 $casa = [IO.Path]::Combine($base, '.organizador'); $estado = [IO.Path]::Combine($casa, '${STATE}')
 try { $fila = [IO.File]::ReadAllText([IO.Path]::Combine($casa, '${QUEUE}'), $u8) | ConvertFrom-Json } catch { Write-Host 'Nao consegui ler a fila. Volte ao site e clique em Copiar comando de novo.'; return }
 $cq = [int]$fila.cq; if ($cq -lt 15 -or $cq -gt 40) { $cq = 28 }
