@@ -422,3 +422,4 @@ button.cd{opacity:1!important;cursor:pointer}button.cd b{font-weight:600;padding
 .qbar button{min-height:40px;padding:0 16px;border:1px solid var(--ln);border-radius:99px;background:var(--in);color:var(--ink);font-size:15px;font-weight:500}.qbar button small{color:var(--mut);font-size:13px;font-weight:500}.qbar button:hover{border-color:var(--mut)}
 dialog:focus,dialog:focus-visible{outline:none}
 .fd small b{display:inline;font-size:inherit}.fd.on:not(.opn_){border-color:light-dark(#1f62d655,#7fb0ff55);box-shadow:none}.fd.opn_{box-shadow:0 0 0 1px var(--ac)}
+#swpl .wl{max-height:190px}#swpl .wl small{color:var(--mut)}.swpx{border-top:1px solid var(--ln);margin-top:16px;padding-top:4px}.swpx h3{margin:12px 0 0;font-size:17px}.swpx ol{padding-left:20px;margin:8px 0}#swpm{width:100%;font:12px/1.4 ui-monospace,monospace;border-radius:12px;padding:10px;background:var(--in);color:inherit;border:1px solid var(--ln)}

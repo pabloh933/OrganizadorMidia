@@ -34,6 +34,7 @@ import * as sync from './sync.js';
 import * as update from './update.js';
 import * as quality from './quality.js';
 import * as covers from './covers.js';
+import * as sweep from './sweep.js';
 import { inspect, best, trust, kindOf, isSub } from './clean.js';
 
 const $ = i => document.getElementById(i), E = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -461,6 +462,8 @@ $('catf').onchange = async e => {
 /* ---------- capas e episódios oficiais ---------- */
 const peek = async p => { if (LIVE.has(p)) return LIVE.get(p)(); if (!handle || off() || await handle.queryPermission?.({ mode: 'read' }) !== 'granted') return null; return (await folder(handle).file(p))?.h.getFile() || null; };
 const recover = i => document.querySelectorAll(`[data-cv="${i.ix}"]`).forEach(b => { b.innerHTML = pic(i); });
+sweep.setup({ E, cur, items: () => I, cat: () => cat, at: () => own_(), ask: (t, L) => ask(t, L), tell: t => tell(t), reread: i => reread(i), all: () => $('again').click() });
+$('swpb').onclick = () => sweep.open(null);
 covers.setup({ items: () => I, busy: () => busy, url: i => me.V[i.id], paint: recover, got: u => { for (const i of I) if (me.V[i.id] === u) recover(i); }, peek: p => peek(p), linked: async () => !!handle && !off() && await handle.queryPermission?.({ mode: 'read' }) === 'granted' });
 // o que não foi achado é procurado de novo uma vez por mês, e o site que não respondeu, só depois de dez minutos
 const today = () => Math.floor(Date.now() / 864e5), late = new Map(); me.vq = me.vq && typeof me.vq === 'object' ? me.vq : {};
@@ -851,7 +854,7 @@ function end(doubt) { busy = false; letGo?.(); letGo = null; if (doubt) warn(hal
 function tail(r, one, many) {
   const n = r.bad.length, H = r.hidden || [];
   return (n ? `${n} não ${n === 1 ? one : many}: ${[...new Set(r.bad.map(b => b[1]))].join('; ')}. ` : '') + (r.cut && !r.denied ? 'Parei porque vários seguidos deram erro: confira se o servidor está ligado e releia a pasta. ' : '') + (r.denied ? 'Confira se o seu usuário pode mudar arquivos nessa pasta de rede. ' : '') +
-    (H.length ? `${H.length === 1 ? `A pasta "${base(H[0])}" ficou, porque ainda tem` : `${H.length} pastas ficaram, porque ainda têm`} arquivos que o Chrome não mostra. Veja em Limpeza.` : '');
+    (H.length ? `${H.length === 1 ? `A pasta "${base(H[0])}" ficou, porque ainda tem` : `${H.length} pastas ficaram, porque ainda têm`} arquivos que o Chrome não mostra. Se forem atalhos (.url), abra o título e clique em "Limpar pasta"; se forem vídeos, veja em Limpeza.` : '');
 }
 $('dy').onclick = async () => {
   const d = doom; if (!d || $('dy').disabled) return;
@@ -1080,7 +1083,7 @@ page.setup({
   quality,
   tele: i => telegram.state(i), send: i => telegram.open(i),
   by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, kinds: i => Object.keys(i.k).filter(k => +k).map(k => `<b class="k${cls(+k)}">${CODEC[k]}</b>`).join(' e '), tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, hevc: (i, only, mine) => convert.open([i], `de "${cur(i).n}"`, only, null, false, mine), olds: convert.count, chosen: (i, P) => convert.chosen(i, P).X.length, sheet: p => convert.active(p) ? convert.panel() : episode.open(p), isVid: p => VID.test(p), intros: opening.count, opening: opening.start, duo: DUO, face: (a, b) => FACE(a, b), keepOld, keepNew, redo_: convert.redo, again: x => convert.open([x.i], `de "${cur(x.i).n}"`, null, x), reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
-  opt: O, taken: i => taken([i]), F: () => me.F, R: () => me.R, extra: () => cat.extra || [], empty: () => cat.empty || [], held: () => cat.held || [], backer, kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
+  opt: O, sweep: i => sweep.open(i), sweepN: i => sweep.list(i).length, taken: i => taken([i]), F: () => me.F, R: () => me.R, extra: () => cat.extra || [], empty: () => cat.empty || [], held: () => cat.held || [], backer, kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
   done, gauge: (L, i) => gauge(space(L), i && me.G[i.id]), weight: P => { const S = new Set(P); return I.reduce((a, i) => a + i.files.reduce((t, e) => t + (S.has(from(i, e)) ? e[1] : 0), 0), 0); }, out: L => space(L).out, later: LATER, vol, spare,
   onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
 });
