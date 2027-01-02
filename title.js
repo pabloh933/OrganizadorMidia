@@ -103,6 +103,8 @@ export function draw() {
   const tg_ = dir === null ? c.tele(i) : null, tele_ = tg_ ? `<button data-u="tg"${tg_.all ? ' class="tgok"' : ''}>${tg_.all ? '✓ ' : ''}${tg_.t}${tg_.n ? ` <small>${tg_.n}</small>` : ''}</button>` : '';
   const nop_ = c.intros(i, pick.size ? pick : src_), int_ = nop_ ? `<button data-u="vin">Tirar intro${nop_ > 1 ? ` <small>${nop_}</small>` : ''}</button>` : '';
   const two_ = c.duo(i).filter(([a, b]) => !src_ || src_.has(a.p) || src_.has(b.p)), both = [...new Set(two_.map(x => x[0].p))], old_ = both.length ? `<button class="del" data-u="olds">Excluir ${both.length === 1 ? 'o original' : `os ${both.length} originais`}</button>` : '';
+  // um original só, já convertido: dá para repetir daqui mesmo
+  const first_ = both.length === 1 && !olds && !two_[0][0].held ? `<button data-u="redo">Converter de novo</button>` : '';
   const talk = c.notes(i, src_), say_ = talk === null ? '' : `<button data-u="intro">Tirar mensagem do início${talk ? ` <small>${talk}</small>` : ''}</button>`;
   const dupl = L => L.length ? `<h2>Duplicatas ${dir === null ? 'deste título' : 'nesta pasta'} <small>${L.length}</small></h2>${L.map(c.group).join('')}` : '';
   // o que será feito, em frases, e a lista completa se pedirem
@@ -127,7 +129,7 @@ export function draw() {
     const src = new Set(cards.get(dir).map(m => m[0]));
     A.innerHTML = `${bar(at2, S.length, 'Pasta')}
 <h2 class="cr"><button class="nt" data-u="up">${E(p.n)}</button><i>/</i>${E(dir)}</h2>
-${flags(dir)}${face_}<div class="uf">${view}${hev_}${all_}${menu('uf', [pt_, cut_, int_, say_, side ? '' : c.spot((i.loose ? dirOf(i.id) : i.id) + '/' + dir + '/'), old_, ...own_])}</div>
+${flags(dir)}${face_}<div class="uf">${view}${hev_}${all_}${menu('uf', [first_, pt_, cut_, int_, say_, side ? '' : c.spot((i.loose ? dirOf(i.id) : i.id) + '/' + dir + '/'), old_, ...own_])}</div>
 ${bulk}${told(cards.get(dir), false)}${box(dir)}${void_(dir)}${dupl(same.filter(g => g.some(x => src.has(x.p))))}`;
   } else A.innerHTML = `${bar(at, all.length, 'Título')}
 <div class="uh"><div class="uc"><div class="cv" data-cv="${i.ix}">${c.pic(i)}</div></div>
@@ -135,7 +137,7 @@ ${bulk}${told(cards.get(dir), false)}${box(dir)}${void_(dir)}${dupl(same.filter(
 <p class="fm">${i.v.toLocaleString('pt-BR')} ${i.v > 1 ? 'vídeos' : 'vídeo'}, ${gb(i.g)}, ${c.kinds(i)}</p>
 ${(q => q ? `<p class="qtl">${q}</p>` : '')(c.quality.head(i))}
 ${i.f.length ? `<div class="tg">${i.f.map(f => `<span>${c.T[f]}</span>`).join('')}</div>` : ''}
-<div class="ug">${ch ? '<button class="pri" data-u="apply">Organizar agora</button>' : ''}${hev_}${i.v === 1 ? c.see(from(i, i.files[0])) : ''}${menu('ug', [i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>', pt_, cut_, int_, say_, tele_, c.spot(i.loose ? i.id : i.id + '/'), `<button data-c="${i.ix}">Trocar capa</button>`, old_, ...own_, `<button class="del" data-delt="${i.ix}">Excluir título</button>`])}</div></div></div>
+<div class="ug">${ch ? '<button class="pri" data-u="apply">Organizar agora</button>' : ''}${hev_}${i.v === 1 ? c.see(from(i, i.files[0])) : ''}${menu('ug', [i.c === 'F' ? '' : '<button data-u="season">Nova temporada</button>', first_, pt_, cut_, int_, say_, tele_, c.spot(i.loose ? i.id : i.id + '/'), `<button data-c="${i.ix}">Trocar capa</button>`, old_, ...own_, `<button class="del" data-delt="${i.ix}">Excluir título</button>`])}</div></div></div>
 <div class="duo">${told(M, true)}
 ${fold('dest', `<b>Pasta e decisão</b><span>${E(home(i))}${p.s && !c.done(i) ? ` <em>${{ ok: 'No plano', skip: 'Manter', rev: 'Para revisar' }[p.s]}</em>` : ''}</span>`, `<div class="ur"><select id="ud" aria-label="Pasta de destino">${c.pickD(p)}</select>${c.pickS(p)}</div>
 <div class="up"><span>Hoje</span><div>${E(i.id)}</div><span>Vai ficar</span><div><b>${E(home(i))}</b> <button class="lk" data-u="pad">Mudar padrão</button></div></div>
@@ -181,6 +183,7 @@ $('u1').addEventListener('click', e => {
     else if (d.u === 'back') { if (history.state?.in) history.back(); else leave(); } else if (d.u === 'prev') open(L[at - 1], 'swap'); else if (d.u === 'next') open(L[at + 1], 'swap');
     else if (d.u === 'rate' || d.u === 'rated') { const S = dir === null ? null : inside(dir), L = c.quality.fit(c.duo(i).filter(x => !S || S.includes(x[0].p) || S.includes(x[1].p))), has = x => !!c.quality.of(x[1].p, x[1].e); if (d.u === 'rate') c.quality.run(L.filter(x => !has(x))); else c.quality.panel(L.filter(has)); }
     else if (d.u === 'grade') c.quality.grade(i.files.map(e => [from(i, e), e]));
+    else if (d.u === 'redo') { const L = c.duo(i), R = L[0] && c.redo_(i, (L.find(x => !dir || inside(dir).includes(x[0].p) || inside(dir).includes(x[1].p)) || L[0])[0].p, L); if (R?.x) c.again(R.x); else if (R) c.tell(R.why); }
     else if (d.u === 'tg') c.send(i); else if (d.u === 'pad') c.visit('pad'); else if (d.u === 'dub') dub(); else if (d.u === 'cut') { const only = dir === null ? null : doubles(i, c.R(), c.me.N).map(x => x.src).filter(p => inside(dir).includes(p)); c.cut(i, only); } else if (d.u === 'again') c.reread(i); else if (d.u === 'olds') { const S = dir === null ? null : inside(dir); c.ask('Excluir os originais que já têm uma versão nova?', c.duo(i).filter(x => !S || S.includes(x[0].p) || S.includes(x[1].p)).map(x => x[0].p).filter((p, k, A) => A.indexOf(p) === k)); } else if (d.u === 'vin') c.opening(i, pick.size ? new Set(pick) : dir === null ? null : new Set(inside(dir))); else if (d.u === 'hevc') c.hevc(i, pick.size ? new Set(pick) : dir === null ? null : new Set(inside(dir))); else if (d.u === 'intro') c.intro(i, dir === null ? null : new Set((shown.get(dir) || []).map(m => m[0]))); else if (d.u === 'undo') c.undo(); else if (d.u === 'full') { full = !full; draw(); } else if (d.u === 'apply') c.apply(i, plan(i));
     else if (d.u === 'all') { pick = pick.size ? new Set() : new Set(dir === null ? order(i) : inside(dir)); draw(); }
     else if (d.u === 'season') { const have = [...dirs, ...more].map(seasonNo); side = 1; more.add(seasonDir(c.opt().season, Math.max(0, ...have) + 1)); draw(); c.tell('Temporada criada. Arraste os episódios para ela, ou marque os episódios e mude a temporada.'); }

@@ -66,20 +66,24 @@ const span = m => m < 1.5 ? '1 min' : m < 90 ? `${Math.round(m)} min` : m < 2880
 
 const TELL = { new: ['O original não muda de lugar nem é apagado.', 'Enquanto os dois existirem, a pasta ocupa mais. Depois de assistir, abra o título e clique em "Excluir originais convertidos".'], swap: [`O original vai para "${REVIEW}", dentro da própria pasta do vídeo, e não é apagado.`, 'O espaço só é liberado quando você excluir os originais, em Duplicatas, "Já separadas no servidor".'] };
 const paint = () => { for (const b of document.querySelectorAll('[data-q]')) b.setAttribute('aria-pressed', b.dataset.q === c.me.hq); for (const b of document.querySelectorAll('[data-hw]')) b.setAttribute('aria-pressed', b.dataset.hw === c.me.hw); for (const e of document.querySelectorAll('.hvn_')) e.textContent = `"${convIn(machine())}", dentro da pasta do título.`; if (document.activeElement !== $('mq')) $('mq').value = machine(); $('hvwh').hidden = $('hvwq').hidden = !!now?.again; $('hvw').innerHTML = (now?.again ? ['Este vídeo já tem uma versão convertida. A nova vai para outra pasta, e nada é apagado.', 'Depois, compare as versões na página do título e escolha qual fica.'] : TELL[c.me.hw]).map(t => `<li>${t}</li>`).join(''); };
-export async function open(L, where, only, again) {
+export async function open(L, where, only, again, every) {
   if (c.busy()) { c.tell('Espere terminar, ou clique em Parar.'); return; }
-  const R = again ? [again] : all(L).filter(x => !only || only.has(x.p)), M = R.filter(x => /\.mkv$/i.test(x.p)), other = R.length - M.length, K = c.me.K ||= {}, X = again ? M : M.filter(x => K[x.p] !== x.e[1]), vain = M.length - X.length;
-  if (!X.length) { c.tell(vain ? `Já tentei ${vain === 1 ? 'este vídeo' : `estes ${num(vain)} vídeos`}, e o H.265 não ficou bem menor.` : other ? 'Por enquanto, só dá para converter vídeos MKV.' : 'Nenhum vídeo em H.264 aqui.'); return; }
+  const R = again ? [again] : all(L).filter(x => !only || only.has(x.p)), M = R.filter(x => /\.mkv$/i.test(x.p)), other = R.length - M.length, K = c.me.K ||= {}, old = x => K[x.p] === x.e[1], fresh = M.filter(x => !old(x)), X = again || every || !fresh.length ? M : fresh, vain = M.length - X.length;
+  // me.K lembra o que não ficou 10% menor, só para não repetir à toa em um lote. Pedido de novo, converte, e só sai se ficar maior que o original.
+  for (const x of X) x.force = !!again || old(x);
+  if (!X.length) { c.tell(other ? 'Por enquanto, só dá para converter vídeos MKV.' : 'Nenhum vídeo em H.264 aqui.'); return; }
   if (!await able(kind())) { c.tell('Este navegador ou esta placa de vídeo não grava H.265. Use o Chrome em um computador com placa que grave H.265.'); return; }
   // primeiro os que mais têm a ganhar
   X.sort((a, b) => rate(b) - rate(a) || a.p.localeCompare(b.p, 'pt', { numeric: true })); if (L.length === 1) X.sort((a, b) => a.p.localeCompare(b.p, 'pt', { numeric: true }));
-  now = { X, again: !!again?.again }; sane(); paint();
+  now = { X, again: !!again?.again, tried: X.filter(old).length, more: vain ? () => open(L, where, only, null, true) : null }; sane(); paint();
   $('hvp').textContent = `${vids(X.length)} ${where}, ${c.gb(weight(X))}. A placa de vídeo leva mais ou menos ${span(long(X) / 8)}.`;
-  $('hvo').hidden = !(other || vain); $('hvo').textContent = [other ? `${vids(other)} em MP4 ${other === 1 ? 'fica' : 'ficam'} de fora: por enquanto, só MKV.` : '', vain ? `${vids(vain)} já ${vain === 1 ? 'tentado' : 'tentados'} antes, sem ganho, também ${vain === 1 ? 'fica' : 'ficam'} de fora.` : ''].filter(Boolean).join(' ');
+  $('hvm').hidden = !vain; $('hvm').textContent = `Incluir ${vain === 1 ? 'esse' : `esses ${num(vain)}`} também`; const t_ = now.tried; $('hvo').hidden = !(other || vain || t_); $('hvo').textContent = [other ? `${vids(other)} em MP4 ${other === 1 ? 'fica' : 'ficam'} de fora: por enquanto, só MKV.` : '', vain ? `${vids(vain)} já ${vain === 1 ? 'tentado' : 'tentados'} antes, sem ganho, também ${vain === 1 ? 'fica' : 'ficam'} de fora.` : '', t_ ? `${t_ === X.length ? t_ === 1 ? 'Da última vez, este vídeo' : 'Da última vez, estes vídeos' : `${vids(t_)} já ${t_ === 1 ? 'tentado' : 'tentados'} antes`} não ${t_ === 1 ? 'ficou' : 'ficaram'} 10% ${t_ === 1 ? 'menor' : 'menores'}. Agora o site guarda o resultado mesmo com pouca economia. "Menor arquivo" costuma economizar mais.` : ''].filter(Boolean).join(' ');
+  $('hvk').textContent = `Cada vídeo é conferido. ${X.every(x => x.force) ? 'Só é descartado se ficar maior que o original.' : 'Se não ficar pelo menos 10% menor, é descartado e o original continua.'}`;
   $('hv1').hidden = X.length < 2; $('hvy').textContent = X.length === 1 ? 'Converter' : `Converter ${num(X.length)}`; $('hvd').showModal(); $('hvn').focus();
 }
 $('mqf').onsubmit = e => e.preventDefault();
 $('mq').onchange = e => { const v = tidyName(e.target.value); if (v && v !== c.name) c.me.mq = v; else delete c.me.mq; e.target.value = machine(); c.keep(); paint(); };
+$('hvm').onclick = () => { const f = now?.more; $('hvd').close(); f?.(); };
 $('hvn').onclick = () => $('hvd').close();
 $('hvd').onclick = $('ajc').onclick = e => { const d = e.target.closest('[data-q],[data-hw]')?.dataset; if (!d) return; if (d.q) c.me.hq = d.q; else c.me.hw = d.hw; c.keep(); paint(); };
 $('hv1').onclick = () => { $('hvd').close(); go(now.X.slice(0, 1)); };
@@ -120,9 +124,9 @@ $('cvq').onclick = e => { const k = e.target.dataset.cvx; if (k === undefined ||
 async function make(x, file, h, on) {
   let r;
   // a placa pode falhar uma vez, por exemplo quando o driver reinicia: vale tentar de novo do começo
-  for (let k = 0; ; k++) { const w = await h.createWritable(); try { r = await convert(file, w, { level: LEVEL[c.me.hq], kind: kind(), limit: KEEP, stop: () => c.stopped() || S?.skip, peek, on: (k, n, b) => on(k * .97, n, b) }); await w.close(); break; } catch (e) { await w.abort().catch(() => {}); if (!e.gpu || k || c.stopped()) throw e; console.warn(e.cause || e); if (S) S.stage = 'A placa falhou. Tentando de novo'; await new Promise(ok => setTimeout(ok, 3000)); } }
+  for (let k = 0; ; k++) { const w = await h.createWritable(); try { r = await convert(file, w, { level: LEVEL[c.me.hq], kind: kind(), limit: x.force ? 1.25 : KEEP, stop: () => c.stopped() || S?.skip, peek, on: (k, n, b) => on(k * .97, n, b) }); await w.close(); break; } catch (e) { await w.abort().catch(() => {}); if (!e.gpu || k || c.stopped()) throw e; console.warn(e.cause || e); if (S) S.stage = 'A placa falhou. Tentando de novo'; await new Promise(ok => setTimeout(ok, 3000)); } }
   const g = await h.getFile(); if (S) { S.stage = 'Conferindo o vídeo novo'; S.out = g.size; } await verify(g, r, file, k => on(.97 + k * .03));
-  if (g.size > file.size * KEEP) throw Object.assign(oops('não ficaria menor'), { vain: true }); return Math.round(g.size / 1e6);
+  if (g.size > file.size * (x.force ? 1 : KEEP)) throw Object.assign(oops('não ficaria menor'), { vain: true }); return Math.round(g.size / 1e6);
 }
 const source = async (F, { p, e }) => {
   const f = await F.file(p); if (!f) throw oops(barred(p) ? HIDE : 'não foi encontrado na pasta');
@@ -176,19 +180,19 @@ async function go(X) {
         if (b) { S.out = b; S.stage = 'Convertendo a imagem'; } const own = (Date.now() - S.t1) / 60000; Object.assign(S, { k, fps: fps || S.fps, rate: q > .3 ? q * 60000 / (Date.now() - t0) : 0, left: k > .02 ? own / k * (1 - k) : 0, total: left }); show();
         c.say(`Convertendo ${num(n + 1)} de ${num(X.length)}: ${base(x.p)}, ${Math.round(k * 100)}%${fps ? `, ${num(fps)} FPS` : ''}${left > .5 ? `. Faltam uns ${span(left)}` : ''}${q > .3 ? `. ${(q * 60000 / (Date.now() - t0)).toFixed(1).replace('.', ',')}x a velocidade de assistir` : ''}${before ? `. ${c.gb(before - after)} a menos até aqui` : ''}`, q / sum, true); }; on(0);
       try {
-        const r = await (swap ? one : beside)(root, F, x, on), was = x.e[1]; before += was; after += r.mb; S.X[n].st = 'ok'; S.X[n].mb = r.mb; done.push([r.at, r.kept]); row = 0;
+        const r = await (swap ? one : beside)(root, F, x, on), was = x.e[1]; before += was; after += r.mb; if (c.me.K?.[x.p]) { delete c.me.K[x.p]; c.keep(); } S.X[n].st = 'ok'; S.X[n].mb = r.mb; done.push([r.at, r.kept]); row = 0;
         if (swap) c.swap(x, r.kept, r.mb); else c.add(x, r);
       } catch (e) {
         if (e.message === 'parado') { S.X[n].st = S.skip && !c.stopped() ? 'skip' : 'wait'; if (S.X[n].st === 'skip' && !c.half()) continue; break; }
         S.X[n].st = e.vain ? 'vain' : 'bad'; if (!e.vain) S.X[n].why = e.mkv ? e.message : why(e);
-        if (e.vain) { vain++; c.me.K[x.p] = x.e[1]; c.keep(); } else { if (!e.mkv && !e.said) console.error(e); if (e.cause) console.error(e.cause); bad.push(e.mkv ? e.message : why(e)); denied ||= stopped(e); doubt ||= !!e.doubt || c.half(); full = e.name === 'QuotaExceededError'; if (!e.skip && ++row >= (stopped(e) ? 2 : 4)) break; }
+        if (e.vain) { vain++; (c.me.K ||= {})[x.p] = x.e[1]; c.keep(); } else { if (!e.mkv && !e.said) console.error(e); if (e.cause) console.error(e.cause); bad.push(e.mkv ? e.message : why(e)); denied ||= stopped(e); doubt ||= !!e.doubt || c.half(); full = e.name === 'QuotaExceededError'; if (!e.skip && ++row >= (stopped(e) ? 2 : 4)) break; }
       }
       past += w;
     }
   } finally { dark(); S.end = true; S.stop = c.stopped(); S.skip = false; c.end(doubt); show(); }
   if (done.length) c.fresh(); const n = done.length, left = S.X.filter(z => ['wait', 'now'].includes(z.st)).length;
   c.tell((n ? `${vids(n)} em H.265: de ${c.gb(before)} para ${c.gb(after)}. ${swap ? `${n === 1 ? 'O original está' : 'Os originais estão'} em "${REVIEW}". Compare na página do título, em "Para comparar", e escolha qual fica.` : `${n === 1 ? 'Está' : 'Estão'} na pasta "${base(done[0][0].split('/').find(s => convOf(s + '/')) || dirOf(done[0][0]))}", e ${n === 1 ? 'o original continua' : 'os originais continuam'} no lugar.`} ` : 'Nenhum vídeo foi convertido. ')
-    + (vain ? `${vids(vain)} não ${vain === 1 ? 'ficaria' : 'ficariam'} bem ${vain === 1 ? 'menor, então ficou como estava' : 'menores, então ficaram como estavam'}. ` : '') + (bad.length ? `${num(bad.length)} não ${bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(bad)].join('; ')}. ` : '') + (left > 0 && (n || c.stopped()) ? `Faltaram ${num(left)}: abra de novo para continuar. ` : '') + (denied ? 'Confira se o seu usuário pode gravar nessa pasta de rede.' : ''));
+    + (vain === 1 && X.length === 1 ? `O vídeo ${X[0].force ? 'ficaria maior que o original' : 'não ficaria 10% menor'} nesta qualidade, então o original continua como estava. Para economizar mais, escolha "Menor arquivo" e converta de novo. ` : vain ? `${vids(vain)} não ${vain === 1 ? 'ficaria' : 'ficariam'} bem ${vain === 1 ? 'menor, então ficou como estava' : 'menores, então ficaram como estavam'}. ` : '') + (bad.length ? `${num(bad.length)} não ${bad.length === 1 ? 'deu' : 'deram'} certo: ${[...new Set(bad)].join('; ')}. ` : '') + (left > 0 && (n || c.stopped()) ? `Faltaram ${num(left)}: abra de novo para continuar. ` : '') + (denied ? 'Confira se o seu usuário pode gravar nessa pasta de rede.' : ''));
   // a nota sai logo depois, se a pessoa pediu
   if (n && c.me.qa && !c.stopped() && !doubt) { if ($('cvd').open) $('cvd').close(); await c.rate(done); return; }
   if (n === 1 && !$('cvd').open) c.both(done[0][0], done[0][1]);
