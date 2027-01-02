@@ -36,15 +36,15 @@ async function fromTvdb(i, q) {
 
 async function wiki(name, year, kind, l = 'pt') {
   const j = await get(`https://${l}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=6&prop=pageimages|langlinks&lllang=en&lllimit=20&piprop=thumbnail&pithumbsize=300&pilicense=any&gsrsearch=${encodeURIComponent(`${name} ${kind} ${year || ''}`.trim())}`);
-  let img = '', en = '', bi = 1.4, be = 1.4;
+  let img = '', en = '', bi = 1.4, be = 1.4, sure = false;
   for (const p of Object.values(j?.query?.pages || {})) {
     const t = p.thumbnail, same = nm(p.title) === nm(name), y = yearOf(p.title), own = !!t?.source.includes(`/wikipedia/${l}/`);
     const s = (same ? 5 : 0) + (own ? 2 : 0) - p.index * .5 + (y && year ? (y === year ? 3 : -4) : 0) - (nums(p.title) !== nums(name) ? 4 : 0);
-    if (t && t.height >= t.width * 1.15 && (own || same) && s > bi) { bi = s; img = https(t.source); }
+    if (t && t.height >= t.width * 1.15 && (own || same) && s > bi) { bi = s; img = https(t.source); sure = same; }
     const e = p.langlinks?.[0]?.['*'];
     if (e && same && s > be) { be = s; en = e; }
   }
-  return { img, en };
+  return { img, en, sure };
 }
 
 const tall = t => t && t.height >= t.width * 1.15 ? https(t.source) : '';
@@ -66,15 +66,15 @@ async function data(n, y, film) {
   return best;
 }
 // A introdução da Wikipédia costuma dizer "no Brasil: ...". Só vale a página que é do próprio filme ou série.
-async function intro(n, y, film) {
-  const j = await get(`https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=8&prop=pageimages|extracts|langlinks&exintro=1&explaintext=1&exlimit=8&exchars=700&lllang=en&lllimit=20&piprop=thumbnail&pithumbsize=330&pilicense=any&gsrsearch=${encodeURIComponent(`${n} ${film ? 'filme' : 'série'} ${y || ''}`.trim())}`), q = nm(n); let best = null;
+async function intro(n, y, film, exact) {
+  const j = await get(`https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=8&prop=pageimages|extracts|langlinks&exintro=1&explaintext=1&exlimit=8&exchars=700&lllang=en&lllimit=20&piprop=thumbnail&pithumbsize=330&pilicense=any&gsrsearch=${encodeURIComponent(`${exact ? `"${n.replace(/"/g, '')}"` : n} ${film ? 'filme' : 'série'} ${exact ? '' : y || ''}`.trim())}`), q = nm(n); let best = null;
   for (const p of Object.values(j?.query?.pages || {})) {
     const x = ' ' + nm((p.extract || '').replace(/[()]/g, ' ')) + ' ', t = nm(p.title).replace(/ (filme|serie|desenho animado|serie de televisao)( \d+)?$/, ''), is = film ? /\be (um|o) ([a-z]+ ){0,3}filme\b/ : /\be (um|uma|o|a) ([a-z]+ ){0,4}(serie|seriado|desenho|anime|sitcom|programa)\b/;
     if (!(x.includes(` ${q} `) || t === q) || !is.test(x) || /\be (um|uma) ([a-z]+ ){0,3}(ator|atriz|cantor|cantora|dublador|dubladora|diretor|diretora)\b/.test(x)) continue;
     const Y = x.match(/\b(19|20)\d\d\b/g) || [], v = 5 - p.index * .3 + (y ? Y.includes(y) ? 3 : Y.some(a => Math.abs(a - y) < 2) ? 1 : -4 : 0);
     if (v > 2 && (!best || v > best.v)) best = { v, pt: p.title, en: p.langlinks?.[0]?.['*']?.replace(/ \(disambiguation\)$/, ''), img: tall(p.thumbnail) };
   }
-  return best;
+  return best || (exact ? null : intro(n, y, film, true));
 }
 // jeitos de procurar o mesmo título: sem "coleção", "trilogia", "v2", ano solto no nome ou número 1 no fim
 export function ways(n, y) {
@@ -107,9 +107,9 @@ export async function lookup(i, q) {
   if (tvdb.token) try { r.img = await fromTvdb(i, q); } catch (e) { if (e.message === '401') tvdb.token = ''; }
   const W = ways(name, year), film = i.c === 'F', look = async b => b && (b.img || b.en && await poster('en', b.en) || b.pt && await poster('pt', b.pt)) || '';
   if (film) {
-    if (!r.img) r.img = (await wiki(name, year, 'filme')).img;
+    let near = null; if (!r.img) { near = await wiki(name, year, 'filme'); if (near.sure) r.img = near.img; }
     for (const f of [data, intro]) for (const [n, y] of W) if (!r.img) r.img = await look(await f(n, y, true));
-    if (!r.img) r.img = (await wiki(name, year, 'film', 'en')).img;
+    r.img ||= near?.img || (await wiki(name, year, 'film', 'en')).img;
     return r;
   }
   let s = await maze(q || i.z || base, year, !!i.z || !!q), w = null, b = null;
