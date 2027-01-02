@@ -50,3 +50,9 @@ export function setup(x) {
   s.addEventListener('pointerover', e => { const b = e.target.closest('.sp button'), o = b?.closest('.sr').querySelector('.cat span'); if (was && was[0] !== o) back(); if (!o) return; was ||= [o, o.textContent]; o.textContent = b.title || b.dataset.t; });
   s.addEventListener('pointerleave', back);
 }
+
+// Clicar fora fecha a janela, como o Esc. Ficam de fora a que avisa da outra aba e as que têm trabalho marcado à mão, para um clique sem querer não apagar nada.
+const HOLD = new Set(['two', 'opn', 'cut', 'dub', 'tgd']), out = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+let down = null; const hit = e => e.target.matches?.('dialog:modal') && !HOLD.has(e.target.id) && out(e.target, e) ? e.target : null;
+addEventListener('pointerdown', e => { down = e.button ? null : hit(e); }, true);
+addEventListener('click', e => { const d = hit(e), same = d && d === down; down = null; if (same && d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close(); });

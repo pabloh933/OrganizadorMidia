@@ -108,14 +108,16 @@ function peek(f) { const t = performance.now(); if (!$('cvd').open || t - shot <
 const clock = m => m < 1 ? `${Math.max(1, Math.round(m * 60))} s` : m < 60 ? `${Math.floor(m)} min${m < 10 ? ` ${Math.round(m % 1 * 60)} s` : ''}` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`, size = mb => mb < 1000 ? `${num(Math.round(mb))} MB` : `${(mb / 1000).toFixed(2).replace('.', ',')} GB`, LEVELS = { alta: 'Alta', media: 'Equilibrada', menor: 'Menor arquivo' };
 const STATE = { wait: 'Na fila', now: 'Convertendo', ok: 'Pronto', vain: 'Não ficou menor', bad: 'Não deu certo', skip: 'Pulado' };
 export function panel() { if (!S) return; sig = ''; drawn = 0; show(); if (!$('cvd').open) $('cvd').showModal(); $('cvd').scrollTop = 0; }
+// o que foi tirado da fila não conta
+const turn_ = () => ({ n: S.X.slice(0, S.n + 1).filter(z => z.st !== 'skip').length, of: S.X.filter(z => z.st !== 'skip').length });
 function show() {
   const t = performance.now(); if (!$('cvd').open && drawn || t - drawn < 250 && !S.end) return; drawn = t; const { E } = c, j = S.X[S.n], x = j?.x, ok = S.X.filter(z => z.st === 'ok'), was = ok.reduce((a, z) => a + z.x.e[1], 0), is = ok.reduce((a, z) => a + z.mb, 0);
-  $('cvn').textContent = S.end ? S.stop ? 'Conversão parada' : 'Conversão terminada' : S.X.length > 1 ? `Convertendo ${num(S.n + 1)} de ${num(S.X.length)}` : 'Convertendo';
+  $('cvn').textContent = S.end ? S.stop ? 'Conversão parada' : 'Conversão terminada' : turn_().of > 1 ? `Convertendo ${num(turn_().n)} de ${num(turn_().of)}` : 'Convertendo';
   $('cvnow').hidden = S.end; $('cvstop').hidden = S.end; $('cvskip').hidden = S.end || !S.X.slice(S.n + 1).some(z => z.st === 'wait');
   if (!S.end && x) {
     const mb = S.out / 1e6, guess = S.k > .04 && mb ? mb / Math.min(1, S.k / .97) : 0, e = x.e, L = [
       ['Velocidade', S.fps ? `${num(S.fps)} quadros por segundo${S.rate ? `, ${S.rate.toFixed(1).replace('.', ',')}x a velocidade de assistir` : ''}` : 'medindo…'],
-      ['Falta neste vídeo', S.left > 0 ? clock(S.left) : 'calculando…'], ...(S.X.length > 1 ? [['Falta no total', S.total > 0 ? clock(S.total) : 'calculando…']] : []), ['Já passou', clock((Date.now() - S.t1) / 60000)],
+      ['Falta neste vídeo', S.left > 0 ? clock(S.left) : 'calculando…'], ...(turn_().of > 1 ? [['Falta no total', S.total > 0 ? clock(S.total) : 'calculando…']] : []), ['Já passou', clock((Date.now() - S.t1) / 60000)],
       ['Tamanho original', size(e[1])], ['Gravado até agora', mb ? size(mb) : '…'], ['Deve ficar com', guess ? `cerca de ${size(guess)}${guess < e[1] ? `, ${Math.round((1 - guess / e[1]) * 100)}% menor` : ''}` : 'calculando…'],
       ['Imagem', `H.264 para H.265${e[3] ? `, continua em ${c.RES[e[3]]}` : ''}`], ['Áudios e legendas', 'copiados sem mudar'], ['Qualidade', LEVELS[S.q] || S.q], ['O novo vai para', S.swap ? dirOf(x.p) || 'a pasta principal' : dirOf(spot(x))], ['O original', S.swap ? `vai para "${REVIEW}", na mesma pasta` : 'não muda de lugar']];
     $('cvf').textContent = base(x.p); $('cvs').textContent = S.stage; $('cvp').textContent = `${Math.round(S.k * 100)}%`; $('cvb').value = S.k; $('cvl').innerHTML = L.map(([a, b]) => `<div><dt>${a}</dt><dd>${E(b)}</dd></div>`).join('');
@@ -124,7 +126,7 @@ function show() {
   $('cvt').textContent = ok.length ? `${vids(ok.length)} ${ok.length === 1 ? 'pronto' : 'prontos'}: de ${size(was)} para ${size(is)}, ${size(was - is)} a menos.` : S.end ? 'Nenhum vídeo foi convertido.' : ''; $('cvt').hidden = !$('cvt').textContent;
   const s = S.X.map(z => z.st).join() + S.end; if (s === sig) return; sig = s; $('cvq').hidden = S.X.length < 2 && !S.end;
   // a fila longa mostra o que está perto do atual
-  const from_ = S.end ? 0 : Math.max(0, S.n - 3), Q = S.X.slice(from_, from_ + 40); $('cvq').innerHTML = `<h3>${S.end ? 'O que foi feito' : 'Fila'} <small>${num(S.X.length)}</small></h3>${from_ ? `<p class="sub">Antes destes, ${vids(from_)}.</p>` : ''}${Q.map((z, n) => `<div class="cp cv-${z.st}"><div><b>${E(base(z.x.p))}</b><span>${z.st === 'ok' ? `${size(z.x.e[1])} para <b class="okt">${size(z.mb)}</b>` : size(z.x.e[1])}${z.why ? `. ${E(z.why)}` : ''}</span></div><em>${STATE[z.st]}</em>${z.st === 'wait' && !S.end ? `<button data-cvx="${from_ + n}" aria-label="Tirar da fila">Tirar</button>` : ''}</div>`).join('')}${S.X.length > from_ + 40 ? `<p class="sub">E mais ${num(S.X.length - from_ - 40)}.</p>` : ''}`;
+  const from_ = S.end ? 0 : Math.max(0, S.n - 3), Q = S.X.slice(from_, from_ + 40); $('cvq').innerHTML = `<h3>${S.end ? 'O que foi feito' : 'Fila'} <small>${num(S.end ? S.X.length : turn_().of)}</small></h3>${from_ ? `<p class="sub">Antes destes, ${vids(from_)}.</p>` : ''}${Q.map((z, n) => `<div class="cp cv-${z.st}"><div><b>${E(base(z.x.p))}</b><span>${z.st === 'ok' ? `${size(z.x.e[1])} para <b class="okt">${size(z.mb)}</b>` : size(z.x.e[1])}${z.why ? `. ${E(z.why)}` : ''}</span></div><em>${STATE[z.st]}</em>${z.st === 'wait' && !S.end ? `<button data-cvx="${from_ + n}" aria-label="Tirar da fila">Tirar</button>` : ''}</div>`).join('')}${S.X.length > from_ + 40 ? `<p class="sub">E mais ${num(S.X.length - from_ - 40)}.</p>` : ''}`;
 }
 $('cvz').onclick = () => $('cvd').close();
 $('cvstop').onclick = () => { $('stop').click(); $('cvs').textContent = 'Parando…'; };
@@ -183,12 +185,12 @@ async function go(X) {
   try {
     for (let n = 0; n < X.length && !c.stopped() && !full && !doubt; n++) {
       if (S.X[n].st === 'skip') continue;
-      const x = X[n], w = length(x), R = [], sum = long(X.filter((_, k) => S.X[k].st !== 'skip')); Object.assign(S, { n, k: 0, fps: 0, left: 0, out: 0, t1: Date.now(), stage: 'Abrindo o vídeo', skip: false }); S.X[n].st = 'now';
-      const on = (k, f, b) => { const q = past + k * w, left = q > .3 ? (Date.now() - t0) / q * (sum - q) / 60000 : 0; 
+      const x = X[n], w = length(x), R = []; Object.assign(S, { n, k: 0, fps: 0, left: 0, out: 0, t1: Date.now(), stage: 'Abrindo o vídeo', skip: false }); S.X[n].st = 'now';
+      const on = (k, f, b) => { const sum = long(X.filter((_, j) => S.X[j].st !== 'skip')), q = past + k * w, left = q > .3 ? (Date.now() - t0) / q * (sum - q) / 60000 : 0; 
         // média dos últimos segundos, para o número não ficar pulando
         const at = Date.now(); if (f) { R.push([at, f]); while (R.length > 2 && at - R[0][0] > 5000) R.shift(); } const ms = R.length > 1 ? at - R[0][0] : 0, fps = f && ms > 900 ? Math.round((f - R[0][1]) / ms * 1000) : 0;
         if (b) { S.out = b; S.stage = 'Convertendo a imagem'; } const own = (Date.now() - S.t1) / 60000; Object.assign(S, { k, fps: fps || S.fps, rate: q > .3 ? q * 60000 / (Date.now() - t0) : 0, left: k > .02 ? own / k * (1 - k) : 0, total: left }); show();
-        c.say(`Convertendo ${num(n + 1)} de ${num(X.length)}: ${base(x.p)}, ${Math.round(k * 100)}%${fps ? `, ${num(fps)} FPS` : ''}${left > .5 ? `. Faltam uns ${span(left)}` : ''}${q > .3 ? `. ${(q * 60000 / (Date.now() - t0)).toFixed(1).replace('.', ',')}x a velocidade de assistir` : ''}${before ? `. ${c.gb(before - after)} a menos até aqui` : ''}`, q / sum, true); }; on(0);
+        c.say(`Convertendo ${turn_().of > 1 ? `${num(turn_().n)} de ${num(turn_().of)}: ` : ''}${base(x.p)}, ${Math.round(k * 100)}%${fps ? `, ${num(fps)} FPS` : ''}${left > .5 ? `. Faltam uns ${span(left)}` : ''}${q > .3 ? `. ${(q * 60000 / (Date.now() - t0)).toFixed(1).replace('.', ',')}x a velocidade de assistir` : ''}${before ? `. ${c.gb(before - after)} a menos até aqui` : ''}`, q / sum, true); }; on(0);
       try {
         const r = await (swap ? one : beside)(root, F, x, on), was = x.e[1]; before += was; after += r.mb; if (c.me.K?.[x.p]) { delete c.me.K[x.p]; c.keep(); } S.X[n].st = 'ok'; S.X[n].mb = r.mb; done.push([r.at, r.kept]); row = 0;
         if (swap) c.swap(x, r.kept, r.mb); else c.add(x, r);

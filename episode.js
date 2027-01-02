@@ -53,7 +53,6 @@ $('epa').onclick = () => step(-1); $('epz').onclick = () => step(1); $('epq').on
 $('epi').onclose = () => { turn++; c.closed(); };
 $('epi').addEventListener('keydown', e => { if (e.target.matches('input')) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
 $('epi').addEventListener('click', e => {
-  if (e.target === $('epi')) { const r = $('epi').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) shut(); return; }
   const b = e.target.closest('button'), d = b?.dataset; if (!d) return; const { i, p } = now, one = new Set([p]);
   if (d.mk !== undefined) { c.mark([[p, d.mk || undefined]]); draw(); return; }
   if (b.id === 'eporig') { c.change([['R', p, undefined]]); draw(); return; }

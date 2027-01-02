@@ -420,3 +420,4 @@ button.cd{opacity:1!important;cursor:pointer}button.cd b{font-weight:600;padding
 @media(max-width:480px){.fd>[data-sub]::after{right:16px;bottom:13px}}
 /* botões de ação: simples, sem cor (versão 72) */
 .qbar button{min-height:40px;padding:0 16px;border:1px solid var(--ln);border-radius:99px;background:var(--in);color:var(--ink);font-size:15px;font-weight:500}.qbar button small{color:var(--mut);font-size:13px;font-weight:500}.qbar button:hover{border-color:var(--mut)}
+dialog:focus,dialog:focus-visible{outline:none}

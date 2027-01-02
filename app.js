@@ -520,7 +520,7 @@ function config(pane) {
 }
 $('cfx').onclick = () => $('cfg').close();
 $('cfg').onclick = e => {
-  const t = e.target.closest('button'), d = t?.dataset; if (e.target === $('cfg')) { const r = $('cfg').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('cfg').close(); return; }
+  const t = e.target.closest('button'), d = t?.dataset;
   if (!d) return; if (d.cfg) config(d.cfg); else if ('usb' in d) { $('cfg').close(); monitor.open(); } else if (d.ti || d.dub) $('cfg').close();
 };
 const visit = v => { if (v === 'pad') { config('pad'); return; } page.leave(true); outside(true); tab(v); if (cat) document.querySelector('.col').scrollIntoView(); };
