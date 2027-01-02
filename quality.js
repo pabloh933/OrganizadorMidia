@@ -46,6 +46,8 @@ export const head = i => {
   return `${done ? done + '<br>' : ''}${soft(m, 1)} <small>${LOOK(show(m))}. ${n === G.length ? G.length > 1 ? `Média de ${vids(n)} analisados` : 'Analisado' : n ? `${n} de ${vids(G.length)} analisados, o resto é estimativa` : 'Estimativa rápida, ainda sem analisar'}${G.length > 1 && show(low) < show(m) - 5 ? `. O mais fraco tem ${low.seen ? '' : 'cerca de '}${show(low)}%` : ''}.</small>${G.some(q => q.cod === 4 || q.cod === 5) ? ` <button class="lk" data-u="grade">${n === G.length ? 'Analisar de novo' : 'Analisar agora'}</button>` : ''}`;
 };
 export const line = (p, e) => { const r = of(p, e); return r ? `${pill(p, e).replace('>Qualidade ', '>')} do original. Nota VMAF ${dec(r.n)}. ${WORD(r.n)}.` : ''; };
+// linha da janela de comparar: o selo e de onde ele veio, porque nota medida e estimativa não se comparam
+export const tag = (p, e) => { if (of(p, e)) return `${pill(p, e)}<small>do original, medido</small>`; const q = guess(e); return q ? `${soft(q, 1)}<small>${q.seen ? 'analisada no arquivo' : 'estimada, ainda sem medir'}</small>` : ''; };
 // linha para a ficha do vídeo
 export const sheet = (p, e) => { const m = line(p, e); if (m) return m; const q = guess(e); return q ? `${soft(q)} ${LOOK(show(q))}. ${q.seen ? `Analisado no arquivo: pode variar uns ${OFF[q.cod]?.[Math.min(q.h, 1080)] || 6} pontos.` : `Estimativa rápida: pode variar uns ${q.h >= 1080 ? 6 : q.h === 720 ? 7 : 10} pontos.`}${q.h < 1080 ? ` A resolução ${q.h === 480 ? 'baixa' : '720p'} também pesa.` : ''}` : ''; };
 

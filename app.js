@@ -918,7 +918,10 @@ async function live(p) {
   return (await (await folder(h).file(p))?.h.getFile()) || null;
 }
 const size = p => { for (const i of I) for (const e of i.files) if (from(i, e) === p) return e; return null; };
-const card = (p, e) => ({ p, name: base(p), dir: dirOf(p), info: e ? info(e) : '' });
+const card = (p, e) => ({ p, name: base(p), dir: dirOf(p), info: e ? info(e) : '', q: e ? quality.tag(p, e) : '' });
+// medir pela janela de comparar: L são os pares [original, convertido]
+const gauge_ = L => { const P = quality.fit(L).filter(x => x[1].e && quality.can(x[1].e)), N = P.filter(([, b]) => !quality.of(b.p, b.e)); return P.length ? { t: N.length ? `Medir a qualidade${N.length > 1 ? ` das ${N.length} versões` : ''}` : 'Medir a qualidade de novo', go: () => { if (busy) { tell('Espere terminar, ou clique em Parar.'); return; } player.close(); quality.run(N.length ? N : P); } } : null; };
+const less = (a, b) => { const k = a.e && b.e && a.e[1] ? Math.round((1 - b.e[1] / a.e[1]) * 100) : 0; return k ? `, <b>${Math.abs(k)}% ${k > 0 ? 'menor' : 'maior'}</b>` : ''; };
 const kill = p => ask('Excluir este arquivo da pasta?', [p]);
 async function watch(p) {
   if (!LIVE.has(p) && !await reach('read')) return;
@@ -1057,7 +1060,7 @@ const solo = on => {
 // as outras versões do mesmo original, de outra máquina ou de outra tentativa
 const RIVAL = (a, b) => { const i = I.find(x => x.files.includes(b.e)); return i && !a.held ? DUO(i).filter(x => x[0].p === a.p && x[1].p !== b.p).map(x => x[1]) : []; };
 function keepNew(i, a, b) { const L = RIVAL(a, b); ask(L.length ? `Ficar com este e excluir o original e ${L.length === 1 ? 'a outra versão' : `as outras ${L.length} versões`}?` : 'Ficar com o novo e excluir o original?', [a.p, ...L.map(x => x.p)]); }
-const DUO = i => convert.duo(i, I), FACE = (a, b, L = RIVAL(a, b)) => player.show([b, ...L, a].map(x => card(x.p, x.e)), { title: L.length ? 'Compare: as versões novas e o original' : 'Compare: o novo e o original', get: live, kill, start: b.start });
+const DUO = i => convert.duo(i, I), FACE = (a, b, L = RIVAL(a, b)) => player.show([b, ...L, a].map(x => { const k = card(x.p, x.e); if (x !== a) k.info += less(a, x); else if ([b, ...L].some(y => y.e && quality.of(y.p, y.e))) k.q = '<em class="ql ql-g">Original</em><small>a base da nota, vale 100%</small>'; return k; }), { rate: gauge_([b, ...L].map(x => [a, x])), title: L.length ? 'Compare: as versões novas e o original' : 'Compare: o novo e o original', get: live, kill, start: b.start });
 // Volta ao original que está guardado em "Para revisar".
 let swap_ = null;
 function keepOld(i, a, b) {
@@ -1076,7 +1079,7 @@ calm.setup({ me, keep, draw: () => { if (cat) { list(); page.draw(); todo(0); } 
 page.setup({
   quality,
   tele: i => telegram.state(i), send: i => telegram.open(i),
-  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, kinds: i => Object.keys(i.k).filter(k => +k).map(k => `<b class="k${cls(+k)}">${CODEC[k]}</b>`).join(' e '), tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), olds: convert.count, sheet: p => convert.active(p) ? convert.panel() : episode.open(p), isVid: p => VID.test(p), intros: opening.count, opening: opening.start, duo: DUO, face: (a, b) => FACE(a, b), keepOld, keepNew, redo_: convert.redo, again: x => convert.open([x.i], `de "${cur(x.i).n}"`, null, x), reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
+  by: () => by, route, base: () => room ? '#pasta:' + room : location.pathname + location.search, above: () => room && now() === 'org' ? label(room) : '', items: () => { const L = queue.map(i => by.get(i.id)).filter(Boolean), i = by.get(page.now()); return L.length > 1 && L.includes(i) ? L : I; }, tab, visit, tabNow: now, solo, me, E, mb, gb, T, cur, label, info, kinds: i => Object.keys(i.k).filter(k => +k).map(k => `<b class="k${cls(+k)}">${CODEC[k]}</b>`).join(' e '), tools, see, spot, group, two, fm, pic, pickD, pickS, isSub, tell, ask, change, mark, decide, compare, says, HINT, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), notes: notice.count, hevc: (i, only, mine) => convert.open([i], `de "${cur(i).n}"`, only, null, false, mine), olds: convert.count, chosen: (i, P) => convert.chosen(i, P).X.length, sheet: p => convert.active(p) ? convert.panel() : episode.open(p), isVid: p => VID.test(p), intros: opening.count, opening: opening.start, duo: DUO, face: (a, b) => FACE(a, b), keepOld, keepNew, redo_: convert.redo, again: x => convert.open([x.i], `de "${cur(x.i).n}"`, null, x), reread: solo_ ? reread : null, redo: i => { digest(i); store(); page.draw(); },
   opt: O, taken: i => taken([i]), F: () => me.F, R: () => me.R, extra: () => cat.extra || [], empty: () => cat.empty || [], held: () => cat.held || [], backer, kind: p => isSub(p) ? 'Legenda' : kindOf('/' + p)[1], groups: i => index().filter(g => g.some(x => x.i === i)),
   done, gauge: (L, i) => gauge(space(L), i && me.G[i.id]), weight: P => { const S = new Set(P); return I.reduce((a, i) => a + i.files.reduce((t, e) => t + (S.has(from(i, e)) ? e[1] : 0), 0), 0); }, out: L => space(L).out, later: LATER, vol, spare,
   onGroup: (t, L) => onGroup(t, () => L), canUndo: () => hist.length > 0, undo: () => $('undo').onclick(), apply,
@@ -1181,16 +1184,16 @@ const JOB = {
     (cat.held ||= []).push([kept, ...e.slice(1)]); e[1] = size_; delete e[7]; if (min === undefined) e[2] = 5; else e[4] = min; LIVE.delete(p); if (cat.same) cat.same = cat.same.map(g => g.filter(q => q !== p)).filter(g => g.length > 1);
     digest(i); formats(); todo(); if (page.now() === i.id) page.draw(); keep(); store();
   },
-  both: (p, q) => { const old = (cat.held || []).find(h => h[0] === q) || size(q), j = me.J?.[q]; if (!$('ply').open && document.visibilityState === 'visible') player.show([card(p, size(p)), card(q, old)], { title: 'Compare: o novo e o original', get: live, kill, start: j?.k === 'intro' ? Math.max(0, (j.j || 0) - 4) : undefined }); },
+  both: (p, q) => { const old = (cat.held || []).find(h => h[0] === q) || size(q), j = me.J?.[q]; if (!$('ply').open && document.visibilityState === 'visible') player.show([card(p, size(p)), card(q, old)], { rate: j && j.k !== 'hevc' ? null : gauge_([[{ p: q, e: old }, { p, e: size(p) }]]), title: 'Compare: o novo e o original', get: live, kill, start: j?.k === 'intro' ? Math.max(0, (j.j || 0) - 4) : undefined }); },
 };
-convert.setup({ ...JOB, win: WIN, native: X => native.open(X), name: WIN ? 'Windows' : /mac/i.test(navigator.platform) ? 'Mac' : 'outro computador', E, RES, rate: done => quality.run(done.map(([p, q]) => [{ p: q, e: size(q) || (cat.held || []).find(h => h[0] === q) }, { p, e: size(p) }]).filter(([a, b]) => a.e && b.e)), pill: quality.pill });
+convert.setup({ ...JOB, items: () => I, win: WIN, native: X => native.open(X), name: WIN ? 'Windows' : /mac/i.test(navigator.platform) ? 'Mac' : 'outro computador', E, RES, rate: done => quality.run(done.map(([p, q]) => [{ p: q, e: size(q) || (cat.held || []).find(h => h[0] === q) }, { p, e: size(p) }]).filter(([a, b]) => a.e && b.e)), pill: quality.pill });
 weak.setup({ items: () => I, me, keep, tell, E, label, cov, nt, cls, CODEC, RES, mb, gb, sheet: p => episode.open(p), changed: () => sum() });
 native.setup({ ...JOB, items: () => I, E, isSub, spot: convert.spot, depth: x => x.i.loose ? x.p.split('/').length : x.i.id.split('/').length + 1, at: own_, root: async () => { if (off()) return null; const h = handle || await take('dir'); return h?.queryPermission && h.name.normalize('NFC') === cat?.root.normalize('NFC') && await h.queryPermission({ mode: 'read' }) === 'granted' ? h : null; } });
 quality.setup({ items: () => I, store, me, keep, tell, E, gb: vol, task, busy: () => busy, file: p => live(p), linked: () => !!handle && !lost_, listed: () => weak.draw(), redraw: () => { if (page.now()) page.draw(); }, face: (a, b) => FACE(a, b) });
 episode.setup({ quality, E, cls, CODEC, RES, mb, day, cur, items: () => I, R: () => me.R, F: () => me.F, dest: page.dest, notes: notice.count, subs: p => { const s = p.replace(/\.\w+$/, ''); return (cat.extra || []).filter(x => isSub(x) && x.startsWith(s + '.')).length; }, change, mark, see: watch, reveal, ask,
   // só lê se a permissão já existe: abrir a ficha não deve pedir nada
   peek,
-  hevc: (i, only) => convert.open([i], `de "${cur(i).n}"`, only), opening: opening.start, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), duo: i => convert.duo(i, I), redo: convert.redo, again: x => convert.open([x.i], `de "${cur(x.i).n}"`, null, x), goTo: i => page.open(i), keepNew, face: (a, b) => FACE(a, b), keepOld: (i, a, b) => keepOld(i, a, b),
+  hevc: (i, only, mine) => convert.open([i], `de "${cur(i).n}"`, only, null, false, mine), opening: opening.start, cut: (i, only) => cutter.start(i, only), intro: (i, only) => notice.open([i], `de "${cur(i).n}"`, { only }), duo: i => convert.duo(i, I), redo: convert.redo, again: x => convert.open([x.i], `de "${cur(x.i).n}"`, null, x), goTo: i => page.open(i), keepNew, face: (a, b) => FACE(a, b), keepOld: (i, a, b) => keepOld(i, a, b),
   closed: () => { if (!page.now() && at_ === 'org' && vw() === 'p') list(); } });
 opening.setup({ ...JOB, E, cur, live: p => live(p) });
 $('fmt').onchange = weak.change;

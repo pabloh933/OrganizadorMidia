@@ -61,9 +61,9 @@ export async function show(list, api) {
   const fresh = !$('ply').open; wipe();
   const me = S = { panes: [], act: 0, sync: true, api, list, at: null };
   $('pt').textContent = api.title; $('pw').textContent = api.count || '';
-  $('pp').hidden = $('pnx').hidden = !api.step; $('psl').hidden = list.length < 2; $('psy').checked = true;
+  $('pp').hidden = $('pnx').hidden = !api.step; $('pqm').hidden = !api.rate; $('pqm').textContent = api.rate?.t || ''; $('pqm').onclick = () => api.rate?.go(); $('psl').hidden = list.length < 2; $('psy').checked = true;
   $('pg').className = list.length > 1 ? 'many' : ''; $('pzo').setAttribute('aria-pressed', false);
-  $('pg').innerHTML = list.map((x, n) => `<div class="pane" data-n="${n}"><div class="vw"><video playsinline preload="auto"></video><p>Abrindo…</p></div><b>${E(x.name)}</b><small>${E(x.dir)}</small><span>${x.info}</span><div class="snd"><button data-hear aria-pressed="false">Ouvir</button><select aria-label="Faixa de som" hidden></select><span></span></div><div class="yn">${api.keep ? '<button data-pick aria-pressed="false">Ficar com esta</button>' : ''}<button class="kil" data-kill>Excluir</button></div></div>`).join('');
+  $('pg').innerHTML = list.map((x, n) => `<div class="pane" data-n="${n}"><div class="vw"><video playsinline preload="auto"></video><p>Abrindo…</p></div><b>${E(x.name)}</b><small>${E(x.dir)}</small><span>${x.info}</span>${x.q ? `<p class="pq">${x.q}</p>` : ''}<div class="snd"><button data-hear aria-pressed="false">Ouvir</button><select aria-label="Faixa de som" hidden></select><span></span></div><div class="yn">${api.keep ? '<button data-pick aria-pressed="false">Ficar com esta</button>' : ''}<button class="kil" data-kill>Excluir</button></div></div>`).join('');
   if (fresh) $('ply').showModal();
   marks(); draw();
   me.tick = setInterval(draw, 250);
