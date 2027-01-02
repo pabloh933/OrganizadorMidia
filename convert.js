@@ -19,7 +19,7 @@ const all = L => L.flatMap(i => { const had = new Set(pairs(i).map(x => x[0])); 
 // me.mq é o nome desta máquina; k separa as conversões repetidas nela
 export const machine = () => tidyName(c.me.mq) || c.name;
 export const tidyName = v => String(v || '').replace(/[/\\:*?"<>|()]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30);
-const spot = ({ i, e, p, k }) => i.loose ? `${dirOf(p) ? dirOf(p) + '/' : ''}${legal(base(p).replace(VIDEO, ''))} - H265/${legal(base(p))}` : `${i.id}/${convIn(machine(), k)}/${legal(e[0])}`;
+export const spot = ({ i, e, p, k }) => i.loose ? `${dirOf(p) ? dirOf(p) + '/' : ''}${legal(base(p).replace(VIDEO, ''))} - H265/${legal(base(p))}` : `${i.id}/${convIn(machine(), k)}/${legal(e[0])}`;
 // Converter de novo: sempre a partir do original, mesmo quando o vídeo aberto é o convertido. L são os pares do título.
 export function redo(i, p, L) {
   const e = i.files.find(f => from(i, f) === p), z = L.find(y => y[1].p === p), no_ = why => ({ why }); if (!e) return no_('O vídeo mudou desde a última leitura.');
@@ -72,20 +72,21 @@ export async function open(L, where, only, again, every) {
   // me.K lembra o que não ficou 10% menor, só para não repetir à toa em um lote. Pedido de novo, converte, e só sai se ficar maior que o original.
   for (const x of X) x.force = !!again || old(x);
   if (!X.length) { c.tell(other ? 'Por enquanto, só dá para converter vídeos MKV.' : 'Nenhum vídeo em H.264 aqui.'); return; }
-  if (!await able(kind())) { c.tell('Este navegador ou esta placa de vídeo não grava H.265. Use o Chrome em um computador com placa que grave H.265.'); return; }
+  const can = await able(kind()); if (!can && !c.win) { c.tell('Este navegador ou esta placa de vídeo não grava H.265. Use o Chrome em um computador com placa que grave H.265.'); return; }
   // primeiro os que mais têm a ganhar
   X.sort((a, b) => rate(b) - rate(a) || a.p.localeCompare(b.p, 'pt', { numeric: true })); if (L.length === 1) X.sort((a, b) => a.p.localeCompare(b.p, 'pt', { numeric: true }));
   now = { X, again: !!again?.again, tried: X.filter(old).length, more: vain ? () => open(L, where, only, null, true) : null }; sane(); paint();
   $('hvp').textContent = `${vids(X.length)} ${where}, ${c.gb(weight(X))}. A placa de vídeo leva mais ou menos ${span(long(X) / 8)}.`;
   $('hvm').hidden = !vain; $('hvm').textContent = `Incluir ${vain === 1 ? 'esse' : `esses ${num(vain)}`} também`; const t_ = now.tried; $('hvo').hidden = !(other || vain || t_); $('hvo').textContent = [other ? `${vids(other)} em MP4 ${other === 1 ? 'fica' : 'ficam'} de fora: por enquanto, só MKV.` : '', vain ? `${vids(vain)} já ${vain === 1 ? 'tentado' : 'tentados'} antes, sem ganho, também ${vain === 1 ? 'fica' : 'ficam'} de fora.` : '', t_ ? `${t_ === X.length ? t_ === 1 ? 'Da última vez, este vídeo' : 'Da última vez, estes vídeos' : `${vids(t_)} já ${t_ === 1 ? 'tentado' : 'tentados'} antes`} não ${t_ === 1 ? 'ficou' : 'ficaram'} 10% ${t_ === 1 ? 'menor' : 'menores'}. Agora o site guarda o resultado mesmo com pouca economia. "Menor arquivo" costuma economizar mais.` : ''].filter(Boolean).join(' ');
   $('hvk').textContent = `Cada vídeo é conferido. ${X.every(x => x.force) ? 'Só é descartado se ficar maior que o original.' : 'Se não ficar pelo menos 10% menor, é descartado e o original continua.'}`;
-  $('hv1').hidden = X.length < 2; $('hvy').textContent = X.length === 1 ? 'Converter' : `Converter ${num(X.length)}`; $('hvd').showModal(); $('hvn').focus();
+  $('hvf').hidden = !c.win; $('hvy').hidden = !can; $('hv1').hidden = !can || X.length < 2; $('hvy').textContent = X.length === 1 ? 'Converter' : `Converter ${num(X.length)}`; $('hvd').showModal(); $('hvn').focus();
 }
 $('mqf').onsubmit = e => e.preventDefault();
 $('mq').onchange = e => { const v = tidyName(e.target.value); if (v && v !== c.name) c.me.mq = v; else delete c.me.mq; e.target.value = machine(); c.keep(); paint(); };
 $('hvm').onclick = () => { const f = now?.more; $('hvd').close(); f?.(); };
 $('hvn').onclick = () => $('hvd').close();
 $('hvd').onclick = $('ajc').onclick = e => { const d = e.target.closest('[data-q],[data-hw]')?.dataset; if (!d) return; if (d.q) c.me.hq = d.q; else c.me.hw = d.hw; c.keep(); paint(); };
+$('hvf').onclick = () => { $('hvd').close(); c.native(now.X); };
 $('hv1').onclick = () => { $('hvd').close(); go(now.X.slice(0, 1)); };
 $('hvy').onclick = () => { $('hvd').close(); go(now.X); };
 

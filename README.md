@@ -97,6 +97,7 @@ A leitura acontece no navegador. Nenhum vídeo sai do computador sem você manda
 | `float.js` | avisos que flutuam no pé da tela e somem sozinhos |
 | `calm.js` | tela simples ou completa, menus "Mais", quadros que abrem, "?" e filtros recolhidos |
 | `weak.js` | em Formatos, a lista dos vídeos por qualidade e a marca "Substituir" |
+| `native.js` | conversão fora do navegador: grava a fila em `.organizador` e gera o comando do PowerShell que usa o ffmpeg |
 | `sync.js` | junta o que foi feito em duas máquinas, por arquivos em `.organizador`, dentro da pasta |
 | `update.js` | avisa quando há versão nova e recarrega a página |
 | `quality.js` | nota de qualidade do convertido: escolhe os trechos, mede e mostra |

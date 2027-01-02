@@ -29,6 +29,7 @@ import * as explorer from './explorer.js';
 import { flag } from './float.js';
 import * as calm from './calm.js';
 import * as weak from './weak.js';
+import * as native from './native.js';
 import * as sync from './sync.js';
 import * as update from './update.js';
 import * as quality from './quality.js';
@@ -786,6 +787,7 @@ function giveBack(P) {
 /* ---------- excluir ---------- */
 let doom = null;
 function ask(title, paths, dirs = []) {
+  if (native.holds([...paths, ...dirs])) { tell(LOCKED); return; }
   if (busy) { tell('Espere a leitura terminar, ou clique em Parar, antes de excluir.'); return; }
   const set = new Set(paths), size = weigh(), all = look(), last = [];
   const mates = new Map();
@@ -956,7 +958,9 @@ async function reveal(p) {
 /* ---------- criar pasta para vídeo solto ---------- */
 let put_ = null, going = false;
 // c: {title, text, go, verb, jobs, after, said, later}. done junta o que já mudou, e after só roda uma vez, no fim.
+const LOCKED = 'Este título está sendo convertido pelo ffmpeg. Espere terminar, ou tecle Ctrl+C no PowerShell.';
 function carry(c) {
+  if (native.holds((c.jobs || []).map(j => j.from))) { tell(LOCKED); return; }
   if (busy) { tell('Espere a leitura terminar, ou clique em Parar, antes de mudar a pasta.'); return; }
   put_ = { copy: false, done: [], bad: [], ...c }; going = false;
   $('mt').textContent = c.title; $('mp').textContent = c.text; $('ms').innerHTML = c.sum || ''; $('mnl').hidden = !c.name; $('mr').parentElement.hidden = !c.names; $('mw').hidden = !c.note; $('mw').textContent = c.note || ''; $('mk').hidden = true; $('my').textContent = c.go;
@@ -1173,8 +1177,9 @@ const JOB = {
   },
   both: (p, q) => { const old = (cat.held || []).find(h => h[0] === q) || size(q), j = me.J?.[q]; if (!$('ply').open && document.visibilityState === 'visible') player.show([card(p, size(p)), card(q, old)], { title: 'Compare: o novo e o original', get: live, kill, start: j?.k === 'intro' ? Math.max(0, (j.j || 0) - 4) : undefined }); },
 };
-convert.setup({ ...JOB, name: WIN ? 'Windows' : /mac/i.test(navigator.platform) ? 'Mac' : 'outro computador', E, RES, rate: done => quality.run(done.map(([p, q]) => [{ p: q, e: size(q) || (cat.held || []).find(h => h[0] === q) }, { p, e: size(p) }]).filter(([a, b]) => a.e && b.e)), pill: quality.pill });
+convert.setup({ ...JOB, win: WIN, native: X => native.open(X), name: WIN ? 'Windows' : /mac/i.test(navigator.platform) ? 'Mac' : 'outro computador', E, RES, rate: done => quality.run(done.map(([p, q]) => [{ p: q, e: size(q) || (cat.held || []).find(h => h[0] === q) }, { p, e: size(p) }]).filter(([a, b]) => a.e && b.e)), pill: quality.pill });
 weak.setup({ items: () => I, me, keep, tell, E, label, cov, nt, cls, CODEC, RES, mb, gb, sheet: p => episode.open(p), changed: () => sum() });
+native.setup({ ...JOB, items: () => I, E, isSub, spot: convert.spot, depth: x => x.i.loose ? x.p.split('/').length : x.i.id.split('/').length + 1, at: own_, root: async () => { if (off()) return null; const h = handle || await take('dir'); return h?.queryPermission && h.name.normalize('NFC') === cat?.root.normalize('NFC') && await h.queryPermission({ mode: 'read' }) === 'granted' ? h : null; } });
 quality.setup({ items: () => I, store, me, keep, tell, E, gb: vol, task, busy: () => busy, file: p => live(p), linked: () => !!handle && !lost_, listed: () => weak.draw(), redraw: () => { if (page.now()) page.draw(); }, face: (a, b) => FACE(a, b) });
 episode.setup({ quality, E, cls, CODEC, RES, mb, day, cur, items: () => I, R: () => me.R, F: () => me.F, dest: page.dest, notes: notice.count, subs: p => { const s = p.replace(/\.\w+$/, ''); return (cat.extra || []).filter(x => isSub(x) && x.startsWith(s + '.')).length; }, change, mark, see: watch, reveal, ask,
   // só lê se a permissão já existe: abrir a ficha não deve pedir nada
