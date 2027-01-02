@@ -69,10 +69,10 @@ async function data(n, y, film) {
 async function intro(n, y, film) {
   const j = await get(`https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=8&prop=pageimages|extracts|langlinks&exintro=1&explaintext=1&exlimit=8&exchars=700&lllang=en&lllimit=20&piprop=thumbnail&pithumbsize=330&pilicense=any&gsrsearch=${encodeURIComponent(`${n} ${film ? 'filme' : 'série'} ${y || ''}`.trim())}`), q = nm(n); let best = null;
   for (const p of Object.values(j?.query?.pages || {})) {
-    const x = ' ' + nm(p.extract || '') + ' ', t = nm(p.title).replace(/ (filme|serie|desenho animado|serie de televisao)( \d+)?$/, ''), is = film ? /\be (um|o) ([a-z]+ ){0,3}filme\b/ : /\be (um|uma|o|a) ([a-z]+ ){0,4}(serie|seriado|desenho|anime|sitcom|programa)\b/;
+    const x = ' ' + nm((p.extract || '').replace(/[()]/g, ' ')) + ' ', t = nm(p.title).replace(/ (filme|serie|desenho animado|serie de televisao)( \d+)?$/, ''), is = film ? /\be (um|o) ([a-z]+ ){0,3}filme\b/ : /\be (um|uma|o|a) ([a-z]+ ){0,4}(serie|seriado|desenho|anime|sitcom|programa)\b/;
     if (!(x.includes(` ${q} `) || t === q) || !is.test(x) || /\be (um|uma) ([a-z]+ ){0,3}(ator|atriz|cantor|cantora|dublador|dubladora|diretor|diretora)\b/.test(x)) continue;
     const Y = x.match(/\b(19|20)\d\d\b/g) || [], v = 5 - p.index * .3 + (y ? Y.includes(y) ? 3 : Y.some(a => Math.abs(a - y) < 2) ? 1 : -4 : 0);
-    if (v > 2 && (!best || v > best.v)) best = { v, pt: p.title, en: p.langlinks?.[0]?.['*'], img: tall(p.thumbnail) };
+    if (v > 2 && (!best || v > best.v)) best = { v, pt: p.title, en: p.langlinks?.[0]?.['*']?.replace(/ \(disambiguation\)$/, ''), img: tall(p.thumbnail) };
   }
   return best;
 }
