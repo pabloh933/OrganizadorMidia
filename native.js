@@ -10,8 +10,23 @@ const CQ = { alta: 25, media: 28, menor: 31 }, LEVELS = { alta: 'Alta', media: '
 // Cada caminho da fila é conferido: tem que ficar dentro da pasta principal e, na saída, em uma pasta de convertidos.
 export const script = (root, at) => String.raw`& {
 $raiz = '${q(root)}'; $ender = '${q(at)}'; $sep = [string][IO.Path]::DirectorySeparatorChar; $u8 = New-Object System.Text.UTF8Encoding $false
-$ff = (Get-Command ffmpeg -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source; $fp = (Get-Command ffprobe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-if (-not $ff -or -not $fp) { Write-Host 'O ffmpeg ainda nao esta instalado. Cole esta linha e tecle Enter:'; Write-Host ''; Write-Host '  winget install --id Gyan.FFmpeg -e'; Write-Host ''; Write-Host 'Depois feche esta janela, abra outra e cole o comando do site de novo.'; return }
+function Novo($exe, $a) { $i = New-Object System.Diagnostics.ProcessStartInfo; $i.FileName = $exe; $i.Arguments = $a; $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardError = $true; $i.RedirectStandardOutput = $true; return [System.Diagnostics.Process]::Start($i) }
+function Ouve($exe, $a) { $p = Novo $exe $a; $e = $p.StandardError.ReadToEndAsync(); $o = $p.StandardOutput.ReadToEnd(); $p.WaitForExit(); return @{ ok = ($p.ExitCode -eq 0); out = $o; err = $e.Result } }
+# o winget as vezes instala sem por o programa no caminho do PowerShell: procura tambem onde ele costuma ficar
+function Serve($f) { try { return ($f -and [IO.File]::Exists($f) -and (Ouve $f '-version').ok) } catch { return $false } }
+function Onde($n, $perto) {
+  $exe = if ($env:OS -eq 'Windows_NT') { "$n.exe" } else { $n }; $l = @(); if ($perto) { $l += $perto }
+  $c = (Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source; if (-not $perto -and (Serve $c)) { return $c }
+  foreach ($k in 'User', 'Machine') { try { $l += ([string][Environment]::GetEnvironmentVariable('Path', $k)).Split(';') } catch { } }
+  $l += "$env:LOCALAPPDATA\Microsoft\WinGet\Links", "$env:ProgramFiles\WinGet\Links", "$env:ProgramFiles\ffmpeg\bin", 'C:\ffmpeg\bin', "$env:USERPROFILE\scoop\shims", "$env:ProgramData\chocolatey\bin"
+  foreach ($d in $l) { if (-not $d) { continue }; $f = [Environment]::ExpandEnvironmentVariables($d.Trim().Trim('"').TrimEnd('\', '/')).Replace('\', $sep) + $sep + $exe; if (Serve $f) { return $f } }
+  foreach ($b in $env:LOCALAPPDATA, $env:ProgramFiles) { if (-not $b) { continue }; $w = [IO.Path]::Combine($b, 'Microsoft', 'WinGet', 'Packages'); if ($b -eq $env:ProgramFiles) { $w = [IO.Path]::Combine($b, 'WinGet', 'Packages') }
+    foreach ($g in @(Get-ChildItem -LiteralPath $w -Filter '*FFmpeg*' -Directory -ErrorAction SilentlyContinue)) { foreach ($x in @(Get-ChildItem -LiteralPath $g.FullName -Recurse -Filter $exe -File -ErrorAction SilentlyContinue)) { if (Serve $x.FullName) { return $x.FullName } } } }
+  if ($perto -and (Serve $c)) { return $c }
+  return ''
+}
+$ff = Onde 'ffmpeg' ''; $fp = if ($ff) { Onde 'ffprobe' ([IO.Path]::GetDirectoryName($ff)) } else { '' }; if ($ff) { Write-Host "ffmpeg: $ff" }
+if (-not $ff -or -not $fp) { Write-Host 'Nao achei o ffmpeg neste computador. Cole esta linha e tecle Enter:'; Write-Host ''; Write-Host '  winget install --id Gyan.FFmpeg -e'; Write-Host ''; Write-Host 'Depois feche esta janela, abra outra e cole o comando do site de novo.'; return }
 function Acha($b) { if (-not $b) { return '' }; $b = ([string]$b).TrimEnd('\', '/'); if ($b -match '^[A-Za-z]:$') { $b += '\' }; try { if ([IO.File]::Exists([IO.Path]::Combine($b, '.organizador', '${QUEUE}'))) { return $b } } catch { }; return '' }
 $reg = 'HKCU:\Software\OrganizadorMidia'; $g = ''; try { $g = [string](Get-Item $reg -ErrorAction Stop).GetValue($raiz) } catch { }
 $base = Acha $g; if (-not $base) { $base = Acha $ender }
@@ -25,8 +40,6 @@ try { $fila = [IO.File]::ReadAllText([IO.Path]::Combine($casa, '${QUEUE}'), $u8)
 $cq = [int]$fila.cq; if ($cq -lt 15 -or $cq -gt 40) { $cq = 28 }
 function Cheio($p) { return [IO.Path]::Combine($base, ([string]$p).Replace('/', $sep)) }
 function Bom($p) { return ($p -is [string] -and $p -and $p -notmatch '(^|/)\.\.?(/|$)' -and $p -notmatch '^/' -and $p -notmatch '[:*?"<>|\\\x00-\x1f]') }
-function Novo($exe, $a) { $i = New-Object System.Diagnostics.ProcessStartInfo; $i.FileName = $exe; $i.Arguments = $a; $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardError = $true; $i.RedirectStandardOutput = $true; return [System.Diagnostics.Process]::Start($i) }
-function Ouve($exe, $a) { $p = Novo $exe $a; $e = $p.StandardError.ReadToEndAsync(); $o = $p.StandardOutput.ReadToEnd(); $p.WaitForExit(); return @{ ok = ($p.ExitCode -eq 0); out = $o; err = $e.Result } }
 function Dados($f) { $r = Ouve $fp "-v error -select_streams v:0 -show_entries stream=codec_name,field_order:format=duration -of default=nw=1 ${'`'}"$f${'`'}""; $h = @{}; foreach ($l in $r.out -split '\r?\n') { $k, $v = $l.Split([char[]]'=', 2); if ($k) { $h[$k] = $v } }; $h.seg = 0.0; if ($h.duration -match '^[\d.]+$') { $h.seg = [double]::Parse($h.duration, [Globalization.CultureInfo]::InvariantCulture) }; return $h }
 # capas embutidas: saem para um arquivo provisorio e voltam como anexo, para nao virarem uma segunda faixa de video
 function Capas($f) {
