@@ -57,42 +57,39 @@ try {
 }
 `;
 
-// Temperaturas do Libre Hardware Monitor: a do processador, a dos discos e o ponto mais quente da placa.
+// Temperaturas do Libre Hardware Monitor: a do processador e o ponto mais quente da placa.
 export function heat(tree) {
-  const cpu = [], disks = []; let spot = null;
-  const walk = (n, hw) => {
-    if (!n || typeof n !== 'object') return; if (n.HardwareId || !n.SensorId && n.Children?.some?.(x => x?.Children?.some?.(y => y?.SensorId))) hw = n.Text || hw;
+  const cpu = []; let spot = null;
+  const walk = n => {
+    if (!n || typeof n !== 'object') return;
     if (n.SensorId && n.Type === 'Temperature') {
       const v = Number.isFinite(n.RawValue) ? n.RawValue : parseFloat(String(n.Value).replace(',', '.')), id = String(n.SensorId).toLowerCase(), t = String(n.Text || '');
       if (v > 0 && v < 150) {
         if (/^\/[a-z]*cpu\//.test(id)) { if (!/distance|tjmax/i.test(t)) cpu.push([t, v]); }
         else if (/^\/gpu/.test(id)) { if (/hot ?spot/i.test(t)) spot = Math.max(spot || 0, v); }
-        else if (!/^\/(lpc|motherboard|memory|ram|psu|battery|ec|embedded|cooler|nic)/.test(id) && /^(composite )?temperature( #?1)?$/i.test(t) && !disks.some(d => d.id === id.replace(/\/temperature.*/, ''))) disks.push({ id: id.replace(/\/temperature.*/, ''), name: String(hw || 'Disco'), v });
       }
     }
-    for (const k of Array.isArray(n.Children) ? n.Children : []) walk(k, hw);
+    for (const k of Array.isArray(n.Children) ? n.Children : []) walk(k);
   };
-  walk(tree, ''); const main = cpu.find(([t]) => /package|tctl|tdie/i.test(t)) || cpu.reduce((a, x) => !a || x[1] > a[1] ? x : a, null);
-  return { cpu: main ? Math.round(main[1]) : null, spot: spot ? Math.round(spot) : null, disks: disks.slice(0, 6).map(d => ({ name: d.name, v: Math.round(d.v) })) };
+  walk(tree); const main = cpu.find(([t]) => /package|tctl|tdie/i.test(t)) || cpu.reduce((a, x) => !a || x[1] > a[1] ? x : a, null);
+  return { cpu: main ? Math.round(main[1]) : null, spot: spot ? Math.round(spot) : null };
 }
 // a partir de quantos graus está quente e muito quente
-const HOT = { gpu: [80, 87], spot: [95, 105], cpu: [85, 95], disk: [60, 70] };
+const HOT = { gpu: [80, 87], spot: [95, 105], cpu: [85, 95] };
 const deg = (t, v, k) => { const h = v >= HOT[k][1] ? 2 : v >= HOT[k][0] ? 1 : 0; return `<div class="deg h${h}"><span>${t}</span><b>${v} °C</b><small>${['normal', 'quente', 'muito quente'][h]}</small></div>`; };
-const esc = t => t.replace(/[&<>"]/g, x => `&#${x.charCodeAt(0)};`);
 function heats(r) {
   const has = k => Number.isFinite(r[k]), s = r.s ? heat(r.s) : null, L = [];
   if (has('temp')) L.push(deg('Placa de vídeo', r.temp, 'gpu')); if (s?.spot) L.push(deg('Ponto mais quente da placa', s.spot, 'spot'));
-  if (s?.cpu) L.push(deg('Processador', s.cpu, 'cpu')); for (const d of s?.disks || []) L.push(deg(esc(d.name), d.v, 'disk'));
-  const full = s && (s.cpu || s.disks.length);
-  return `<section class="tmps"><h3>Temperaturas</h3>${L.join('')}${full && s.cpu ? '' : `<button type="button" class="lk" data-heat>${full ? 'Falta a do processador' : 'Ver também processador e SSD'}</button>`}</section>`;
+  if (s?.cpu) L.push(deg('Processador', s.cpu, 'cpu'));
+  return `<section class="tmps"><h3>Temperaturas</h3>${L.join('')}${s?.cpu ? '' : '<button type="button" class="lk" data-heat>Ver também a do processador</button>'}</section>`;
 }
 // passo a passo das temperaturas que o Windows não mostra sozinho
 export function guide() {
   let d = $('hgd'); if (!d) {
     d = document.createElement('dialog'); d.id = 'hgd'; d.setAttribute('aria-labelledby', 'hgt'); document.body.append(d);
-    d.innerHTML = `<h2 id="hgt">Temperatura do processador e do SSD</h2><p>A da placa de vídeo já aparece sozinha. As outras, o Windows não entrega direto. Quem lê é o Libre Hardware Monitor, um programa gratuito e de código aberto.</p>
+    d.innerHTML = `<h2 id="hgt">Temperatura do processador</h2><p>A da placa de vídeo já aparece sozinha. A do processador, o Windows não entrega direto. Quem lê é o Libre Hardware Monitor, um programa gratuito e de código aberto.</p>
 <ol><li><b>Baixe</b> o arquivo .zip na <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest" target="_blank" rel="noopener">página oficial, no GitHub</a>, e extraia. Não use o site librehardwaremonitor.com: ele não é do projeto.</li><li>Clique com o botão direito em <b>LibreHardwareMonitor.exe</b> e escolha <b>Executar como administrador</b>. Se ele pedir para instalar o PawnIO, é a peça que lê o sensor do processador.</li><li>No menu dele, abra <b>Options</b>, <b>Remote Web Server</b> e clique em <b>Run</b>.</li><li>Feche a janela do PowerShell do medidor, se estiver aberta. Copie o comando de novo, cole no PowerShell e tecle Enter.</li></ol>
-<p class="sub">Deixe o programa aberto enquanto quiser ver as temperaturas. Se o Windows perguntar sobre acesso à rede, pode negar: o site lê só dentro deste computador.</p><p id="hgm" role="status"></p><div class="go"><button data-hx>Fechar</button><button data-hc class="pri">Copiar comando</button></div>`;
+<p class="sub">Deixe o programa aberto enquanto quiser ver a temperatura. Se o Windows perguntar sobre acesso à rede, pode negar: o site lê só dentro deste computador.</p><p id="hgm" role="status"></p><div class="go"><button data-hx>Fechar</button><button data-hc class="pri">Copiar comando</button></div>`;
     d.onclick = async e => { const b = e.target.closest('button'); if (!b) return; if ('hx' in b.dataset) { d.close(); return; } try { await navigator.clipboard.writeText(script(location.origin)); $('hgm').textContent = 'Comando copiado. Cole no PowerShell e tecle Enter.'; } catch { c.save(new Blob([script(location.origin)], { type: 'text/plain' }), 'medidor.txt'); } };
   }
   $('hgm').textContent = ''; d.showModal();
