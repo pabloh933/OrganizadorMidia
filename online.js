@@ -72,7 +72,7 @@ async function intro(n, y, film, exact) {
     const x = ' ' + nm((p.extract || '').replace(/[()]/g, ' ')) + ' ', t = nm(p.title).replace(/ (filme|serie|desenho animado|serie de televisao)( \d+)?$/, ''), is = film ? /\be (um|o) ([a-z]+ ){0,3}(filme|longa|curta|telefilme)\b/ : /\be (um|uma|o|a) ([a-z]+ ){0,4}(serie|seriado|desenho|anime|sitcom|programa)\b/;
     if (!(x.includes(` ${q} `) || t === q) || !is.test(x) || /\be (um|uma) ([a-z]+ ){0,3}(ator|atriz|cantor|cantora|dublador|dubladora|diretor|diretora)\b/.test(x)) continue;
     // refilmagem: se a página diz de que ano é o filme, ele tem de bater
-    const own = (x.match(/\b(?:filme|longa|curta)\b[a-z ]{0,40}? (?:de|em) ((?:19|20)\d\d)\b/) || [])[1]; if (y && own && Math.abs(own - y) > 1) continue;
+    const own = (x.match(/\b(?:filme|longa|curta)\b[a-z ]{0,120}? (?:de|em) ((?:19|20)\d\d)\b/) || [])[1]; if (y && own && Math.abs(own - y) > 1) continue;
     const Y = x.match(/\b(19|20)\d\d\b/g) || [], v = 5 - p.index * .3 + (y ? Y.includes(y) ? 3 : Y.some(a => Math.abs(a - y) < 2) ? 1 : exact ? -1 : -4 : 0);
     if (v > 2 && (!best || v > best.v)) best = { v, pt: p.title, en: p.langlinks?.[0]?.['*']?.replace(/ \(disambiguation\)$/, ''), img: tall(p.thumbnail) };
   }
