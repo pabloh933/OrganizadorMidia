@@ -1,5 +1,6 @@
 // Página de um título só: a pasta dele, com temporadas, episódios, cópias e sobras.
 import { fold, menu } from './calm.js';
+import { dress } from './icons.js';
 import { episodeOf, epTitle, safe, seasonDir, seasonOfFolder } from './names.js';
 import { doubles } from './cut.js';
 import { canTranslate, english, find, translate } from './dub.js';
@@ -153,6 +154,7 @@ ${cards.has('') ? box('') : ''}
 ${void_(null)}
 ${dupl(same)}
 ${junk.length ? `<h2>Outros arquivos na pasta <small>${junk.length}</small></h2>${junk.map(x => `<div class="cp" data-f="${E(x)}"><div><b>${E(base(x))}</b><small>${E(dirOf(x))}</small><span>${c.kind(x)}</span></div>${c.two(x)}</div>`).join('')}` : ''}`;
+  dress(A, '.ug button,.uf .mn button,.uf>[data-u]:not([data-u=all]),.us button,.qbar button');
   for (const [k, v] of half) if ($(k)) $(k).value = v; else dirty.delete(k);
   for (const [k, v] of typed) if (v !== undefined && pick.size && $(k)) $(k).value = v;
   if (act && A.querySelector('#' + CSS.escape(act))) { const el = $(act); el.focus(); if (el.matches('input')) try { if (el.type === 'number') el.select(); else if (el.value === spot[0]) el.setSelectionRange(spot[1], spot[2]); else el.select(); } catch { /* campo sem cursor */ } }

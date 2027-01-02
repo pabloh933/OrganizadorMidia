@@ -1,4 +1,5 @@
 // Ficha de um vídeo: imagem, dados e tudo o que dá para fazer com ele em um lugar só.
+import { act as icon_, dress, icon } from './icons.js';
 import { episodeOf, epTitle } from './names.js';
 import { from } from './tree.js';
 import { tracks } from './media.js';
@@ -18,7 +19,7 @@ function draw() {
   $('ept').textContent = q ? `Temporada ${r.s ?? q.s}, episódio ${r.e ?? q.e.join(' e ')}` : c.cur(i).n; $('epn').textContent = base(p);
   $('epc').textContent = `${at + 1} de ${L.length}`; $('epa').disabled = at < 1; $('epz').disabled = at > L.length - 2; $('epnav').hidden = L.length < 2;
   $('epd').innerHTML = [['Imagem', `<b class="k${c.cls(e[2])}">${c.CODEC[e[2]]}</b>${e[3] ? `, ${c.RES[e[3]]}` : ''}`], ['Tamanho', `${c.mb(e[1])}${e[4] ? `, ${Math.round(e[1] / e[4])} MB por minuto` : ''}`], ['Duração', e[4] ? `${e[4]} min` : 'não informada'], ...(q => q ? [['Qualidade', q]] : [])(c.quality.sheet(p, e)), ['Áudios', '<span id="epau">…</span>'], ['Legendas', '<span id="epsu">…</span>'], ['Adicionado', e[6] ? c.day(e[6]) : 'não informado'], ['Pasta', E(dirOf(p))]].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).map((h, k, L) => k < L.length - 2 ? h : `<x-t>${h}</x-t>`).join('');
-  const A = [], add = (k, t, s, why) => A.push(`<button data-act="${k}" ${why ? 'disabled' : ''}><b>${t}</b><span>${why || s}</span></button>`);
+  const A = [], add = (k, t, s, why) => A.push(`<button data-act="${k}" ${why ? 'disabled' : ''}><i class="it_">${icon_(k)}</i><b>${t}</b><span>${why || s}</span></button>`);
   if (twin) { const [a, b] = twin; add('face', 'Comparar', `O novo e o original lado a lado${b.k === 'intro' ? ', perto de onde a intro saiu' : ''}.`); if (c.quality.fit([twin]).length) add('rate', c.quality.of(b.p, b.e) ? 'Medir a qualidade de novo' : 'Medir a qualidade', 'Compara com o original e diz quanto a imagem perdeu.'); if (own.length > 1) add('title', `Escolher entre ${own.length} versões`, 'Abre o título, em "Para comparar".'); else { add('win', 'Ficar com o novo', `Exclui o original, de ${c.mb(a.e[1])}.`); add('lose', 'Ficar com o original', `Exclui o novo, de ${c.mb(b.e[1])}.`); } }
   if (!c.quality.of(p, e) && c.quality.can(e)) add('grade', e[7] > 0 ? 'Analisar a qualidade de novo' : 'Analisar a qualidade', 'Lê no arquivo quanto ele foi comprimido. Leva poucos segundos.');
   const R = c.redo(i, p, D); add('hevc', R.n || twin && !twin[0].held ? 'Converter de novo' : 'Converter para H.265', R.n ? 'Usa o original e guarda em outra pasta. Nada é apagado.' : 'Diminui o tamanho, com pouca perda de qualidade.', R.why);
@@ -34,7 +35,7 @@ function draw() {
 }
 // imagem e faixas saem do próprio arquivo. Sem permissão de leitura, a ficha abre do mesmo jeito.
 async function look(x) {
-  const me = ++turn, live = () => me === turn && $('epi').open, put = m => { if (!live()) return; $('epi').querySelector('#epp').innerHTML = `${m.pic ? `<img alt="Quadro do vídeo" src="${m.pic}">` : '<span></span>'}<button data-act="see" class="pri">Assistir</button>`; if (m.au !== undefined) { $('epau').textContent = m.au; $('epsu').textContent = m.su; } };
+  const me = ++turn, live = () => me === turn && $('epi').open, put = m => { if (!live()) return; $('epi').querySelector('#epp').innerHTML = `${m.pic ? `<img alt="Quadro do vídeo" src="${m.pic}">` : '<span></span>'}<button data-act="see" class="pri">${icon_('see')}Assistir</button>`; if (m.au !== undefined) { $('epau').textContent = m.au; $('epsu').textContent = m.su; } };
   const key = x.p + x.e[1], old = memo.get(key); put(old || {}); if (old) return; const m = {};
   const f = await c.peek(x.p).catch(() => null); if (!live()) return; if (!f) { m.au = m.su = 'abra a pasta para ver'; put(m); return; }
   try {
@@ -45,6 +46,7 @@ async function look(x) {
   try { const M = await import('mediabunny'), t = await new M.Input({ source: new M.BlobSource(f), formats: M.ALL_FORMATS }).getPrimaryVideoTrack(); if (t && await t.canDecode()) { const w = await new M.CanvasSink(t, { width: 480 }).getCanvas((x.e[4] || 4) * 60 * .3); if (w) m.pic = w.canvas.toDataURL('image/jpeg', .75); } } catch { /* sem imagem */ }
   memo.set(key, m); if (memo.size > 60) memo.delete(memo.keys().next().value); put(m);
 }
+dress($('epi'), '.epb button'); $('eporig').insertAdjacentHTML('afterbegin', icon('back')); $('epnm').querySelector('summary').insertAdjacentHTML('afterbegin', icon('pen'));
 const step = n => { const L = near(now), p = L[L.indexOf(now.p) + n]; if (p) open(p); };
 const shut = () => $('epi').close();
 $('epa').onclick = () => step(-1); $('epz').onclick = () => step(1); $('epq').onclick = shut;

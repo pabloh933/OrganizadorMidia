@@ -122,6 +122,7 @@ A leitura acontece no navegador. Nenhum vídeo sai do computador sem você manda
 | `plan.js` | explica em frases o que o plano vai fazer |
 | `player.js` | assiste e compara vídeos |
 | `lib/` | [Mediabunny](https://mediabunny.dev) e o decodificador AC-3 dela (MPL-2.0, com partes do FFmpeg em LGPL), usados só para o som que o navegador não toca |
+| `icons.js` | o ícone de cada ação |
 | `online.js` | capas e listas de episódios |
 | `covers.js` | capas guardadas no computador e quadro do vídeo quando não há capa |
 | `app.js` | telas e escolhas |

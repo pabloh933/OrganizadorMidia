@@ -5,7 +5,7 @@
 <title>Uso do PC</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="style.css?v=69">
+<link rel="stylesheet" href="style.css?v=70">
 <style>main{max-width:860px;margin:0 auto;padding:24px 16px;display:grid;gap:16px}h1{margin:0;font-size:clamp(24px,4vw,32px)}.gls{padding:20px 24px!important}#usx,#usn{display:none}#usel b{font-size:16px}</style>
 </head>
 <body>
@@ -22,7 +22,7 @@
 <p class="sub">Esta guia é separada do Organizador. Pode recarregar ou fechar à vontade.</p>
 </main>
 <script type="module">
-import { open, setup } from './monitor.js?v=69';
+import { open, setup } from './monitor.js?v=70';
 const $ = i => document.getElementById(i), box = $('usd'); box.showModal = () => { box.hidden = false; }; box.close = () => { box.hidden = true; };
 await setup({
   win: /win/i.test(navigator.userAgentData?.platform || navigator.platform || ''),
